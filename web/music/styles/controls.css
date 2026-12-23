@@ -29,6 +29,7 @@ button { border: 0; background: none; cursor: pointer; }
 .tool .caret { width: 0.75rem; height: 0.75rem; }
 .tool:hover, .tool[aria-expanded="true"] { background: var(--over); }
 .tool[aria-pressed="true"] { color: var(--choice); }
+.bare[aria-pressed="true"]:not(:has(> .on)), .folding[aria-pressed="true"] { box-shadow: inset 0 0 0 1px currentColor; }
 .tool.main, .left > .bare[aria-pressed="true"], .play.play {
   color: var(--on-choice);
   background: var(--choice);

@@ -1,6 +1,6 @@
 import type { Text } from "../../locales/text.ts";
 import { fill, trackTitle } from "../../locales/text.ts";
-import type { GameSong, Instrument, Song, Track } from "../engine/contract.ts";
+import type { GameSong, Instrument, RomStatus, Song, Track } from "../engine/contract.ts";
 import { KEYS } from "../engine/contract.ts";
 import type { Model } from "../view/model.ts";
 import { keyName } from "../view/time.ts";
@@ -27,12 +27,15 @@ export class TrackList {
   private readonly text: Text;
   private readonly list: HTMLElement;
   private readonly template: HTMLTemplateElement;
+  private readonly add: HTMLElement;
   private shown = "";
+  private rom: RomStatus | null = null;
 
   constructor(root: HTMLElement, model: Model, text: Text, rename: (track: number | null) => void) {
     this.model = model;
     this.text = text;
     this.list = find(root, "track-list", HTMLOListElement);
+    this.add = find(root, "add-track", HTMLElement);
     this.list.addEventListener("dblclick", ({ target }) => {
       const name = target instanceof Element ? target.closest(".track-name") : null;
       if (name) rename(targetOf(name));
@@ -41,17 +44,21 @@ export class TrackList {
       if (target instanceof HTMLInputElement && !target.hidden) rename(null);
     });
     this.list.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && event.target instanceof HTMLInputElement) rename(null);
+      const { key, target } = event;
+      if (key !== "Escape" || !(target instanceof HTMLInputElement)) return;
+      target.value = target.defaultValue;
+      rename(null);
     });
     this.template = find(root, "track-row", HTMLTemplateElement);
   }
 
   refresh(): void {
-    const { song, track: current } = this.model;
+    const { rom, song, track: current } = this.model;
     if (!song) return;
-    const wanted = JSON.stringify([song.bank, this.model.rom.loaded, song.tracks.map(({ id }) => id)]);
-    if (wanted !== this.shown) this.build(song);
+    const wanted = JSON.stringify([song.bank, song.tracks.map(({ id }) => id)]);
+    if (wanted !== this.shown || rom !== this.rom) this.rebuild(song);
     this.shown = wanted;
+    this.rom = rom;
     song.tracks.forEach((track, index) => {
       const row = this.list.children[index];
       if (!row) return;
@@ -74,12 +81,27 @@ export class TrackList {
     const input = part<HTMLInputElement>(row, "input");
     const renaming = model.view.renaming === track.id;
     if (input.hidden !== renaming) return;
-    input.hidden = !renaming;
-    part<HTMLElement>(row, ".track-name").hidden = renaming;
-    if (!renaming) return;
+    const name = part<HTMLElement>(row, ".track-name");
+    const isHeld = document.activeElement === input;
     input.value = title;
+    input.defaultValue = title;
+    name.hidden = renaming;
+    if (!renaming && isHeld) name.focus();
+    input.hidden = !renaming;
+    if (!renaming) return;
     input.focus();
     input.select();
+  }
+
+  private rebuild(song: Song): void {
+    const held = this.list.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const before = [...this.list.children].findIndex((row) => row.contains(held));
+    const [target, kind] = [held && targetOf(held), held?.dataset["action"]];
+    this.build(song);
+    if (!held) return;
+    const at = song.tracks.findIndex(({ id }) => id === target);
+    const row = this.list.children[at < 0 ? Math.min(before, song.tracks.length - 1) : at];
+    (row?.querySelector<HTMLElement>(`[data-action="${kind ?? "select_track"}"]`) ?? this.add).focus();
   }
 
   private build(song: Song): void {
@@ -111,6 +133,7 @@ export class SongList {
   private readonly banks: HTMLSelectElement;
   private readonly template: HTMLTemplateElement;
   private shown = "";
+  private songs: readonly GameSong[] | null = null;
 
   constructor(root: HTMLElement, model: Model, text: Text) {
     this.model = model;
@@ -130,9 +153,10 @@ export class SongList {
     this.invite.hidden = songs.length > 0;
     this.filters.hidden = songs.length === 0;
     this.list.hidden = songs.length === 0;
-    const wanted = JSON.stringify([view.songs_kind, view.songs_search, songs.length]);
-    if (wanted === this.shown) return;
+    const wanted = JSON.stringify([view.songs_kind, view.songs_search]);
+    if (wanted === this.shown && songs === this.songs) return;
     this.shown = wanted;
+    this.songs = songs;
     const found = songs.filter((song) => song.notes > 0 && matches(song, view.songs_kind, view.songs_search));
     this.list.replaceChildren(...found.map((song) => this.row(song)));
     this.none.hidden = found.length > 0 || songs.length === 0;

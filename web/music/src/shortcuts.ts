@@ -1,5 +1,5 @@
 import type { ActionName, Context } from "./actions.ts";
-import { ACTIONS, addNotes, changeVelocity, movePoint, resized, setView, updateNotes, walkNotes } from "./actions.ts";
+import { ACTIONS, addNotes, changeVelocity, moveCursor, movePoint, resized, setView, updateNotes, walkNotes } from "./actions.ts";
 import type { HelpKey } from "../locales/text.ts";
 import { clampField } from "./view/view.ts";
 
@@ -30,12 +30,11 @@ function placeNote(context: Context): Promise<unknown> {
 
 function goTo(context: Context, { key: name }: Press): Promise<unknown> {
   const at = name === "Home" ? 0 : (context.model.track?.steps ?? 0);
-  const { width } = context.gridSize();
-  const left = Math.max(0, at - (name === "Home" ? 0 : width / context.model.view.step_width / 2));
-  return setView(context, { cursor_at: clampField("cursor_at", at), left: clampField("left", left) });
+  return moveCursor(context, { cursor_at: clampField("cursor_at", at) });
 }
 
 export const SHORTCUTS: readonly Shortcut[] = [
+  { help: "play_here", keys: "Shift+Space", action: "play_here", test: (press) => shifted(press) && press.key === " ", run: act("play_here") },
   { help: "play", keys: "Space", action: "play", test: key(" "), run: act("play") },
   { help: "undo", keys: "Ctrl+Z", action: "undo", test: command("z"), run: act("undo") },
   { help: "redo", keys: "Ctrl+Y, Ctrl+Shift+Z", action: "redo", test: (press) => command("y")(press) || command("z", true)(press), run: act("redo") },

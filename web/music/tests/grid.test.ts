@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { centeredTop, firstReaching, hitNote, keyOf, xOf, yOf } from "../src/view/geometry.ts";
+import { centeredTop, firstReaching, hitNote, keyOf, revealed, xOf, yOf } from "../src/view/geometry.ts";
 import type { Gesture, Point } from "../src/input/drag.ts";
 import type { GridHands } from "../src/input/grid.ts";
 import { startOnGrid } from "../src/input/grid.ts";
@@ -166,6 +166,17 @@ test("the wheel scrolls, and zooms around the pointer", async () => {
   const { view } = made.model;
   assert.ok(view.step_width > before.step_width);
   assert.ok(Math.abs(view.left + 300 / view.step_width - (before.left + 300 / before.step_width)) < 1e-6);
+});
+
+test("a view shows a place with the least move, and never leaves the keys", () => {
+  const view = { left: 100, top: 90, step_width: 2, key_height: 10, grid: 12 };
+  const size = { width: 400, height: 200 };
+  assert.deepEqual(revealed(view, size, 100, 89), { left: 100, top: 90 });
+  assert.deepEqual(revealed(view, size, 288, 70), { left: 100, top: 90 });
+  assert.deepEqual(revealed(view, size, 289, 60), { left: 239, top: 78 });
+  assert.deepEqual(revealed(view, size, 12, 100), { left: 0, top: 103 });
+  assert.deepEqual([revealed(view, size, 100, 127).top, revealed(view, size, 100, 0).top], [128, 20]);
+  assert.deepEqual(revealed({ ...view, key_height: 200 }, size, 100, 60), { left: 100, top: 61 });
 });
 
 test("positions and notes of the grid agree", () => {

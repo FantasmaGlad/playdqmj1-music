@@ -23,6 +23,32 @@ test("the ROM is kept, opens again, and gives its place to the next one", async 
   await holds(studio, recordName(other));
 });
 
+test("the list shows the songs of the ROM that is open, even when another one has as many", async ({ studio }) => {
+  await studio.open();
+  await studio.chooseRom(ROM);
+  await expect(studio.page.locator("#song-list .details")).toHaveText("1 tracks, 160 notes");
+  await studio.chooseRom(syntheticRom(1 << 20, 61));
+  await expect(studio.page.locator("#song-list .details")).toHaveText("1 tracks, 61 notes");
+});
+
+test("forgetting the ROM while another one is read keeps neither", async ({ studio }) => {
+  await visited(studio);
+  await studio.page.evaluate(async (base64) => {
+    const file = new Blob([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))]);
+    const { arrayBuffer } = Blob.prototype;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    file.arrayBuffer = async () => { await promise; return arrayBuffer.call(file); };
+    const opening = window.playdqmj1Music?.loadRom(file).catch(() => undefined);
+    await window.playdqmj1Music?.request({ method: "rom.forget" });
+    resolve();
+    await opening;
+  }, syntheticRom(2 << 20).toString("base64"));
+  await expect(studio.notice).toContainText("This browser no longer keeps the ROM.");
+  await expect(studio.page.locator("#rom")).toHaveText("ROM EUR, 1 songs");
+  await studio.quit();
+  await holds(studio);
+});
+
 test("a forgotten ROM leaves the browser, and the page says so", async ({ studio }) => {
   await visited(studio);
   await studio.write("dqmj1-rom.part", ROM.subarray(0, 64));

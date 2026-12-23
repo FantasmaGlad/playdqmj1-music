@@ -10,7 +10,7 @@ main { padding: 0; }
 }
 .bar, .grid-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
   align-items: center;
   gap: 0.75rem;
   padding-inline: 0.75rem;
@@ -21,7 +21,7 @@ main { padding: 0; }
 .group { display: flex; align-items: center; gap: 0.125rem; min-width: 0; }
 .group.right { justify-content: flex-end; }
 h1 { flex: none; padding-inline: 0.25rem 0.5rem; white-space: nowrap; }
-.title { flex: 0 1 11rem; min-width: 4rem; font-weight: 600; text-overflow: ellipsis; }
+.title { flex: 0 1 11rem; width: 4rem; min-width: 4rem; font-weight: 600; text-overflow: ellipsis; }
 #time { min-width: 5.25rem; font-size: 1.125rem; font-weight: 600; text-align: end; }
 #voices-count { margin-inline: 0.625rem 0.375rem; color: var(--muted); white-space: nowrap; }
 .slider { width: 5.5rem; margin-inline: 0.25rem 0.5rem; }
@@ -95,7 +95,7 @@ canvas { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0;
   .tracks { grid-template-columns: 18rem minmax(0, 1fr); }
   .instrument { flex-basis: 6.5rem; }
 }
-@media (max-width: 52rem) {
+@media (max-width: 56rem) {
   .studio { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "notice" "songs" "tracks" "split" "editor" "budget"; grid-template-rows: auto auto auto var(--tracks-height, auto) auto minmax(26rem, 1fr) auto; height: auto; }
   .bar, .grid-bar { grid-template-columns: minmax(0, 1fr); padding-block: 0.375rem; }
   .bar .group, .grid-bar .group { flex-wrap: wrap; justify-content: center; }

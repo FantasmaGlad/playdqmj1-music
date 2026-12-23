@@ -30,8 +30,8 @@ function nitroFile(magic: string, body: Buffer): Buffer {
   return Buffer.concat([Buffer.from(magic), u16(0xfeff, 0x0100), u32(16 + block.length), u16(16, 1), block]);
 }
 
-function sequence(): Buffer {
-  const notes = Array.from({ length: 160 }, (_, index) => [48 + (index % 24), 100, 24]).flat();
+function sequence(length: number): Buffer {
+  const notes = Array.from({ length }, (_, index) => [48 + (index % 24), 100, 24]).flat();
   return nitroFile("SSEQ", Buffer.concat([u32(28), Buffer.from([0x81, 0, ...notes, 0xff])]));
 }
 
@@ -51,9 +51,9 @@ function soundInfo(): Buffer {
   return Buffer.concat([Buffer.from("INFO"), u32(bankList + banks.length), pointers, sequences, banks]);
 }
 
-function soundArchive(): Buffer {
+function soundArchive(notes: number): Buffer {
   const info = soundInfo();
-  const files = [sequence(), bank()];
+  const files = [sequence(notes), bank()];
   const infoAt = 0x40;
   const fatAt = infoAt + info.length;
   const fatSize = 12 + files.length * 16;
@@ -88,8 +88,8 @@ function header({ nameSize, allocationAt, allocationSize, total }: Tables): Buff
   return out;
 }
 
-export function syntheticRom(fillerBytes = 1 << 20): Buffer {
-  const files = [["sound_data.sdat", soundArchive()], ["filler.bin", Buffer.alloc(fillerBytes, 1)]] as const;
+export function syntheticRom(fillerBytes = 1 << 20, notes = 160): Buffer {
+  const files = [["sound_data.sdat", soundArchive(notes)], ["filler.bin", Buffer.alloc(fillerBytes, 1)]] as const;
   const names = nameTable(files.map(([name]) => name));
   const allocationAt = HEADER_BYTES + names.length;
   const allocationSize = files.length * 8;

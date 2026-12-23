@@ -9,7 +9,7 @@ export const en: Text = {
     budget: "Limits of the console", voices: "Voices",
   },
   actions: {
-    play: "Play", pause: "Pause", to_start: "Go to the start", stop: "Stop", loop: "Loop the song", undo: "Undo", redo: "Redo", new_song: "New song",
+    play: "Play", play_here: "Play from the cursor", pause: "Pause", to_start: "Go to the start", stop: "Stop", loop: "Loop the song", undo: "Undo", redo: "Redo", new_song: "New song",
     create_song: "Create", choose_rom: "Open a ROM", change_rom: "Change the ROM", forget_rom: "Forget the ROM", choose_project: "Open a project", save_project: "Save the project",
     show_songs: "Songs of the game", show_settings: "Volume, pan and other settings", open_song: "Open", add_track: "Add a track",
     remove_track: "Remove the track", rename_track: "Rename the track", mute: "Mute", solo: "Solo", select_track: "Edit", tool_select: "Select",
@@ -101,7 +101,7 @@ export const en: Text = {
       { keys: "Time ruler", text: "Choose where playback starts" },
     ],
     keys: {
-      play: "Play or pause", undo: "Undo", redo: "Redo", open: "Open a project", export: "Export the sound", save: "Save the project", copy: "Copy",
+      play: "Play or pause", play_here: "Play from the cursor", undo: "Undo", redo: "Redo", open: "Open a project", export: "Export the sound", save: "Save the project", copy: "Copy",
       cut: "Cut", paste: "Paste at the cursor", all: "Select all", none: "Select nothing, cancel a gesture", tool_select: "Select", tool_draw: "Draw",
       tool_erase: "Erase", move: "Move the selected notes, or the cursor", octave: "Move by an octave", length: "Change the length",
       place: "Place a note at the cursor", delete: "Delete the selected notes", walk: "Previous or next note; Shift adds it",

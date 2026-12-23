@@ -155,7 +155,7 @@ function viewTools(text: Text): string {
   const keyboard = [item(text, "write", "", "menuitemcheckbox"), LINE, item(text, "octave_up"), item(text, "octave_down")];
   const more = [
     item(text, "cut", "scissors"), item(text, "copy", "copy"), item(text, "paste", "clipboard"), item(text, "delete", "trash"), item(text, "select_all", "selection"), LINE,
-    item(text, "fit"), item(text, "taller"), item(text, "shorter"), item(text, "follow", "", "menuitemcheckbox"), LINE, choices(text, "beats", beats),
+    item(text, "play_here", "play-fill"), LINE, item(text, "fit"), item(text, "taller"), item(text, "shorter"), item(text, "follow", "", "menuitemcheckbox"), LINE, choices(text, "beats", beats),
   ];
   return `${menu(text, "keyboard", "piano-keys", "tool bare", keyboard)}
 ${iconButton(text, "show_settings", "sliders-horizontal", ' aria-controls="setting-bar"')}

@@ -8,7 +8,7 @@ export const ja: Text = {
     display: "トラックと表示", setting: "トラックの設定項目", budget: "本体の制限", voices: "ボイス",
   },
   actions: {
-    play: "再生", pause: "一時停止", to_start: "先頭に戻る", stop: "停止", loop: "曲をループする", undo: "元に戻す", redo: "やり直す", new_song: "新しい曲", create_song: "作成",
+    play: "再生", play_here: "カーソルから再生", pause: "一時停止", to_start: "先頭に戻る", stop: "停止", loop: "曲をループする", undo: "元に戻す", redo: "やり直す", new_song: "新しい曲", create_song: "作成",
     choose_rom: "ROM を開く", change_rom: "ROM を変更", forget_rom: "ROM を削除", choose_project: "プロジェクトを開く", save_project: "プロジェクトを保存", show_songs: "ゲームの曲",
     show_settings: "音量、パンなどの設定", open_song: "開く", add_track: "トラックを追加", remove_track: "トラックを削除", rename_track: "トラック名を変更", mute: "ミュート", solo: "ソロ",
     select_track: "編集する", tool_select: "選択", tool_draw: "描く", tool_erase: "消す", copy: "コピー", cut: "切り取り", paste: "貼り付け", delete: "音符を削除",
@@ -79,7 +79,7 @@ export const ja: Text = {
     out_of_range: "値が範囲外です。", invalid_file: "このファイルは読み込めません。", busy: "ほかの処理を実行中です。", unsupported: "本体ではできません。", in_use: "この曲は別のタブで開いています。", other: "実行できませんでした：{cause}",
   },
   cursor: { empty: "{key}、{bar} 小節、{beat} 拍", note: "{key}、{bar} 小節、{beat} 拍：音符", selected: "選択中の音符：{count}" },
-  coming: "今後対応する機能：MIDI ファイルと MIDI キーボード、タッチ操作、ゲーム機のファイル形式、FLAC、Opus、MP3。",
+  coming: "未対応：MIDI ファイルと MIDI キーボード、タッチ操作、ゲーム機のファイル形式、FLAC、Opus、MP3。",
   icons: "アイコン：Phosphor 2.1.1、MIT ライセンス",
   licenses: "音源エンジンとライブラリのライセンス",
   keys: { Space: "スペース", Up: "上", Down: "下", Left: "左", Right: "右" },
@@ -98,7 +98,7 @@ export const ja: Text = {
       { keys: "時間の目盛り", text: "再生を始める位置を選ぶ" },
     ],
     keys: {
-      play: "再生、一時停止", undo: "元に戻す", redo: "やり直す", open: "プロジェクトを開く", export: "音声を書き出す", save: "プロジェクトを保存", copy: "コピー", cut: "切り取り",
+      play: "再生、一時停止", play_here: "カーソルから再生", undo: "元に戻す", redo: "やり直す", open: "プロジェクトを開く", export: "音声を書き出す", save: "プロジェクトを保存", copy: "コピー", cut: "切り取り",
       paste: "カーソルに貼り付け", all: "すべて選択", none: "選択を解除、操作を取り消す", tool_select: "選択", tool_draw: "描く", tool_erase: "消す", move: "選択した音符またはカーソルを動かす",
       octave: "1 オクターブ動かす", length: "長さを変える", place: "カーソルに音符を置く", delete: "選択した音符を削除", walk: "前後の音符へ。Shift で追加", start: "トラックの先頭または末尾へ",
       zoom_in: "拡大", zoom_out: "縮小", octave_down: "鍵盤を 1 オクターブ下げる", octave_up: "鍵盤を 1 オクターブ上げる", velocity: "弱く、強く", help: "このヘルプを表示",

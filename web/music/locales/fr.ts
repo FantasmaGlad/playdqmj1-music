@@ -9,7 +9,7 @@ export const fr: Text = {
     setting: "Réglage de la piste", budget: "Limites de la console", voices: "Voix",
   },
   actions: {
-    play: "Lecture", pause: "Pause", to_start: "Revenir au début", stop: "Arrêt", loop: "Jouer en boucle", undo: "Annuler", redo: "Rétablir",
+    play: "Lecture", play_here: "Lire depuis le curseur", pause: "Pause", to_start: "Revenir au début", stop: "Arrêt", loop: "Jouer en boucle", undo: "Annuler", redo: "Rétablir",
     new_song: "Nouveau morceau", create_song: "Créer", choose_rom: "Ouvrir une ROM", change_rom: "Changer de ROM", forget_rom: "Oublier la ROM", choose_project: "Ouvrir un projet",
     save_project: "Enregistrer le projet", show_songs: "Musiques du jeu", show_settings: "Volume, panoramique et autres réglages",
     open_song: "Ouvrir", add_track: "Ajouter une piste", remove_track: "Retirer la piste", rename_track: "Renommer la piste", mute: "Sourdine",
@@ -102,7 +102,7 @@ export const fr: Text = {
       { keys: "Règle du temps", text: "Choisir où la lecture commence" },
     ],
     keys: {
-      play: "Lecture ou pause", undo: "Annuler", redo: "Rétablir", open: "Ouvrir un projet", export: "Exporter le son", save: "Enregistrer le projet",
+      play: "Lecture ou pause", play_here: "Lire depuis le curseur", undo: "Annuler", redo: "Rétablir", open: "Ouvrir un projet", export: "Exporter le son", save: "Enregistrer le projet",
       copy: "Copier", cut: "Couper", paste: "Coller au curseur", all: "Tout choisir", none: "Ne rien choisir, abandonner un geste",
       tool_select: "Choisir", tool_draw: "Dessiner", tool_erase: "Effacer", move: "Déplacer les notes choisies, ou le curseur",
       octave: "Déplacer d’une octave", length: "Changer la durée", place: "Poser une note au curseur", delete: "Supprimer les notes choisies",

@@ -1,5 +1,5 @@
 import type { Context } from "./actions.ts";
-import { addNotes, setView, showTrack } from "./actions.ts";
+import { addNotes, moveCursor, setView, showTrack } from "./actions.ts";
 import { overviewSteps, trackAt } from "./draw/overview.ts";
 import type { Gesture, Point } from "./input/drag.ts";
 import { Drags } from "./input/drag.ts";
@@ -66,7 +66,7 @@ function isOccupied(target: EventTarget | null, key: string): boolean {
 
 function writePlayed({ context }: Hands, key: number): Promise<unknown> {
   const { cursor_at: at, grid: length, velocity } = context.model.view;
-  return addNotes(context, [{ at, key, velocity, length }]).then(() => setView(context, { cursor_at: clampField("cursor_at", at + length), cursor_key: key }));
+  return addNotes(context, [{ at, key, velocity, length }]).then(() => moveCursor(context, { cursor_at: clampField("cursor_at", at + length), cursor_key: key }));
 }
 
 function listenKeyboard(view: Window, drags: Drags, hands: Hands): void {

@@ -9,6 +9,17 @@ export const atOf = (view: Window, x: number): number => Math.max(0, view.left +
 export const yOf = (view: Window, key: number): number => (view.top - key - 1) * view.key_height;
 export const keyOf = (view: Window, y: number): number => Math.min(KEYS - 1, Math.max(0, Math.ceil(view.top - y / view.key_height) - 1));
 
+const ROWS_AROUND = 2;
+
+export function revealed(view: Window & Pick<View, "grid">, { width, height }: { width: number; height: number }, at: number, key: number): Pick<View, "left" | "top"> {
+  const [steps, rows] = [width / view.step_width, height / view.key_height];
+  const isShown = at >= view.left && at + Math.min(view.grid, steps) <= view.left + steps;
+  const around = Math.min(ROWS_AROUND, Math.max(0, (rows - 1) / 2));
+  const highest = key + 1 > view.top ? key + 1 + around : view.top;
+  const top = key < view.top - rows ? key + rows - around : highest;
+  return { left: isShown ? view.left : Math.max(0, at - steps / 4), top: Math.max(Math.min(KEYS, rows), Math.min(KEYS, top)) };
+}
+
 const SHORTEST_NOTE_WIDTH = 3;
 export const widthOf = (view: Window, { length }: Pick<Note, "length">): number => Math.max(SHORTEST_NOTE_WIDTH, length * view.step_width);
 

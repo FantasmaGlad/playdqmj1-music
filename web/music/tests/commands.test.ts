@@ -20,6 +20,7 @@ type Commands = readonly [names: string, needs?: Needs];
 
 const BUTTONS: Readonly<Record<ActionName, Commands>> = {
   play: ["transport.play"],
+  play_here: ["transport.play"],
   to_start: ["transport.seek"],
   stop: ["transport.stop"],
   loop: ["song.loop"],
@@ -163,6 +164,7 @@ const shift = { shiftKey: true };
 
 const PRESSES: readonly (readonly [Press, string])[] = [
   [press(" ", "Space"), "transport.play"],
+  [press(" ", "Space", shift), "transport.play"],
   [press("z", "KeyW", ctrl), "song.undo"],
   [press("Z", "KeyZ", { ...ctrl, ...shift }), "song.redo"],
   [press("y", "KeyY", { metaKey: true }), "song.redo"],

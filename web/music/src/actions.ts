@@ -4,7 +4,7 @@ import { KEYS, MAX_VELOCITY } from "./engine/contract.ts";
 import type { Text } from "../locales/text.ts";
 import { fill } from "../locales/text.ts";
 import type { Model } from "./view/model.ts";
-import { centeredTop } from "./view/geometry.ts";
+import { centeredTop, revealed } from "./view/geometry.ts";
 import { snapDown } from "./view/time.ts";
 import type { Menu, Tool, View } from "./view/view.ts";
 import { clampField } from "./view/view.ts";
@@ -30,6 +30,11 @@ const FIT_MARGIN = 0.96;
 
 const call = (method: string, params?: Record<string, unknown>) => ({ api }: Context) => api.request({ method, ...(params && { params }) });
 export const setView = ({ api }: Pick<Context, "api">, params: Partial<View>): Promise<unknown> => api.request({ method: "view.set", params });
+export function moveCursor(context: Context, change: Partial<View>): Promise<unknown> {
+  const { view } = context.model;
+  const { cursor_at = view.cursor_at, cursor_key = view.cursor_key } = change;
+  return setView(context, { ...revealed(view, context.gridSize(), cursor_at, cursor_key), ...change });
+}
 const nothing = (): Promise<void> => Promise.resolve();
 const trackOf = (model: Model, id: number): Track | undefined => model.song?.tracks.find((track) => track.id === id);
 const hasTrack = (model: Model): boolean => model.track !== null;
@@ -104,13 +109,14 @@ export async function movePoint(context: Context, steps: number, keys: number): 
   const { model } = context;
   const { cursor_at: at, cursor_key: key, grid } = model.view;
   if (model.view.selection.length > 0) return updateNotes(context, (notes) => moved(notes, steps * grid, keys));
-  return setView(context, {
+  return moveCursor(context, {
     cursor_at: clampField("cursor_at", snapDown(at, grid) + steps * grid),
     cursor_key: clampField("cursor_key", key + keys),
   });
 }
 
-export async function walkNotes({ api, model }: Context, forward: boolean, extend: boolean): Promise<unknown> {
+export async function walkNotes(context: Context, forward: boolean, extend: boolean): Promise<unknown> {
+  const { model } = context;
   const { track, view } = model;
   if (!track) return nothing();
   const notes = model.notesOf(track.id);
@@ -121,7 +127,7 @@ export async function walkNotes({ api, model }: Context, forward: boolean, exten
   const next = forward ? (chosen.length > 0 ? (chosen.at(-1) ?? 0) + 1 : start) : (chosen[0] ?? start) - 1;
   const note = notes[next];
   if (!note) return nothing();
-  return setView({ api }, { selection: extend ? [...view.selection, note.id] : [note.id], cursor_at: note.at, cursor_key: note.key });
+  return moveCursor(context, { selection: extend ? [...view.selection, note.id] : [note.id], cursor_at: note.at, cursor_key: note.key });
 }
 
 export function zoomed(view: View, factor: number, x: number): Partial<View> {
@@ -224,6 +230,7 @@ export const ACTIONS = {
     pressed: playing,
     label: (model) => (playing(model) ? "pause" : "play"),
   },
+  play_here: { run: (context) => call("transport.play", { from: context.model.view.cursor_at })(context), enabled: hasTrack },
   to_start: { run: call("transport.seek", { at: 0 }) },
   stop: { run: call("transport.stop") },
   loop: { run: toggleLoop, enabled: (model) => looping(model).length > 0, pressed: isLooped },

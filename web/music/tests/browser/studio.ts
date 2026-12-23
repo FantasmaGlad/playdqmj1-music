@@ -24,9 +24,17 @@ export class StudioPage {
     this.kept = page.locator("#kept");
   }
 
-  async open(): Promise<void> {
-    await this.page.goto(this.url);
+  async open(path = ""): Promise<void> {
+    await this.page.goto(this.url + path);
     await this.ready();
+  }
+
+  drawn(): Promise<void> {
+    return this.page.evaluate(() => new Promise<void>((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve())); }));
+  }
+
+  focused(): Promise<string> {
+    return this.page.evaluate(() => document.activeElement?.id ?? "");
   }
 
   async start(): Promise<void> {

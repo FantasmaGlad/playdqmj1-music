@@ -45,7 +45,7 @@ export type Text = {
 };
 
 export const HELP_KEYS = [
-  "play", "undo", "redo", "open", "export", "save", "copy", "cut", "paste", "all", "none", "tool_select", "tool_draw", "tool_erase", "move", "octave",
+  "play", "play_here", "undo", "redo", "open", "export", "save", "copy", "cut", "paste", "all", "none", "tool_select", "tool_draw", "tool_erase", "move", "octave",
   "length", "place", "delete", "walk", "start", "zoom_in", "zoom_out", "octave_down", "octave_up", "velocity", "help",
 ] as const;
 export const trackTitle = ({ song }: Text, name: string): string => name.replace(/^Track (?=\d+$)/, fill(song.track, { number: "" }).trimEnd() + " ");
