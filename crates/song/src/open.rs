@@ -5,7 +5,9 @@ use playdqmj1_core::formats::FormatError;
 use playdqmj1_core::formats::audio::sseq::{Argument, Command, Control, Instruction, Script};
 
 use crate::setting::{Name, Value};
-use crate::song::{Event, Head, Kind, MAX_EVENTS, MAX_STEPS, MAX_TRACKS, Note, Song, Track};
+use crate::song::{
+    Event, Head, Kind, LOUDEST, MAX_EVENTS, MAX_STEPS, MAX_TRACKS, Note, Song, Track,
+};
 
 const STACK_DEPTH: usize = 3;
 const MOST_INSTRUCTIONS: usize = MAX_EVENTS * 4;
@@ -44,6 +46,13 @@ struct Frame {
 type Place = (usize, Vec<Frame>, bool);
 
 #[derive(Debug, Clone, Copy)]
+struct Seen {
+    order: usize,
+    events: usize,
+    at: u32,
+}
+
+#[derive(Debug, Clone, Copy)]
 struct Opening {
     rank: usize,
     cursor: usize,
@@ -59,7 +68,7 @@ struct Reader<'a> {
     notes_wait: bool,
     at: u32,
     events: Vec<Event>,
-    seen: BTreeMap<Place, (usize, u32)>,
+    seen: BTreeMap<Place, Seen>,
     openings: Vec<Opening>,
     last_opening: Option<usize>,
 }
@@ -90,11 +99,16 @@ impl Reader<'_> {
     fn unfold(mut self, song: &mut Song, left: &mut usize) -> Result<Unfolded, OpenError> {
         loop {
             let place = (self.cursor, self.stack.clone(), self.notes_wait);
-            if let Some(&(index, at)) = self.seen.get(&place) {
-                self.close_loop(song, index, at)?;
+            if let Some(&start) = self.seen.get(&place) {
+                self.close_loop(song, start)?;
                 break;
             }
-            self.seen.insert(place, (self.events.len(), self.at));
+            let seen = Seen {
+                order: self.seen.len(),
+                events: self.events.len(),
+                at: self.at,
+            };
+            self.seen.insert(place, seen);
             *left = left.checked_sub(1).ok_or(OpenError::TooLarge)?;
             if !self.run(song)? {
                 break;
@@ -110,19 +124,22 @@ impl Reader<'_> {
         })
     }
 
-    fn close_loop(&mut self, song: &mut Song, index: usize, at: u32) -> Result<(), OpenError> {
-        if at == self.at {
+    fn close_loop(&mut self, song: &mut Song, start: Seen) -> Result<(), OpenError> {
+        if start.at == self.at {
             return Err(self.unsupported("a loop without a wait"));
         }
-        if self.last_opening.is_some_and(|opened| opened >= index) {
+        if self
+            .last_opening
+            .is_some_and(|opened| opened >= start.order)
+        {
             return Err(self.unsupported("a track opened by a loop"));
         }
         let event = Event {
             id: song.take_id(),
-            at,
+            at: start.at,
             kind: Kind::Loop,
         };
-        self.events.insert(index, event);
+        self.events.insert(start.events, event);
         Ok(())
     }
 
@@ -234,6 +251,9 @@ impl Reader<'_> {
             velocity,
             length: self.fixed(length)?,
         };
+        if velocity > LOUDEST {
+            return Err(self.unsupported("a velocity above 127"));
+        }
         if !note.is_valid() {
             return Err(self.unsupported("a note without an end"));
         }
@@ -290,7 +310,7 @@ impl Reader<'_> {
     fn open(&mut self, track: u8, target: u32) {
         let rank = usize::from(track);
         if rank < MAX_TRACKS && rank != self.rank {
-            self.last_opening = Some(self.events.len());
+            self.last_opening = self.seen.len().checked_sub(1);
             self.openings.push(Opening {
                 rank,
                 cursor: target as usize,
@@ -298,6 +318,27 @@ impl Reader<'_> {
             });
         }
     }
+}
+
+fn check_lives(opened: &BTreeMap<usize, (Opening, Unfolded)>) -> Result<(), OpenError> {
+    let mut lives: Vec<(u32, u32, usize)> = opened
+        .values()
+        .map(|(opening, unfolded)| {
+            let repeats = unfolded.events.iter().any(|event| event.kind == Kind::Loop);
+            let end = if repeats { u32::MAX } else { unfolded.steps };
+            (opening.at, end, opening.cursor)
+        })
+        .collect();
+    lives.sort_unstable();
+    let mut alive_until = 0;
+    for (start, end, at) in lives {
+        if start > alive_until {
+            let what = "a track opened as the last one ends";
+            return Err(OpenError::Unsupported { at, what });
+        }
+        alive_until = alive_until.max(end);
+    }
+    Ok(())
 }
 
 pub fn open(song: &mut Song, bytecode: &[u8]) -> Result<(), OpenError> {
@@ -322,9 +363,12 @@ pub fn open(song: &mut Song, bytecode: &[u8]) -> Result<(), OpenError> {
         }
         let mut unfolded = Reader::new(bytecode, opening).unfold(song, &mut left)?;
         waiting.append(&mut unfolded.openings);
-        opened.insert(rank, unfolded);
+        opened.insert(rank, (opening, unfolded));
     }
-    let total: usize = opened.values().map(|track| track.events.len()).sum();
+    check_lives(&opened)?;
+    let opened = opened.into_iter().map(|(rank, (_, track))| (rank, track));
+    let opened: Vec<(usize, Unfolded)> = opened.collect();
+    let total: usize = opened.iter().map(|(_, track)| track.events.len()).sum();
     if total > MAX_EVENTS {
         return Err(OpenError::TooLarge);
     }

@@ -9,6 +9,7 @@ pub const MAX_EVENTS: usize = 65_536;
 pub const MAX_STEPS: u32 = 1 << 20;
 pub const MAX_NAME: usize = 64;
 pub const HIGHEST_KEY: u8 = 127;
+pub const LOUDEST: u8 = 127;
 
 pub fn is_name(name: &str) -> bool {
     name.chars().count() <= MAX_NAME && !name.chars().any(char::is_control)
@@ -60,7 +61,7 @@ pub struct Note {
 impl Note {
     pub const fn is_valid(&self) -> bool {
         self.key <= HIGHEST_KEY
-            && self.velocity <= 127
+            && self.velocity <= LOUDEST
             && self.length >= 1
             && self.length <= MAX_STEPS
     }

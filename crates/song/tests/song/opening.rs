@@ -45,6 +45,37 @@ pub const PIECES: &[(&str, &[u8])] = &[
             0xFF,
         ],
     ),
+    (
+        "a call that a full pile ignores",
+        &[
+            0x95, 5, 0, 0, 0xFF, 0x95, 10, 0, 0, 0xFD, 0x95, 15, 0, 0, 0xFD, 0x95, 23, 0, 0, 60,
+            100, 9, 0xFD, 70, 100, 9, 0xFD,
+        ],
+    ),
+    (
+        "switches given an even value",
+        &[
+            0xC7, 0, 0xC9, 40, 0xCE, 2, 60, 100, 9, 0x80, 20, 0xC8, 2, 62, 100, 9, 64, 100, 9,
+            0x80, 20, 0xFF,
+        ],
+    ),
+    (
+        "a loop whose notes wait the first time only",
+        &[60, 100, 10, 0xC7, 0, 62, 100, 10, 0x80, 20, 0x94, 0, 0, 0],
+    ),
+    (
+        "a track opened just before a loop",
+        &[
+            0xFE, 3, 0, 0x93, 1, 17, 0, 0, 60, 100, 9, 0x80, 9, 0x94, 8, 0, 0, 72, 100, 30, 0xFF,
+        ],
+    ),
+    (
+        "a track opened by a higher one that another outlives",
+        &[
+            0xFE, 15, 0, 0x93, 2, 16, 0, 0, 0x93, 3, 24, 0, 0, 0x80, 2, 0xFF, 0x80, 4, 0x93, 1, 28,
+            0, 0, 0xFF, 72, 100, 60, 0xFF, 60, 100, 9, 0xFF,
+        ],
+    ),
 ];
 
 #[test]
@@ -100,15 +131,16 @@ fn a_sequence_that_a_song_cannot_hold_is_refused() {
         (&[0xC1, 90, 0x94, 0, 0, 0], (0, "a loop without a wait")),
         (&[0xD4, 0, 0xFC], (2, "a loop without a wait")),
         (&[60, 100, 0, 0xFF], (0, "a note without an end")),
-        (&[60, 200, 9, 0xFF], (0, "a note without an end")),
+        (&[60, 200, 9, 0xFF], (0, "a velocity above 127")),
         (&[0xA0, 0x80, 1, 0, 2, 0], (0, "a length that changes")),
         (&[0xD7, 1, 0xFF], (0, "a muted track or a drawn command")),
         (&[0xE1, 0, 0, 0xFF], (0, "a setting out of its range")),
         (
             &[
-                0xFE, 3, 0, 0x93, 1, 9, 0, 0, 0xFF, 0x80, 4, 0x93, 1, 9, 0, 0,
+                0xFE, 7, 0, 0x93, 2, 9, 0, 0, 0xFF, 0x80, 4, 0x93, 1, 17, 0, 0, 0xFF, 60, 100, 9,
+                0xFF,
             ],
-            (0, ""),
+            (17, "a track opened as the last one ends"),
         ),
         (
             &[0xFE, 3, 0, 0x93, 1, 14, 0, 0, 0x80, 9, 0x94, 3, 0, 0, 0xFF],
@@ -119,15 +151,23 @@ fn a_sequence_that_a_song_cannot_hold_is_refused() {
             (13, "a track opened twice"),
         ),
     ] {
-        if expected.1.is_empty() {
-            assert!(refused(bytecode).is_some());
-        } else {
-            assert_eq!(what(bytecode), Some(expected), "{bytecode:02x?}");
-        }
+        assert_eq!(what(bytecode), Some(expected), "{bytecode:02x?}");
     }
     for cut in [&[][..], &[60, 100], &[0x94, 9, 0, 0], &[0x80, 9]] {
         assert!(matches!(refused(cut), Some(OpenError::Format(_))));
     }
+    let settings = [0xD4, 200, 0xD4, 200, 0xC0, 1, 0xFC, 0x80, 1, 0xFC, 0xFF];
+    let waits = [0xD4, 250, 0xD4, 250, 0x80, 1, 0x80, 1, 0xFC, 0xFC, 0xFF];
+    for piece in [&settings[..], &waits] {
+        let mut twice = vec![0xFE, 3, 0, 0x93, 1, 8, 0, 0];
+        twice.extend(piece);
+        assert!(opened(piece).is_ok());
+        assert_eq!(refused(&twice), Some(OpenError::TooLarge));
+    }
+    assert_eq!(
+        what(&[0xA0, 0xC4, 9, 0, 4, 0, 0xFF]),
+        Some((0, "a setting out of its range"))
+    );
     let nested = [
         0xD4, 200, 0xD4, 200, 0xD4, 200, 0xC1, 1, 0xFC, 0xFC, 0xFC, 0xFF,
     ];
