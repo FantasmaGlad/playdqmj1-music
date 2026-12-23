@@ -276,7 +276,7 @@ ${songs(text)}
 ${tracks(text)}
 ${editor(text)}
 <section class="budget" aria-label="${escape(text.regions.budget)}">
-<output id="budget-voices"></output><output id="budget-lost"></output><output id="budget-size"></output><output id="budget-truncated"></output>
+<output id="budget-voices"></output><output id="budget-halted" class="alert"></output><output id="budget-lost"></output><output id="budget-size"></output><output id="budget-truncated"></output>
 <output id="cursor"></output><output id="rom">${escape(text.rom.none)}</output>
 </section>
 <div id="tip" class="tip" role="tooltip" popover="manual"><span></span><kbd></kbd></div>

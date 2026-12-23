@@ -1,3 +1,4 @@
+import { TEXTS } from "../../locales/index.ts";
 import type { Song } from "../../src/engine/contract.ts";
 import { syntheticRom } from "./rom.ts";
 import type { StudioPage } from "./studio.ts";
@@ -119,6 +120,25 @@ test("the foot of the page says what the console plays, and what it drops", asyn
   await studio.request("note.add", { track: track?.id, notes: Array.from({ length: 40 }, (_, index) => ({ at: 0, key: 40 + index, velocity: 100, length: 96 })) });
   await expect(lost).toHaveText(/^Your changes make the console drop \d+ notes\.$/);
   await expect(lost).toHaveClass(/alert/);
+});
+
+test("the foot of the page says that the console stops a song, until its settings are fewer", async ({ studio }) => {
+  for (const [path, { budget }] of [["", TEXTS.en], ["fr/", TEXTS.fr], ["ja/", TEXTS.ja]] as const) {
+    await studio.open(path);
+    const [halted, lost] = [studio.page.locator("#budget-halted"), studio.page.locator("#budget-lost")];
+    const saved = await studio.request<{ file: string }>("song.save");
+    const song = JSON.parse(saved.file) as { tracks: [{ events: object[] }] };
+    await expect(lost).toHaveText(budget.fits);
+    await expect(halted).toBeEmpty();
+    song.tracks[0].events.push(...Array.from({ length: 6_000 }, () => ({ at: 0, name: "pan", value: 64 })));
+    await studio.request("song.open", { file: JSON.stringify(song) });
+    await expect(halted).toHaveText(budget.halted);
+    await expect(halted).toHaveClass("alert");
+    await expect(lost).toBeEmpty();
+    await studio.request("song.open", saved);
+    await expect(halted).toBeEmpty();
+    await expect(lost).toHaveText(budget.fits);
+  }
 });
 
 test("a menu, a tool or a search draws nothing again", async ({ studio }) => {

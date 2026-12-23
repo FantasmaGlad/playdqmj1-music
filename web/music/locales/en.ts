@@ -61,7 +61,7 @@ export const en: Text = {
     lost_new: "Your changes make the console drop {lost} {lost|note|notes}.",
     lost_game: "The console leaves {lost} {lost|note|notes} silent, as in the game.",
     lost_file: "The console leaves {lost} {lost|note|notes} silent, as when the song was opened.",
-    size: "Size: {bytes} bytes", truncated: "The song is too long to be checked to its end.", fits: "The console plays every note." },
+    size: "Size: {bytes} bytes", truncated: "The song is too long to be checked to its end.", halted: "The console stops this song: too many settings share one step.", fits: "The console plays every note." },
   export: {
     title: "Export to WAV", rights: "A song made with the instruments of the game holds sounds of the game. How you use the file is your responsibility.",
     running: "Making the file: {percent}%", done: "The file is ready: {bytes} bytes.", failed: "The export failed: {cause}",

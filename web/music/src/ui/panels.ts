@@ -65,7 +65,9 @@ export class SongPanels {
     const { opening, losesMore } = this.model;
     const known = { new: text.lost_new, game: text.lost_game, file: text.lost_file }[opening.from];
     const added = fill(text.lost_new, { lost: this.number.format(lost - opening.lost) });
-    setText(this.output("budget-lost"), lost === 0 ? text.fits : losesMore ? added : fill(known, { lost: this.number.format(lost) }));
+    const fits = budget.halted ? "" : text.fits;
+    setText(this.output("budget-halted"), budget.halted ? text.halted : "");
+    setText(this.output("budget-lost"), lost === 0 ? fits : losesMore ? added : fill(known, { lost: this.number.format(lost) }));
     this.output("budget-lost").classList.toggle("alert", losesMore);
     setText(this.output("budget-size"), fill(text.size, { bytes: this.number.format(budget.bytecode_bytes) }));
     setText(this.output("budget-truncated"), budget.truncated ? text.truncated : "");
