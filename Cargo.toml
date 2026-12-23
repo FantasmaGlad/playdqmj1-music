@@ -5,6 +5,8 @@ members = [
     "crates/export",
     "crates/control",
     "crates/music-worklet",
+    "crates/music-wasm",
+    "crates/music-cli",
 ]
 
 [workspace.package]

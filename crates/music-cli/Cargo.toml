@@ -1,0 +1,18 @@
+[package]
+name = "playdqmj1-music-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "playdqmj1-music"
+path = "src/main.rs"
+
+[dependencies]
+playdqmj1-music-control = { version = "0.1.0", path = "../control" }
+serde_json.workspace = true
+
+[lints]
+workspace = true

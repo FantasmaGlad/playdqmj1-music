@@ -1,0 +1,18 @@
+[package]
+name = "playdqmj1-music-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+playdqmj1-music-control = { version = "0.1.0", path = "../control" }
+playdqmj1-song = { version = "0.1.0", path = "../song" }
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true
