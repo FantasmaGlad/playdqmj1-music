@@ -7,7 +7,7 @@ pub use tracks::{LoopStart, TrackUpdate};
 use std::fmt;
 
 use crate::history::{Change, History};
-use crate::song::{Event, MAX_EVENTS, MAX_NAME, Song};
+use crate::song::{Event, MAX_EVENTS, Song, is_name};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditError {
@@ -36,7 +36,7 @@ pub struct Editor {
 }
 
 fn check_name(name: &str) -> Result<(), EditError> {
-    if name.chars().count() > MAX_NAME || name.chars().any(char::is_control) {
+    if !is_name(name) {
         return Err(EditError::OutOfRange(
             "a name has at most 64 characters, and no control character",
         ));

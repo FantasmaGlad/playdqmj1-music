@@ -10,6 +10,10 @@ pub const MAX_STEPS: u32 = 1 << 20;
 pub const MAX_NAME: usize = 64;
 pub const HIGHEST_KEY: u8 = 127;
 
+pub fn is_name(name: &str) -> bool {
+    name.chars().count() <= MAX_NAME && !name.chars().any(char::is_control)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bank {
     Console,

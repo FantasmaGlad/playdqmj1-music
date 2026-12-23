@@ -30,26 +30,37 @@ pub struct TrackUpdate {
     pub steps: Option<u32>,
 }
 
+fn growth(edit: &[Change]) -> usize {
+    let growths = edit.iter().map(|change| match change {
+        Change::Events { remove, insert, .. } => (insert.len(), remove.len()),
+        _ => (0, 0),
+    });
+    let (added, removed) = growths.fold((0, 0), |(a, r), (add, gone)| (a + add, r + gone));
+    added.saturating_sub(removed)
+}
+
 impl Editor {
     pub fn add_track(&mut self, name: String, program: u16) -> Result<u32, EditError> {
         check_name(&name)?;
         if self.song.tracks.len() >= MAX_TRACKS {
             return Err(EditError::OutOfRange("a song has at most 16 tracks"));
         }
-        self.has_room(2)?;
+        let repeated = self.song.repeated();
+        self.has_room(1 + usize::from(repeated.is_some()))?;
         let id = self.song.take_id();
         let program = Kind::Setting {
             name: Name::Program,
             value: Value::Fixed(program.into()),
         };
-        let repeated = self.song.repeated().map(|(start, _)| (start, Kind::Loop));
-        let events = [Some((0, program)), repeated].into_iter().flatten();
+        let repeated = repeated.map(|(start, _)| (start, Kind::Loop));
+        let events = [repeated, Some((0, program))].into_iter().flatten();
         let events = events.map(|(at, kind)| Event {
             id: self.song.take_id(),
             at,
             kind,
         });
-        let events = events.collect();
+        let mut events: Vec<Event> = events.collect();
+        events.sort_by_key(|event| event.at);
         let track = Track {
             id,
             head: Head {
@@ -77,12 +88,12 @@ impl Editor {
     pub fn update_track(&mut self, track: u32, update: TrackUpdate) -> Result<(), EditError> {
         let index = self.index(track)?;
         let edit = self.track_edit(index, update)?;
+        self.has_room(growth(&edit))?;
         self.edit(edit);
         Ok(())
     }
 
     pub fn repeat(&mut self, start: LoopStart, steps: Option<u32>) -> Result<(), EditError> {
-        self.has_room(self.song.tracks.len())?;
         let steps = match start {
             LoopStart::At(_) => Some(steps.unwrap_or_else(|| self.song.steps())),
             LoopStart::Never => steps,
@@ -96,6 +107,7 @@ impl Editor {
             };
             edit.extend(self.track_edit(index, update)?);
         }
+        self.has_room(growth(&edit))?;
         self.edit(edit);
         Ok(())
     }
@@ -112,11 +124,11 @@ impl Editor {
         head.steps = update.steps.unwrap_or(head.steps);
         self.check_length(index, head.steps, update.loop_start)?;
         let (mut remove, mut insert) = (Vec::new(), Vec::new());
+        if let Some(start) = update.loop_start {
+            self.place_loop(index, start.step(), &mut remove, &mut insert);
+        }
         if let Some(program) = update.program {
             self.place_program(index, program, &mut remove, &mut insert)?;
-        }
-        if let Some(start) = update.loop_start {
-            self.place_loop(index, start.step(), &mut remove, &mut insert)?;
         }
         if head != self.song.tracks[index].head {
             edit.push(Change::Head(index, head));
@@ -167,9 +179,10 @@ impl Editor {
             }
             return Ok(());
         }
-        self.has_room(1)?;
+        let repeats_from_start = track.loop_index().filter(|_| track.loop_start() == Some(0));
+        let place = repeats_from_start.map_or(0, |index| index + 1);
         let id = self.song.take_id();
-        insert.push((0, Event { id, at: 0, kind }));
+        insert.push((place, Event { id, at: 0, kind }));
         Ok(())
     }
 
@@ -179,19 +192,17 @@ impl Editor {
         start: Option<u32>,
         remove: &mut Vec<usize>,
         insert: &mut Vec<(usize, Event)>,
-    ) -> Result<(), EditError> {
+    ) {
         let track = &self.song.tracks[index];
         if track.loop_start() == start {
-            return Ok(());
+            return;
         }
         remove.extend(track.loop_index());
         if let Some(at) = start {
             let place = track.first_at(at);
-            self.has_room(1)?;
             let id = self.song.take_id();
             let kind = Kind::Loop;
             insert.push((place, Event { id, at, kind }));
         }
-        Ok(())
     }
 }

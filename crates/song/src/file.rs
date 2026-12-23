@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::setting::{Name, Value};
 use crate::song::{
-    Bank, Event, Head, Kind, MAX_EVENTS, MAX_NAME, MAX_STEPS, MAX_TRACKS, Note, Player, Song, Track,
+    Bank, Event, Head, Kind, MAX_EVENTS, MAX_STEPS, MAX_TRACKS, Note, Player, Song, Track, is_name,
 };
 
 pub const FORMAT: &str = "playdqmj1-song";
@@ -151,8 +151,11 @@ impl FileEvent {
 
     fn read(self) -> Result<(u32, Kind), FileError> {
         let setting = |at, name: &str, value| {
-            let name = Name::from_id(name).filter(|name| name.accepts(value));
+            let name = Name::from_id(name);
             let name = name.ok_or(FileError::Invalid("a setting that does not exist"))?;
+            if !name.accepts(value) {
+                return Err(FileError::Invalid("a setting out of its range"));
+            }
             Ok((at, Kind::Setting { name, value }))
         };
         match self {
@@ -242,18 +245,17 @@ pub fn load(text: &str) -> Result<Song, FileError> {
     Ok(song)
 }
 
-fn is_name(name: &str) -> bool {
-    name.chars().count() <= MAX_NAME && !name.chars().any(char::is_control)
-}
-
 fn check(file: &FileSong) -> Result<(), FileError> {
     let events: usize = file.tracks.iter().map(|track| track.events.len()).sum();
     let ids: BTreeSet<u32> = file.tracks.iter().map(|track| track.id).collect();
     let checks = [
-        (is_name(&file.title), "a title longer than 64 characters"),
+        (
+            is_name(&file.title),
+            "a title longer than 64 characters, or with a control character",
+        ),
         (
             file.tracks.iter().all(|track| is_name(&track.name)),
-            "a track name longer than 64 characters",
+            "a track name longer than 64 characters, or with a control character",
         ),
         (
             file.player.volume <= 127 && file.player.voice_priority <= 127,
@@ -263,8 +265,12 @@ fn check(file: &FileSong) -> Result<(), FileError> {
         (file.tracks.len() <= MAX_TRACKS, "more than 16 tracks"),
         (events <= MAX_EVENTS, "more than 65536 events"),
         (
-            ids.len() == file.tracks.len() && ids.iter().all(|&id| id <= LARGEST_ID),
+            ids.len() == file.tracks.len(),
             "two tracks with the same identifier",
+        ),
+        (
+            ids.iter().all(|id| (1..=LARGEST_ID).contains(id)),
+            "a track identifier out of range",
         ),
     ];
     let refused = checks.into_iter().find(|(holds, _)| !holds);

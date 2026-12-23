@@ -1,6 +1,6 @@
 use playdqmj1_song::song::{Bank, MAX_EVENTS, MAX_STEPS};
 use playdqmj1_song::{
-    EditError, Editor, Event, LoopStart, Name, Note, NoteUpdate, Placed, Player, Song, Track,
+    EditError, Editor, Event, Kind, LoopStart, Name, Note, NoteUpdate, Placed, Player, Song, Track,
     TrackUpdate, Value,
 };
 
@@ -236,6 +236,97 @@ fn a_change_out_of_bounds_is_refused_and_changes_nothing() -> Result<(), EditErr
     );
     assert_eq!(editor.song.tracks, before.song.tracks);
     assert_eq!(editor.revision(), before.revision());
+    Ok(())
+}
+
+fn kinds(editor: &Editor) -> Vec<(u32, Kind)> {
+    let events = editor.song.tracks[0].events.iter();
+    events.map(|event| (event.at, event.kind)).collect()
+}
+
+#[test]
+fn one_change_or_two_leave_the_same_song() -> Result<(), EditError> {
+    let (editor, track) = editor()?;
+    let program = editor.song.tracks[0].events[0].id;
+    let with = |program, loop_start| TrackUpdate {
+        program,
+        loop_start,
+        ..TrackUpdate::default()
+    };
+    for start in [0, 10] {
+        let start = Some(LoopStart::At(start));
+        let mut without = editor.clone();
+        without.remove_events(track, &[program], |_| true)?;
+        for before in [&editor, &without] {
+            let [mut once, mut twice, mut reversed] =
+                [before.clone(), before.clone(), before.clone()];
+            once.update_track(track, with(Some(5), start))?;
+            twice.update_track(track, with(Some(5), None))?;
+            twice.update_track(track, with(None, start))?;
+            reversed.update_track(track, with(None, start))?;
+            reversed.update_track(track, with(Some(5), None))?;
+            assert_eq!(kinds(&once), kinds(&twice));
+            assert_eq!(kinds(&once), kinds(&reversed));
+            assert_eq!(once.song.tracks[0].program(), 5);
+            let added = once.add_track(String::new(), 5)?;
+            let added = once.song.track(added).map(|track| track.events.iter());
+            let added = added
+                .into_iter()
+                .flatten()
+                .map(|event| (event.at, event.kind));
+            assert_eq!(added.collect::<Vec<_>>(), kinds(&once));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_full_song_takes_every_change_that_adds_nothing() -> Result<(), EditError> {
+    let (mut editor, track) = editor()?;
+    editor.repeat(LoopStart::At(1), None)?;
+    let notes: Vec<Placed> = (2..MAX_EVENTS as u32)
+        .map(|at| note(at % 700, 60, 1))
+        .collect();
+    let ids = editor.add_notes(track, &notes)?;
+    assert_eq!(editor.song.events(), MAX_EVENTS);
+    let full = |result: Result<(), EditError>| {
+        assert_eq!(
+            result,
+            Err(EditError::OutOfRange("a song has at most 65536 events"))
+        );
+    };
+    full(editor.add_track(String::new(), 0).map(drop));
+    full(editor.set(track, 3, Name::Pan, Value::Fixed(1)).map(drop));
+    full(editor.add_notes(track, &[note(3, 1, 1)]).map(drop));
+    editor.repeat(LoopStart::At(2), None)?;
+    editor.update_track(
+        track,
+        TrackUpdate {
+            loop_start: Some(LoopStart::At(3)),
+            program: Some(9),
+            ..TrackUpdate::default()
+        },
+    )?;
+    editor.set(track, 0, Name::Program, Value::Fixed(8))?;
+    let program = editor.song.tracks[0].program_event().map(|event| event.id);
+    editor.remove_events(track, &[program.unwrap_or_default()], |_| true)?;
+    editor.repeat(LoopStart::Never, None)?;
+    editor.add_notes(track, &[note(1, 1, 1)])?;
+    assert_eq!(editor.song.events(), MAX_EVENTS - 1);
+    let both = TrackUpdate {
+        program: Some(1),
+        loop_start: Some(LoopStart::At(0)),
+        ..TrackUpdate::default()
+    };
+    full(editor.update_track(track, both));
+    editor.repeat(LoopStart::At(0), None)?;
+    editor.repeat(LoopStart::Never, None)?;
+    editor.remove_events(track, &ids[..1], |_| true)?;
+    editor.repeat(LoopStart::At(0), None)?;
+    full(editor.add_track(String::new(), 0).map(drop));
+    editor.repeat(LoopStart::Never, None)?;
+    editor.add_track(String::new(), 0)?;
+    assert_eq!(editor.song.events(), MAX_EVENTS - 1);
     Ok(())
 }
 

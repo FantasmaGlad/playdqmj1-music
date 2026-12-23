@@ -96,6 +96,21 @@ fn a_file_that_is_not_a_song_is_refused() -> Result<(), String> {
         changed("\"muted\"", "\"unknown\""),
         Some(FileError::Unreadable(_))
     ));
+    assert_eq!(
+        changed("\"value\":150", "\"value\":1000"),
+        invalid("a setting out of its range")
+    );
+    let named = "or with a control character";
+    for (from, what) in [
+        ("\"title\":\"Test", "a title longer than 64 characters, "),
+        ("Track 1", "a track name longer than 64 characters, "),
+    ] {
+        for wrong in ["a\\nb".to_owned(), "x".repeat(65)] {
+            let to = from.replace("Test", &wrong).replace("Track 1", &wrong);
+            let refused = changed(from, &to).map(|err| err.to_string());
+            assert_eq!(refused, Some(format!("the song has {what}{named}")));
+        }
+    }
     for len in 0..file.len() {
         assert!(load(&file[..len]).is_err());
     }

@@ -13,9 +13,9 @@ use crate::song::{Event, HIGHEST_KEY, Kind, Note, STEPS_PER_QUARTER, Song, Track
 
 pub const PREVIEWS: u8 = 8;
 pub const FIRST_PREVIEW_PLAYER: u8 = 16;
-const UNNAMED: u16 = PREVIEWS as u16;
-const FIRST_NAMED: u16 = UNNAMED + 1;
+const FIRST_NAMED: u16 = PREVIEWS as u16;
 const MAX_NAMED: usize = 16_384;
+const FIRST_UNNAMED: u16 = FIRST_NAMED + MAX_NAMED as u16;
 const PREVIEW_PRIORITY: u8 = 127;
 const SLOWEST_PREVIEW_RELEASE: i32 = 24;
 pub const PREVIEW_SECONDS: u32 = 60;
@@ -40,17 +40,17 @@ pub enum Voice {
 }
 
 impl VoiceNames {
-    fn index(&mut self, name: VoiceName, wave: u16) -> u16 {
+    fn index(&mut self, name: VoiceName, wave: u16) -> Option<u16> {
         if let Some(&index) = self.known.get(&(name, wave)) {
-            return index;
+            return Some(index);
         }
         if self.names.len() >= MAX_NAMED {
-            return UNNAMED;
+            return FIRST_UNNAMED.checked_add(wave);
         }
         let index = FIRST_NAMED + self.names.len() as u16;
         self.names.push(Some(name));
         self.known.insert((name, wave), index);
-        index
+        Some(index)
     }
 
     pub fn voice(&self, index: u16) -> Option<Voice> {
@@ -139,7 +139,7 @@ fn region_of(
     waves: &mut Waves,
     program: u16,
     key: u8,
-    name: impl FnOnce(u16) -> u16,
+    name: impl FnOnce(u16) -> Option<u16>,
 ) -> Option<Region> {
     let patch = instruments.resolve(program, key)?;
     let mut region = Region {
@@ -150,7 +150,7 @@ fn region_of(
     if !is_generator(&region)
         && let Some(wave) = waves.keep(instruments, patch.wave)
     {
-        region.patch.wave = name(patch.wave);
+        region.patch.wave = name(patch.wave)?;
         waves.place(region.patch.wave, wave);
     }
     Some(region)
@@ -255,7 +255,9 @@ pub fn preview(
     alone.tracks.push(held);
     let bytecode = compile(&alone, 0, &mut crate::compile::OwnPrograms)?;
     let mut waves = Waves::default();
-    let mut region = region_of(instruments, &mut waves, program, sounding, |_| slot.into());
+    let mut region = region_of(instruments, &mut waves, program, sounding, |_| {
+        Some(slot.into())
+    });
     if let Some(region) = &mut region {
         let release = i32::from(region.patch.release) % NOT_IMPOSED;
         region.patch.release = release.max(SLOWEST_PREVIEW_RELEASE) as u8;

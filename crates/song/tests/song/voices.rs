@@ -116,6 +116,43 @@ fn a_wave_names_its_track_and_its_key() -> Result<(), String> {
 }
 
 #[test]
+fn each_wave_keeps_its_sound_when_the_names_run_out() -> Result<(), String> {
+    const NAMES: usize = 16_384;
+    let (song, _) = song(&[40, 64], u16::MAX)?;
+    let instruments = wave_bank()?;
+    let mut names = VoiceNames::default();
+    let mut other = song.clone();
+    let mut known = None;
+    for id in 1_000..=1_000 + NAMES as u32 / 2 {
+        other.tracks[0].id = id;
+        let sequence = prepare(&other, 0, &instruments, &mut names);
+        let sequence = sequence
+            .map_err(|e| e.to_string())?
+            .ok_or("a refused song")?;
+        let sounds = [40, 64].map(|key| {
+            let patch = sequence.resolve(0, key)?;
+            Some((sequence.wave(patch.wave)?.timer, names.voice(patch.wave)))
+        });
+        let [Some((500, low)), Some((900, high))] = sounds else {
+            return Err(format!("{id}: {sounds:?}"));
+        };
+        let is_named = id < 1_000 + NAMES as u32 / 2;
+        assert_eq!(
+            (low.is_some(), high.is_some()),
+            (is_named, is_named),
+            "{id}"
+        );
+        known = known.or(low);
+    }
+    let first = VoiceName {
+        track: 1_000,
+        key: 40,
+    };
+    assert_eq!(known, Some(Voice::Named(first)));
+    Ok(())
+}
+
+#[test]
 fn a_preview_plays_the_instrument_and_the_settings_of_its_track() -> Result<(), String> {
     let (mut song, _) = song(&[40], 0x0FFF)?;
     let mut editor = Editor::new(song.clone());
