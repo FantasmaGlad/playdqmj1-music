@@ -186,6 +186,11 @@ jobs:
           "$tmp/zizmor" --persona auditor --offline .github
       - name: Test the copy to Codeberg
         run: .github/scripts/mirror-test.sh
+      - name: Test the release scripts
+        run: |
+          set -euo pipefail
+          .github/scripts/release-tag-test.sh
+          .github/scripts/publication-test.sh
 
   codeql:
     name: CodeQL (${{ matrix.language }})
