@@ -213,7 +213,8 @@
         },
         "lost_notes": {"type": "integer", "minimum": 0},
         "stolen_voices": {"type": "integer", "minimum": 0},
-        "malformed_reports": {"type": "integer", "minimum": 0}
+        "malformed_reports": {"type": "integer", "minimum": 0},
+        "refused_orders": {"type": "integer", "minimum": 0}
       },
       "required": ["state", "at", "seconds", "volume", "quality", "voices", "lost_notes", "stolen_voices", "malformed_reports"],
       "additionalProperties": false
@@ -957,7 +958,7 @@
     },
     {
       "name": "transport.play",
-      "help": "Play the song from a step, or from where it waits.",
+      "help": "Play the song from a step, or from where it waits. Every key and every note that fades is cut.",
       "params": {"type": "object", "properties": {"from": {"type": "integer", "minimum": 0, "maximum": 1048576}}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Transport"},
       "example": {"from": 0}
@@ -978,7 +979,7 @@
     },
     {
       "name": "transport.status",
-      "help": "Tell the position, the voices that sound and the notes that found none.",
+      "help": "Tell the position, the voices that sound, and the notes that found none since the last start or stop. Reports that cannot be read and orders that the synthesizer refused are counted from the opening of the sound.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Transport"},
       "example": {}

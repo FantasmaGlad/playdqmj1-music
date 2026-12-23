@@ -108,7 +108,9 @@ fn a_refused_cartridge_leaves_the_one_before_and_its_voices() -> Result<(), Stri
 #[test]
 fn a_change_that_a_new_cartridge_cannot_play_says_why() -> Result<(), String> {
     let mut desk = playing(0)?;
+    desk.call("budget.get", &json!({}))?;
     attached(&mut desk, &cartridge(b'E', &sounds()));
+    assert_eq!(desk.reason("budget.get", &json!({})), "no_rom");
     desk.hear(0.1);
     assert_eq!(voices(&mut desk)?.len(), 1);
     desk.events();

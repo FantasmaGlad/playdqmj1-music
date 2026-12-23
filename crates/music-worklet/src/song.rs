@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use playdqmj1_audio::{AudioCommand, AudioPlayer, OutputReport, PreparedSequence};
+use playdqmj1_audio::{AudioCommand, AudioMetrics, AudioPlayer, PreparedSequence};
 use playdqmj1_song::wire::{FRAMES_TO_SILENCE, Message, SONG_PLAYER, StudioReport, voices_of};
 
 #[derive(Debug)]
@@ -18,7 +18,7 @@ pub struct SongPlayer {
     serial: u32,
     started: Option<u64>,
     ended: Option<u64>,
-    malformed: u32,
+    refused: u32,
 }
 
 impl SongPlayer {
@@ -34,12 +34,12 @@ impl SongPlayer {
             serial: 0,
             started: None,
             ended: None,
-            malformed: 0,
+            refused: 0,
         })
     }
 
     pub const fn refuse(&mut self) {
-        self.malformed = self.malformed.saturating_add(1);
+        self.refused = self.refused.saturating_add(1);
     }
 
     pub fn apply(&mut self, message: Message) {
@@ -64,13 +64,32 @@ impl SongPlayer {
                     frames: FRAMES_TO_SILENCE,
                 });
             }
+            Message::Audio(AudioCommand::StopAll) => self.silence(),
             Message::Audio(command) => self.command(command),
         }
     }
 
     fn command(&mut self, command: AudioCommand) {
         drop(self.player.apply(command));
-        while self.player.take_retired().is_some() {}
+    }
+
+    fn silence(&mut self) {
+        self.pending = None;
+        self.end();
+        let report = self.player.report();
+        let is_heard = |metrics: &AudioMetrics| {
+            metrics.active_channels > 0 || metrics.sequence_players | metrics.stream_players != 0
+        };
+        let Some(metrics) = report.metrics.filter(is_heard) else {
+            return self.command(AudioCommand::StopAll);
+        };
+        self.refused = self.refused.saturating_add(report.rejected_commands);
+        self.player = AudioPlayer::new(metrics.sample_rate);
+        (self.frames, self.started, self.ended) = (0, None, None);
+        self.command(AudioCommand::SetQuality(metrics.quality));
+        if let Some(volume) = report.master_volume {
+            self.command(AudioCommand::SetMasterVolume(volume));
+        }
     }
 
     fn end(&mut self) {
@@ -110,9 +129,7 @@ impl SongPlayer {
 
     pub fn report(&mut self) -> StudioReport {
         let mut player = self.player.report();
-        player.applied_commands = player.applied_commands.wrapping_add(self.malformed);
-        player.rejected_commands = player.rejected_commands.saturating_add(self.malformed);
-        player.output = OutputReport::worklet();
+        player.rejected_commands = player.rejected_commands.saturating_add(self.refused);
         let players = player.metrics.map_or(0, |metrics| metrics.sequence_players);
         if players >> SONG_PLAYER & 1 == 0 {
             self.end();

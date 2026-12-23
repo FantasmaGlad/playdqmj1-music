@@ -246,6 +246,7 @@ pub struct TransportView {
     pub lost_notes: u32,
     pub stolen_voices: u32,
     pub malformed_reports: u32,
+    pub refused_orders: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]

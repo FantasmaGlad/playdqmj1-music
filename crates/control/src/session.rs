@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use playdqmj1_audio::AudioQuality;
+use playdqmj1_audio::{AudioCommand, AudioQuality};
 use playdqmj1_music_export::WavExport;
 use playdqmj1_song::budget::{Budget, budget};
 use playdqmj1_song::live::{VoiceNames, prepare, preview};
@@ -221,9 +221,12 @@ impl Session {
         if !core::mem::replace(&mut self.is_awake, true) {
             self.outbox.extend(self.transport.settings());
         }
+        if start.is_now() {
+            self.silence();
+        }
         let is_play = |message: &Message| matches!(message, Message::PlayAt { .. });
         self.outbox.retain(|message| !is_play(message));
-        let message = self.transport.play(song, start, sequence);
+        let message = self.transport.play(&self.editor.song, start, sequence);
         self.outbox.push_back(message);
         Ok(())
     }
@@ -245,8 +248,15 @@ impl Session {
     }
 
     pub(crate) fn stop_all(&mut self) {
-        self.stop_song();
-        self.outbox.extend(self.transport.silence(|_| true));
+        self.transport.stop();
+        self.silence();
+    }
+
+    fn silence(&mut self) {
+        drop(self.transport.silence(|_| true));
+        if self.is_awake {
+            self.send([Message::Audio(AudioCommand::StopAll)]);
+        }
     }
 
     pub(crate) fn preview(&mut self, track: u32, key: u8, velocity: u8) -> Result<(), Fault> {
@@ -272,7 +282,7 @@ impl Session {
         if !core::mem::replace(&mut self.is_awake, true) {
             self.outbox.extend(self.transport.settings());
         }
-        let play = playdqmj1_audio::AudioCommand::Play(std::sync::Arc::new(sequence));
+        let play = AudioCommand::Play(std::sync::Arc::new(sequence));
         self.send([Message::Audio(play)]);
         Ok(())
     }
@@ -306,6 +316,7 @@ impl Session {
             lost_notes: metrics.map_or(0, |metrics| metrics.lost_notes),
             stolen_voices: metrics.map_or(0, |metrics| metrics.stolen_voices),
             malformed_reports: self.malformed_reports,
+            refused_orders: report.map_or(0, |report| report.player.rejected_commands),
         }
     }
 

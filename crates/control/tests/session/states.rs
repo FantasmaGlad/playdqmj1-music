@@ -200,6 +200,22 @@ fn a_report_that_cannot_be_read_is_counted_and_changes_nothing() -> Result<(), S
 }
 
 #[test]
+fn an_order_that_the_sound_refuses_is_counted() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    desk.song_with(&json!([note(0, 60, 100, 700)]))?;
+    assert_eq!(status(&mut desk)?["refused_orders"], 0);
+    assert!(!desk.worklet.apply(64, vec![0; 40]));
+    desk.hear(0.1);
+    assert_eq!(status(&mut desk)?["refused_orders"], 1);
+    desk.call("transport.play", &json!({}))?;
+    desk.hear(0.2);
+    desk.call("transport.stop", &json!({}))?;
+    desk.hear(0.1);
+    assert_eq!(status(&mut desk)?["refused_orders"], 1);
+    Ok(())
+}
+
+#[test]
 fn a_position_in_seconds_follows_a_change_of_tempo() -> Result<(), String> {
     let mut desk = Desk::new()?;
     let track = desk.song_with(&json!([note(0, 60, 100, 700)]))?;
