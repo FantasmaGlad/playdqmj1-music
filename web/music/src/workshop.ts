@@ -9,7 +9,7 @@ import type { StoredProject } from "./autosave.ts";
 import { Autosave, OPENINGS } from "./autosave.ts";
 import { readPalette } from "./draw/palette.ts";
 import type { AudioAssets } from "./engine/audio.ts";
-import { AudioOutput } from "./engine/audio.ts";
+import { AudioOutput, SoundFailure } from "./engine/audio.ts";
 import { RequestError } from "./engine/contract.ts";
 import type { Engine } from "./engine/session.ts";
 import { Session } from "./engine/session.ts";
@@ -57,6 +57,7 @@ export class Notice {
 }
 
 function errorText(text: Text, error: unknown): string {
+  if (error instanceof SoundFailure) return fill(text.sound_failed, { cause: error.message });
   const known = error instanceof RequestError && error.reason !== null && Object.hasOwn(text.errors, error.reason);
   return fill(known ? text.errors[error.reason as keyof Text["errors"]] : text.errors.other, { cause: describe(error) });
 }
@@ -81,7 +82,7 @@ export class Workshop {
     this.notice = new Notice(root);
     const audio: AudioOutput = new AudioOutput(
       assets.audio,
-      { report: (words) => this.heard(words), failed: (error) => this.say(fill(this.text.sound_failed, { cause: describe(error) })) },
+      { report: (words) => this.heard(words), failed: (error) => this.silenced(error) },
     );
     this.session = new Session(engine, (message) => audio.send(message));
     this.model = new Model(this.session, this.frame);
@@ -99,11 +100,12 @@ export class Workshop {
     this.api = pageApi(this.session, pageMethods({ model: this.model, session: this.session, files, roms: this.roms, projects: this.autosave }), {
       before: (method) => {
         this.autosave.before(method);
+        if (method === "transport.play") audio.check();
         if (method === "transport.play" || method === "transport.preview") audio.resume();
-        if (method === "export.start") files.forgetExport();
       },
       after: (method) => {
         this.requested(method);
+        if (method === "export.start") files.forgetExport();
         this.autosave.after(method);
       },
     });
@@ -175,6 +177,11 @@ export class Workshop {
     const { track } = this.model;
     const top = centeredTop(track ? this.model.notesOf(track.id) : [], this.model.view, this.stage.gridSize().height);
     this.model.setView({ track: null, left: 0, top, cursor_at: 0, selection: [] });
+  }
+
+  private silenced(error: unknown): void {
+    this.say(errorText(this.text, error));
+    if (this.model.transport?.state === "playing") this.run(this.api.request({ method: "transport.stop" }));
   }
 
   private heard(words: Uint32Array): void {

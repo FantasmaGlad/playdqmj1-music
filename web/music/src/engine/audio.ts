@@ -1,9 +1,12 @@
 import type { AudioMessage } from "./session.ts";
 import type { SynthCommand, SynthOptions } from "./synth-protocol.ts";
+import { describe } from "../rom/protocol.ts";
 import { FASTEST_OUTPUT_HZ, SYNTH_PROCESSOR } from "./synth-protocol.ts";
 
 export type AudioAssets = { readonly scriptUrl: string; readonly moduleUrl: string };
-export type AudioEvents = { report(words: Uint32Array): void; failed(error: unknown): void };
+export type AudioEvents = { report(words: Uint32Array): void; failed(error: SoundFailure): void };
+
+export class SoundFailure extends Error {}
 
 function openContext(): AudioContext {
   const context = new AudioContext({ latencyHint: "interactive" });
@@ -18,7 +21,7 @@ export class AudioOutput {
   private context: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
   private waiting: SynthCommand[] = [];
-  private failed = false;
+  private failure: SoundFailure | null = null;
 
   constructor(assets: AudioAssets, events: AudioEvents) {
     this.assets = assets;
@@ -26,15 +29,19 @@ export class AudioOutput {
   }
 
   send(message: AudioMessage): void {
-    if (this.failed) return;
+    if (this.failure) return;
     const command: SynthCommand = { tag: message.tag(), payload: message.take_payload() };
     if (this.node) this.post(this.node, command);
     else this.waiting.push(command);
     this.context ??= this.open();
   }
 
+  check(): void {
+    if (this.failure) throw this.failure;
+  }
+
   resume(): void {
-    if (this.failed || !this.context || this.context.state === "running") return;
+    if (this.failure || !this.context || this.context.state === "running") return;
     this.context.resume().catch((error: unknown) => this.fail(error));
   }
 
@@ -43,10 +50,15 @@ export class AudioOutput {
     node.port.postMessage(command, buffer instanceof ArrayBuffer ? [buffer] : []);
   }
 
-  private open(): AudioContext {
-    const context = openContext();
-    this.build(context).catch((error: unknown) => this.fail(error));
-    return context;
+  private open(): AudioContext | null {
+    try {
+      const context = openContext();
+      this.build(context).catch((error: unknown) => this.fail(error));
+      return context;
+    } catch (error) {
+      queueMicrotask(() => this.fail(error));
+      return null;
+    }
   }
 
   private async build(context: AudioContext): Promise<void> {
@@ -67,10 +79,10 @@ export class AudioOutput {
   }
 
   private fail(error: unknown): void {
-    if (this.failed) return;
-    this.failed = true;
+    if (this.failure) return;
+    this.failure = new SoundFailure(describe(error));
     this.node = null;
     this.waiting = [];
-    this.events.failed(error);
+    this.events.failed(this.failure);
   }
 }

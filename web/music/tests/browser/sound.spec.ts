@@ -1,0 +1,66 @@
+import type { Song, Transport } from "../../src/engine/contract.ts";
+import type { StudioPage } from "./studio.ts";
+import { expect, test } from "./studio.ts";
+
+const EXPORT = { format: "wav", sample_rate: 48_000, loops: 1, fade_seconds: 0 };
+const DEVICE_OPENS_WITHIN_MS = 15_000;
+
+async function addNote(studio: StudioPage): Promise<void> {
+  const [track] = (await studio.request<Song>("song.get")).tracks;
+  await studio.request("note.add", { track: track?.id, notes: [{ at: 0, key: 60, velocity: 100, length: 480 }] });
+}
+
+const exportedBytes = (studio: StudioPage): Promise<number | null> => studio.page.evaluate(async () => (await window.playdqmj1Music?.takeExport())?.size ?? null);
+const exportState = async (studio: StudioPage): Promise<string> => (await studio.request<{ state: string }>("export.status")).state;
+
+test("a note is heard through the engine", async ({ studio }) => {
+  await studio.open();
+  await addNote(studio);
+  await studio.page.locator("#play").click();
+  await expect.poll(async () => (await studio.request<Transport>("transport.status")).voices.length, { timeout: DEVICE_OPENS_WITHIN_MS }).toBe(1);
+  await expect(studio.notice).toBeHidden();
+});
+
+async function staysSilent(studio: StudioPage): Promise<void> {
+  await studio.open();
+  await addNote(studio);
+  await studio.page.locator("#play").click();
+  await expect(studio.notice).toContainText("The sound stopped:");
+  await expect.poll(() => studio.state()).toBe("stopped");
+  await studio.notice.getByRole("button", { name: "Close the message" }).click();
+  await expect(studio.notice).toBeHidden();
+  await studio.page.locator("#play").click();
+  await expect(studio.notice).toContainText("The sound stopped:");
+  expect(await studio.state()).toBe("stopped");
+  await addNote(studio);
+}
+
+test("a sound whose script is absent stops the song, and is told at each try", async ({ remove, studio }) => {
+  remove(/worklet-.*\.js$/);
+  await staysSilent(studio);
+});
+
+test("a sound that the browser refuses stops the song, and is told at each try", async ({ studio }) => {
+  await studio.page.addInitScript(() => {
+    window.AudioContext = class { constructor() { throw new DOMException("no device", "NotSupportedError"); } } as never;
+  });
+  await staysSilent(studio);
+});
+
+test("an export refused leaves the one before, an export started replaces it", async ({ studio }) => {
+  await studio.open();
+  await addNote(studio);
+  await studio.request("export.start", EXPORT);
+  await expect.poll(() => exportState(studio)).toBe("done");
+  const first = await exportedBytes(studio);
+  expect(first).toBeGreaterThan(44);
+  await expect(studio.request("export.start", { ...EXPORT, sample_rate: 1 })).rejects.toThrow();
+  expect(await exportedBytes(studio)).toBe(first);
+  await studio.request("song.rename", { title: "Changed" });
+  const replaced = await studio.page.evaluate(async (params) => {
+    await window.playdqmj1Music?.request({ method: "export.start", params });
+    return (await window.playdqmj1Music?.takeExport()) ?? null;
+  }, EXPORT);
+  expect(replaced).toBeNull();
+  await expect.poll(() => exportedBytes(studio)).toBe(first);
+});
