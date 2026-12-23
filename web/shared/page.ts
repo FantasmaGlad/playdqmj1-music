@@ -3,6 +3,7 @@ import { escape } from "./escape.ts";
 import type { Language } from "./languages.ts";
 import { DEFAULT_LANGUAGE, LANGUAGES, pathOf } from "./languages.ts";
 import { COPY, PROJECT, SECURITY, SOURCE } from "./links.ts";
+import { shareImage } from "./share.ts";
 import type { Site } from "./site.ts";
 import { urlOf } from "./site.ts";
 
@@ -76,7 +77,7 @@ ${column(languages, others)}
 
 export function renderPage(site: Site, language: Language, assets: readonly string[]): string {
   const { title, description } = site.texts[language.code];
-  const extra = [`<meta name="description" content="${escape(description)}">`, ...addresses(site, language), ...shared(site, language), siteName(site)];
+  const extra = [`<meta name="description" content="${escape(description)}">`, ...addresses(site, language), ...shared(site, language), ...shareImage(site, language), siteName(site)];
   return `<!doctype html>
 <html lang="${language.code}">
 ${head(title, extra, assets)}

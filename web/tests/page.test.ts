@@ -86,6 +86,12 @@ test("a title and a description have the length that a search engine shows", () 
   }
 });
 
+test("each language of a site has a title and a description of its own", () => {
+  for (const { texts } of SITES) {
+    for (const part of ["title", "description"] as const) assert.equal(new Set(LANGUAGES.map(({ code }) => texts[code][part])).size, LANGUAGES.length, part);
+  }
+});
+
 test("a page says whom the rights belong to and where to report a flaw", () => {
   for (const { language, html } of PAGES) {
     for (const holder of ["ARMOR PROJECT", "BIRD STUDIO", "SQUARE ENIX", "SUGIYAMA KOBO"]) assert.ok(html.includes(holder));
@@ -107,8 +113,9 @@ test("a page holds no inline script or style, which its policy refuses", () => {
 test("the text of a site cannot open a tag", () => {
   const [language] = LANGUAGES;
   assert.ok(language);
-  const text = { title: 'A "title" <b>', description: "A & B" };
+  const text = { title: 'A "title" <b>', description: "A & B", share: ["C & D"] };
   const html = renderPage({ ...MUSIC, texts: { ...MUSIC.texts, [language.code]: text } }, language, []);
   assert.ok(html.includes("<title>A &quot;title&quot; &lt;b&gt;</title>"));
   assert.ok(html.includes('content="A &amp; B"'));
+  assert.ok(html.includes('content="PlayDQMJ1 Music | C &amp; D"'));
 });

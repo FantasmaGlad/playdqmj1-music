@@ -2,7 +2,7 @@
 
 The rules are those of PlayDQMJ1: [FantasmaGlad/playdqmj1-client, CONTRIBUTING.md](https://github.com/FantasmaGlad/playdqmj1-client/blob/main/docs/CONTRIBUTING.md). Contributions are accepted under the [MIT license](../LICENSE). Vulnerabilities: [SECURITY.md](SECURITY.md).
 
-No byte of the ROM, text, image or sound of the game enters this repository, apart from the cover art of the readme. The ROM of a visitor stays in the browser: no page sends it, or a part of it, to a server.
+No byte of the ROM, text, image or sound of the game enters this repository, apart from the cover art of the readme and of the share images. The ROM of a visitor stays in the browser: no page sends it, or a part of it, to a server.
 
 ## Checks
 
@@ -43,3 +43,5 @@ A page says the same thing in English, French and Japanese: a change of one carr
 ## Build
 
 `pnpm run package` writes the archive of the site and its bill of materials to `dist/release/`. It needs the exact Node.js that `package.json` pins and a tree without uncommitted files.
+
+`pnpm run share` draws the images of `web/music/public/share/`, which a link to a page shows, from the texts of `site.ts`. The files of `scripts/share/` are the same in each repository that has a site. Its font, under its own [license](../scripts/share/OFL.txt), holds the letters in use: `subset.py` adds one.

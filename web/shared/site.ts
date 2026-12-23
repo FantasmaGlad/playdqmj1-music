@@ -1,7 +1,7 @@
 import type { Code, Language } from "./languages.ts";
 import { pathOf } from "./languages.ts";
 
-export type PageText = { title: string; description: string };
+export type PageText = { title: string; description: string; share: readonly string[] };
 
 export type Site = {
   folder: string;

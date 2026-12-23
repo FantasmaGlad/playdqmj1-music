@@ -12,12 +12,13 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "node --test web/tests/*.test.ts web/music/tests/*.test.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit --project scripts/share",
+    "test": "node --test web/tests/*.test.ts web/music/tests/*.test.ts scripts/share/*.test.ts",
     "test:browser": "playwright test --config web/playwright.config.ts",
     "build": "node web/shared/build.ts",
     "package": "node web/shared/package.ts",
-    "dev": "node --watch web/shared/dev.ts"
+    "dev": "node --watch web/shared/dev.ts",
+    "share": "node scripts/share/draw.ts web/music/share.ts web/music/public/share"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
