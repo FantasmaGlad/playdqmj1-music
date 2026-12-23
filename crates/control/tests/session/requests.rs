@@ -54,6 +54,11 @@ fn a_refusal_names_its_reason_and_changes_nothing() -> Result<(), String> {
         ("track.remove", json!({"track": -1}), Reason::UnknownTrack),
         ("note.list", json!({"track": 900}), Reason::UnknownTrack),
         (
+            "transport.preview",
+            json!({"track": 900, "key": 1, "velocity": 0}),
+            Reason::UnknownTrack,
+        ),
+        (
             "note.remove",
             json!({"track": track, "ids": [900]}),
             Reason::UnknownEvent,
@@ -68,6 +73,11 @@ fn a_refusal_names_its_reason_and_changes_nothing() -> Result<(), String> {
             json!({"track": track, "notes": note(-1)}),
             Reason::OutOfRange,
         ),
+        (
+            "transport.seek",
+            json!({"at": 1i64 << 40}),
+            Reason::OutOfRange,
+        ),
         ("song.loop", json!({"start": 768}), Reason::OutOfRange),
         (
             "song.rename",
@@ -78,6 +88,16 @@ fn a_refusal_names_its_reason_and_changes_nothing() -> Result<(), String> {
             "setting.set",
             json!({"track": track, "at": 0, "name": "notes_wait", "value": 1}),
             Reason::Unsupported,
+        ),
+        (
+            "export.start",
+            json!({"format": "mp3", "sample_rate": 48_000, "loops": 1, "fade_seconds": 0}),
+            Reason::Unsupported,
+        ),
+        (
+            "export.start",
+            json!({"format": "wav", "sample_rate": 44_100, "loops": 1, "fade_seconds": 0}),
+            Reason::OutOfRange,
         ),
     ] {
         assert_eq!(
@@ -122,7 +142,7 @@ fn a_saved_song_is_opened_again_and_each_change_is_announced() -> Result<(), Str
     let song = desk.call("song.open", &json!({"file": file}))?;
     assert_eq!(song["title"], "Test");
     assert_eq!(song["can_undo"], false);
-    assert_eq!(desk.events(), ["song.changed"]);
+    assert_eq!(desk.events(), ["transport.changed", "song.changed"]);
     let again = desk.call("song.save", &json!({}))?["file"].take();
     assert_eq!(again, file);
     Ok(())

@@ -49,3 +49,27 @@ fn every_song_of_the_game_opens_plays_and_is_saved() -> Result<(), String> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a EUR ROM in PLAYDQMJ1_ROM_EUR"]
+fn the_voices_of_a_music_name_their_track_and_their_key() -> Result<(), String> {
+    let mut desk = with_the_rom()?;
+    let songs = desk.call("rom.songs", &json!({"kind": "music"}))?;
+    let mut voices = 0;
+    for listed in songs.as_array().into_iter().flatten() {
+        desk.call("song.open_game", &json!({"id": listed["id"]}))?;
+        desk.hear(20.0);
+        desk.call("transport.play", &json!({}))?;
+        for _ in 0..180 {
+            desk.hear(0.016);
+            let status = desk.call("transport.status", &json!({}))?;
+            for voice in status["voices"].as_array().into_iter().flatten() {
+                let known = voice["track"].is_i64() && voice["key"].is_i64();
+                assert!(known, "song {}: {status}", listed["id"]);
+                voices += 1;
+            }
+        }
+    }
+    assert!(voices > 10_000, "{voices}");
+    Ok(())
+}

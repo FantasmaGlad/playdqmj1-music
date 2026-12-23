@@ -186,6 +186,46 @@
       },
       "required": ["id", "at", "key", "velocity", "length"],
       "additionalProperties": false
+    },
+    "Transport": {
+      "type": "object",
+      "properties": {
+        "state": {"type": "string", "enum": ["stopped", "playing", "paused"]},
+        "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+        "seconds": {"type": "number", "minimum": 0},
+        "volume": {"type": "integer", "minimum": 0, "maximum": 100, "multipleOf": 5},
+        "quality": {"type": "string", "enum": ["classic", "high", "ultra"]},
+        "voices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "channel": {"type": "integer", "minimum": 0, "maximum": 15},
+              "track": {"type": ["integer", "null"], "minimum": 1},
+              "key": {"type": ["integer", "null"], "minimum": 0, "maximum": 127},
+              "level": {"type": "number", "minimum": 0, "maximum": 1}
+            },
+            "required": ["channel", "track", "key", "level"],
+            "additionalProperties": false
+          },
+          "maxItems": 16
+        },
+        "lost_notes": {"type": "integer", "minimum": 0},
+        "stolen_voices": {"type": "integer", "minimum": 0}
+      },
+      "required": ["state", "at", "seconds", "volume", "quality", "voices", "lost_notes", "stolen_voices"],
+      "additionalProperties": false
+    },
+    "Export": {
+      "type": "object",
+      "properties": {
+        "state": {"type": "string", "enum": ["idle", "running", "done", "failed"]},
+        "progress": {"type": "number", "minimum": 0, "maximum": 1},
+        "bytes": {"type": "integer", "minimum": 0},
+        "reason": {"type": "string"}
+      },
+      "required": ["state", "progress", "bytes"],
+      "additionalProperties": false
     }
   },
   "methods": [
@@ -910,6 +950,131 @@
       },
       "result": {"type": "object", "properties": {"revision": {"type": "integer", "minimum": 1}}, "required": ["revision"], "additionalProperties": false},
       "example": {"track": 1, "ids": [2]}
+    },
+    {
+      "name": "transport.play",
+      "help": "Play the song from a step, or from where it waits.",
+      "params": {"type": "object", "properties": {"from": {"type": "integer", "minimum": 0, "maximum": 1048576}}, "required": [], "additionalProperties": false},
+      "result": {"$ref": "Transport"},
+      "example": {"from": 0}
+    },
+    {
+      "name": "transport.pause",
+      "help": "Stop the sound and wait at this step.",
+      "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "result": {"$ref": "Transport"},
+      "example": {}
+    },
+    {
+      "name": "transport.stop",
+      "help": "Stop the sound and return to the start.",
+      "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "result": {"$ref": "Transport"},
+      "example": {}
+    },
+    {
+      "name": "transport.status",
+      "help": "Tell the position, the voices that sound and the notes that found none.",
+      "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "result": {"$ref": "Transport"},
+      "example": {}
+    },
+    {
+      "name": "transport.seek",
+      "help": "Move to a step. A song that plays goes on from there.",
+      "params": {
+        "type": "object",
+        "properties": {"at": {"type": "integer", "minimum": 0, "maximum": 1048576}},
+        "required": ["at"],
+        "additionalProperties": false
+      },
+      "result": {"$ref": "Transport"},
+      "example": {"at": 192}
+    },
+    {
+      "name": "transport.preview",
+      "help": "Sound a key with the instrument of a track. A velocity of 0 releases it.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "track": {"type": "integer", "minimum": 1},
+          "key": {"type": "integer", "minimum": 0, "maximum": 127},
+          "velocity": {"type": "integer", "minimum": 0, "maximum": 127}
+        },
+        "required": ["track", "key", "velocity"],
+        "additionalProperties": false
+      },
+      "result": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "example": {"track": 1, "key": 60, "velocity": 100}
+    },
+    {
+      "name": "transport.set",
+      "help": "Set the volume in percent, rounded to a multiple of 5, or the quality of the sound.",
+      "params": {
+        "type": "object",
+        "properties": {"volume": {"type": "integer", "minimum": 0, "maximum": 100}, "quality": {"type": "string", "enum": ["classic", "high", "ultra"]}},
+        "required": [],
+        "additionalProperties": false
+      },
+      "result": {"$ref": "Transport"},
+      "example": {"volume": 80, "quality": "classic"}
+    },
+    {
+      "name": "export.start",
+      "help": "Start to write the song to a sound file. A song that repeats plays its loop the given number of times, then fades. Each export.status goes on with it.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "format": {"type": "string", "enum": ["wav"]},
+          "sample_rate": {"type": "integer", "enum": [32768, 48000]},
+          "loops": {"type": "integer", "minimum": 1, "maximum": 100},
+          "fade_seconds": {"type": "number", "minimum": 0, "maximum": 60}
+        },
+        "required": ["format", "sample_rate", "loops", "fade_seconds"],
+        "additionalProperties": false
+      },
+      "result": {"$ref": "Export"},
+      "example": {"format": "wav", "sample_rate": 48000, "loops": 2, "fade_seconds": 5}
+    },
+    {
+      "name": "export.status",
+      "help": "Go on with the export and tell how far it is.",
+      "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "result": {"$ref": "Export"},
+      "example": {}
+    },
+    {
+      "name": "export.cancel",
+      "help": "Drop the export.",
+      "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "result": {"$ref": "Export"},
+      "example": {}
+    },
+    {
+      "name": "budget.get",
+      "help": "Compare the song with what the console can play: voices, notes that find no voice, size.",
+      "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "result": {
+        "type": "object",
+        "properties": {
+          "voices_peak": {"type": "integer", "minimum": 0, "maximum": 16},
+          "voices_limit": {"type": "integer", "minimum": 1, "maximum": 16},
+          "lost": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"track": {"type": "integer", "minimum": 1}, "id": {"type": "integer", "minimum": 1}},
+              "required": ["track", "id"],
+              "additionalProperties": false
+            }
+          },
+          "bytecode_bytes": {"type": "integer", "minimum": 0},
+          "truncated": {"type": "boolean"}
+        },
+        "required": ["voices_peak", "voices_limit", "lost", "bytecode_bytes", "truncated"],
+        "additionalProperties": false
+      },
+      "example": {}
     }
   ]
 }

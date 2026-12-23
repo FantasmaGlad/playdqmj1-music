@@ -1,6 +1,7 @@
 use std::fmt;
 
 use playdqmj1_audio::ExtractError;
+use playdqmj1_music_export::WavError;
 use playdqmj1_song::file::FileError;
 use playdqmj1_song::{CompileError, EditError, OpenError};
 
@@ -108,5 +109,11 @@ impl From<FileError> for Fault {
 impl From<ExtractError> for Fault {
     fn from(err: ExtractError) -> Self {
         Self::new(Reason::InvalidFile, err.to_string())
+    }
+}
+
+impl From<WavError> for Fault {
+    fn from(err: WavError) -> Self {
+        Self::new(Reason::OutOfRange, err.to_string())
     }
 }

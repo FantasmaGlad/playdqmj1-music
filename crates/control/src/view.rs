@@ -224,3 +224,47 @@ pub struct HistoryView {
     pub can_undo: bool,
     pub can_redo: bool,
 }
+
+#[derive(Debug, Serialize)]
+pub struct VoiceView {
+    pub channel: usize,
+    pub track: Option<u32>,
+    pub key: Option<u8>,
+    pub level: f32,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TransportView {
+    pub state: &'static str,
+    pub at: u32,
+    pub seconds: f64,
+    pub volume: u8,
+    pub quality: &'static str,
+    pub voices: Vec<VoiceView>,
+    pub lost_notes: u32,
+    pub stolen_voices: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct ExportView {
+    pub state: &'static str,
+    pub progress: f64,
+    pub bytes: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<&'static str>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LostView {
+    pub track: u32,
+    pub id: u32,
+}
+
+#[derive(Debug, Serialize)]
+pub struct BudgetView {
+    pub voices_peak: usize,
+    pub voices_limit: u32,
+    pub lost: Vec<LostView>,
+    pub bytecode_bytes: usize,
+    pub truncated: bool,
+}

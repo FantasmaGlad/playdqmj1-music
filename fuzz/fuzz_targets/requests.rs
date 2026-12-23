@@ -19,6 +19,7 @@ fuzz_target!(|data: &[u8]| {
             _ => session.request(&String::from_utf8_lossy(line)),
         };
         assert!(answer.starts_with('{') && answer.ends_with('}'));
+        while session.take_audio().is_some() {}
         while session.take_event().is_some() {}
     }
 });

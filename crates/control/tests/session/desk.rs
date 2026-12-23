@@ -1,22 +1,29 @@
 use playdqmj1_music_control::Session;
+use playdqmj1_music_worklet::WorkletPlayer;
+use playdqmj1_song::wire::StudioReport;
 use serde_json::{Value, json};
+
+pub const RATE: u32 = 48_000;
+pub const BLOCK: usize = 128;
+const BLOCKS_PER_REPORT: usize = 6;
 
 pub struct Desk {
     pub session: Session,
+    pub worklet: WorkletPlayer,
 }
 
 impl Desk {
     pub fn new() -> Result<Self, String> {
-        let mut desk = Self {
+        Ok(Self {
             session: Session::new(),
-        };
-        desk.call("song.get", &json!({}))?;
-        Ok(desk)
+            worklet: WorkletPlayer::new(RATE)?,
+        })
     }
 
     pub fn ask(&mut self, method: &str, params: &Value) -> Value {
         let request = json!({"jsonrpc": "2.0", "id": 5, "method": method, "params": params});
         let answer = self.session.request(&request.to_string());
+        self.send();
         serde_json::from_str(&answer).unwrap_or_default()
     }
 
@@ -42,6 +49,13 @@ impl Desk {
         Ok(track)
     }
 
+    fn send(&mut self) {
+        while let Some(message) = self.session.take_audio() {
+            let (tag, payload) = message.into_parts();
+            assert!(self.worklet.apply(tag, payload));
+        }
+    }
+
     pub fn events(&mut self) -> Vec<String> {
         core::iter::from_fn(|| self.session.take_event())
             .filter_map(|event| {
@@ -49,5 +63,22 @@ impl Desk {
                 Some(event["method"].as_str()?.to_owned())
             })
             .collect()
+    }
+
+    pub fn report(&mut self) -> Option<StudioReport> {
+        StudioReport::from_words(&self.worklet.report())
+    }
+
+    pub fn hear(&mut self, seconds: f64) {
+        let blocks = (seconds * f64::from(RATE)) as usize / BLOCK;
+        for block in 0..blocks {
+            assert_eq!(self.worklet.render(BLOCK), BLOCK);
+            if block % BLOCKS_PER_REPORT == 0 {
+                self.session.report_audio(&self.worklet.report());
+                self.send();
+            }
+        }
+        self.session.report_audio(&self.worklet.report());
+        self.send();
     }
 }

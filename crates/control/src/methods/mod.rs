@@ -2,6 +2,7 @@ mod manual;
 mod parameters;
 mod rom;
 mod song;
+mod sound;
 mod track;
 
 use playdqmj1_song::Song;
@@ -46,6 +47,17 @@ pub const METHODS: &[Method] = &[
     method("note.remove", track::remove_notes),
     method("setting.set", track::set_setting),
     method("setting.remove", track::remove_settings),
+    method("transport.play", sound::play),
+    method("transport.pause", sound::pause),
+    method("transport.stop", sound::stop),
+    method("transport.status", sound::status),
+    method("transport.seek", sound::seek),
+    method("transport.preview", sound::preview),
+    method("transport.set", sound::set),
+    method("export.start", sound::start_export),
+    method("export.status", sound::export_status),
+    method("export.cancel", sound::cancel_export),
+    method("budget.get", sound::budget),
 ];
 
 pub fn find(name: &str) -> Option<&'static Method> {
