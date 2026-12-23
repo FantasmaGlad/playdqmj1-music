@@ -6,7 +6,7 @@ use crate::{from_step, on_the_console, opened};
 
 const TICKS: u32 = 6_000;
 
-const PIECES: &[(&str, &[u8])] = &[
+pub const PIECES: &[(&str, &[u8])] = &[
     (
         "notes that wait, a call and a counted loop",
         &[

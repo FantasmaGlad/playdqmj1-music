@@ -4,6 +4,7 @@ mod files;
 mod game;
 mod opening;
 mod places;
+mod random;
 mod voices;
 
 use playdqmj1_audio::PreparedSequence;

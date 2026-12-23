@@ -88,6 +88,34 @@ fn every_change_is_undone_and_done_again() -> Result<(), EditError> {
 }
 
 #[test]
+fn notes_asked_in_any_order_are_kept_in_the_order_of_the_song() -> Result<(), EditError> {
+    let (mut editor, track) = editor()?;
+    let asked = [
+        note(96, 60, 9),
+        note(0, 62, 9),
+        note(96, 64, 9),
+        note(48, 65, 9),
+    ];
+    let ids = editor.add_notes(track, &asked)?;
+    assert_eq!(keys(&editor), [(0, 62), (48, 65), (96, 60), (96, 64)]);
+    let to = |id, at, key| NoteUpdate {
+        id,
+        at,
+        key,
+        ..NoteUpdate::default()
+    };
+    let crossed = [to(ids[1], Some(96), None), to(ids[0], Some(0), None)];
+    editor.update_notes(track, &crossed)?;
+    assert_eq!(keys(&editor), [(0, 60), (48, 65), (96, 64), (96, 62)]);
+    let raised = [to(ids[1], None, Some(72)), to(ids[2], None, Some(74))];
+    editor.update_notes(track, &raised)?;
+    assert_eq!(keys(&editor), [(0, 60), (48, 65), (96, 74), (96, 72)]);
+    assert!(editor.undo() && editor.undo());
+    assert_eq!(keys(&editor), [(0, 62), (48, 65), (96, 60), (96, 64)]);
+    Ok(())
+}
+
+#[test]
 fn a_change_after_an_undo_drops_what_was_undone() -> Result<(), EditError> {
     let (mut editor, track) = editor()?;
     editor.add_notes(track, &[note(0, 60, 10)])?;

@@ -43,7 +43,7 @@ fn check_name(name: &str) -> Result<(), EditError> {
 }
 
 fn merged(mut kept: Vec<(usize, usize, Event)>) -> Vec<(usize, Event)> {
-    kept.sort_by_key(|(before, rank, _)| (*before, *rank));
+    kept.sort_by_key(|(before, known, event)| (*before, event.at, *known));
     let placed = kept.into_iter().enumerate();
     placed
         .map(|(added, (before, _, event))| (before + added, event))
@@ -117,10 +117,9 @@ impl Editor {
             return None;
         }
         remove.sort_unstable();
-        let ranked = insert.into_iter().enumerate();
-        let insert = ranked.map(|(rank, (before, event))| {
+        let insert = insert.into_iter().map(|(before, event)| {
             let gone = remove.partition_point(|&index| index < before);
-            (before - gone, rank, event)
+            (before - gone, before, event)
         });
         Some(Change::Events {
             track,

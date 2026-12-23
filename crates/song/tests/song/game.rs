@@ -8,6 +8,7 @@ use playdqmj1_song::song::Bank;
 use playdqmj1_song::{Instruments, OwnPrograms, Pace, Player, Song, Track, budget, compile, open};
 
 use crate::bench::Bench;
+use crate::random::edit_at_random;
 
 const EUR_TRACES: &str = include_str!("eur_traces.txt");
 const EUR_TICKS: u32 = 11_518;
@@ -127,6 +128,30 @@ fn the_notes_the_budget_loses_are_those_the_game_never_starts() -> Result<(), St
     println!(
         "{compared} sequences, notes lost by the game: {lost:?}, without an instrument: {silent:?}"
     );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a EUR ROM in PLAYDQMJ1_ROM_EUR"]
+fn every_song_of_the_game_survives_any_accepted_change() -> Result<(), String> {
+    let bytes = read_eur()?;
+    let game = Game::of(&bytes)?;
+    let mut accepted = 0;
+    for index in 0..game.sounds.sequences().len() {
+        if game.sounds.sequences()[index].is_none() {
+            continue;
+        }
+        let original = game.sequence(index)?;
+        let mut song = Song::new(
+            String::new(),
+            Bank::Console,
+            Player::of(&original.summary()),
+        );
+        open(&mut song, original.bytecode()).map_err(|err| err.to_string())?;
+        let changed = edit_at_random(song, index as u64 + 1, 60);
+        accepted += changed.map_err(|err| format!("sequence {index}: {err}"))?;
+    }
+    assert!(accepted > 3_000, "{accepted}");
     Ok(())
 }
 
