@@ -1,6 +1,7 @@
 use playdqmj1_song::chase::Chase;
 use playdqmj1_song::repeat::place_of;
 use playdqmj1_song::resume::{Listener, keys_at, resumed};
+use playdqmj1_song::song::{Event, Kind, MAX_STEPS, Note};
 use playdqmj1_song::{Name, Pace, Song, Value};
 
 use crate::bench::{Bench, Heard};
@@ -154,6 +155,54 @@ fn a_song_followed_step_by_step_has_the_keys_of_each_step() -> Result<(), String
             }
         }
     }
+    Ok(())
+}
+
+#[test]
+fn a_note_without_settings_is_resumed_with_those_of_a_track_that_starts() -> Result<(), String> {
+    let song = opened(&[0xC7, 0, 60, 100, 90, 0x80, 100, 0xFF]).map_err(|err| err.to_string())?;
+    let resumed = resumed(&song, 40);
+    let [(_, sounding)] = resumed.as_slice() else {
+        return Err(format!("{resumed:?}"));
+    };
+    let settings: Vec<(Name, Value)> = sounding.launch.settings().collect();
+    let expected = [
+        (Name::Program, 0),
+        (Name::Transpose, 0),
+        (Name::Priority, 64),
+        (Name::Attack, 255),
+        (Name::Decay, 255),
+        (Name::Sustain, 255),
+        (Name::Release, 255),
+        (Name::PortamentoTime, 0),
+        (Name::Sweep, 0),
+    ];
+    assert_eq!(
+        settings,
+        expected.map(|(name, value)| (name, Value::Fixed(value)))
+    );
+    Ok(())
+}
+
+#[test]
+fn a_loop_of_one_step_full_of_settings_is_followed_in_a_bounded_time() -> Result<(), String> {
+    let mut song = opened(&[0xC7, 0, 60, 100, 1, 0xFF]).map_err(|err| err.to_string())?;
+    let track = &mut song.tracks[0];
+    track.head.steps = 1;
+    let event = |id, kind| Event { id, at: 0, kind };
+    let pan = Kind::Setting {
+        name: Name::Pan,
+        value: Value::Fixed(64),
+    };
+    let long = Kind::Note(Note {
+        key: 60,
+        velocity: 100,
+        length: MAX_STEPS,
+    });
+    track.events = vec![event(1, Kind::Loop), event(2, long)];
+    track.events.extend((3..60_000).map(|id| event(id, pan)));
+    let keys = keys_at(track, u64::from(MAX_STEPS) * 8);
+    assert!(!keys.is_empty() && keys.iter().all(|key| *key == (0, 60)));
     Ok(())
 }
 

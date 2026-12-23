@@ -56,6 +56,23 @@ fn of_two_tempos_at_one_step_the_last_track_wins() -> Result<(), String> {
 }
 
 #[test]
+fn of_two_tempos_of_a_track_at_one_step_the_last_wins() -> Result<(), String> {
+    let slow_then_fast = [
+        0xC7, 0, 0xE1, 60, 0, 0xE1, 240, 0, 0x80, 0x64, 60, 100, 9, 0x80, 20, 0xFF,
+    ];
+    let song = opened(&slow_then_fast).map_err(|err| err.to_string())?;
+    for from in [0, 10] {
+        let mut pace = Pace::new(&song, from);
+        let ticks = pace.tick_of(from + 80) - pace.tick_of(from);
+        assert!((79..=81).contains(&ticks), "{from}: {ticks}");
+        let mut bench = Bench::playing(from_step(&song, from)?)?;
+        bench.advance(1_000);
+        assert_eq!(starts(&bench), [pace.tick_of(100) as u32 + 2]);
+    }
+    Ok(())
+}
+
+#[test]
 fn a_tempo_waits_for_the_tick_that_reads_its_step() -> Result<(), String> {
     for apart in 1..6 {
         for from in 8..14 {
