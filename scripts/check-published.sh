@@ -10,20 +10,38 @@ fetch() {
   curl --silent --show-error --proto "=${site%%:*}" --retry 3 --max-time 60 "$@"
 }
 
+media_type() {
+  case $1 in
+    *.html) echo text/html ;;
+    *.css) echo text/css ;;
+    *.js) echo '(text|application)/javascript' ;;
+    *.wasm) echo application/wasm ;;
+    *) echo '[a-z]+/[a-z0-9.+-]+' ;;
+  esac
+}
+
+require_headers() {
+  local address=$1 file=$2 header
+  tr -d '\r' < "$work/headers" > "$work/lines"
+  for header in "strict-transport-security: max-age=31536000; includeSubDomains" "x-content-type-options: nosniff" \
+    "content-security-policy: $POLICY" "referrer-policy: no-referrer" "x-robots-tag: noindex"; do
+    grep --quiet --ignore-case --line-regexp --fixed-strings "$header" "$work/lines" \
+      || { echo "$address has no header $header" >&2 && exit 1; }
+  done
+  grep --quiet --ignore-case --extended-regexp "^content-type: $(media_type "$file")(;.*)?$" "$work/lines" \
+    || { echo "$address has the wrong media type" >&2 && exit 1; }
+}
+
 node "$root/web/shared/build.ts" "$work"
 mapfile -t files < <(cd "$work/music" && find . -type f ! -name CNAME ! -name .nojekyll ! -name 404.html -printf '%P\n' | sort)
 [ "${#files[@]}" -gt 3 ]
 for file in "${files[@]}"; do
-  fetch --fail "$site/${file%index.html}" --output "$work/served"
+  address="$site/${file%index.html}"
+  fetch --fail "$address" --output "$work/served" --dump-header "$work/headers"
   cmp "$work/served" "$work/music/$file"
+  require_headers "$address" "$file"
 done
-echo "${#files[@]} published files are those of the repository"
-
-fetch --fail --head "$site/" > "$work/headers"
-for header in "strict-transport-security: max-age=" "x-content-type-options: nosniff" "content-security-policy: $POLICY" "referrer-policy: no-referrer"; do
-  grep --quiet --ignore-case --fixed-strings "$header" "$work/headers" || { echo "$site/ has no header $header" >&2 && exit 1; }
-done
-echo "$site/ has its headers"
+echo "${#files[@]} published files are those of the repository, with their headers"
 
 answer=$(fetch --output "$work/served" --write-out '%{http_code}' "$site/absent")
 [ "$answer" = 404 ] || { echo "an absent address answers $answer" >&2 && exit 1; }
