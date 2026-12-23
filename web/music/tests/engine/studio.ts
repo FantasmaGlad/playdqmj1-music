@@ -1,0 +1,353 @@
+import type { Bank, Budget, ExportStatus, Note, Setting, Song, Track, Transport } from "../../src/engine/contract.ts";
+import type { FakeSong, FakeTrack } from "./songs.ts";
+import { GAME_SONGS, gameSong } from "./songs.ts";
+
+type Params = {
+  title: string; bank: Bank; id: number; file: string; name: string; program: number;
+  track: number; notes: Note[]; ids: number[]; at: number; from?: number; start: number | null; steps?: number; key: number; velocity: number;
+};
+type Method = (params: Params) => unknown;
+
+const STEPS_PER_SECOND = 96;
+const DEFAULT_STEPS = 768;
+const EXPORT_SLICES = 4;
+
+class Refusal extends Error {
+  readonly reason: string;
+
+  constructor(reason: string) {
+    super(reason.replaceAll("_", " "));
+    this.reason = reason;
+  }
+}
+
+class AudioMessage {
+  tag(): number {
+    return 1;
+  }
+
+  take_payload(): Uint8Array {
+    return new Uint8Array(4);
+  }
+
+  free(): void {}
+}
+
+export class Studio {
+  readonly calls: string[] = [];
+  private song: FakeSong = { title: "", bank: { source: "console" }, tracks: [] };
+  private past: FakeSong[] = [];
+  private future: FakeSong[] = [];
+  private revision = 0;
+  private lastId = 0;
+  private rom = false;
+  private events: string[] = [];
+  private audio: AudioMessage[] = [];
+  private wav: Uint8Array | undefined;
+  private held: { track: number; key: number } | null = null;
+  private exporting: ExportStatus = { state: "idle", progress: 0, bytes: 0 };
+  private transport: Pick<Transport, "state" | "at" | "volume" | "quality"> = { state: "stopped", at: 0, volume: 100, quality: "high" };
+  private readonly methods: Readonly<Record<string, Method>>;
+
+  constructor() {
+    this.methods = { ...this.songMethods(), ...this.trackMethods(), ...this.noteMethods(), ...this.soundMethods(), ...this.otherMethods() };
+  }
+
+  free(): void {}
+
+  request(json: string): string {
+    const { id, method, params = {} as Params } = JSON.parse(json) as { id: number; method: string; params?: Params };
+    this.calls.push(method);
+    const run = this.methods[method];
+    if (!run) return JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32601, message: `no method ${method}` } });
+    try {
+      return JSON.stringify({ jsonrpc: "2.0", id, result: run(params) });
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      return JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32000, message: error.message, data: { reason: error.reason } } });
+    }
+  }
+
+  attach_rom(bytes: Uint8Array): string {
+    const known = String.fromCharCode(...bytes.subarray(0, 4)) === "FAKE";
+    if (!known) return JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "not a ROM", data: { reason: "invalid_file" } } });
+    this.rom = true;
+    return JSON.stringify({ jsonrpc: "2.0", id: null, result: this.status() });
+  }
+
+  take_audio(): AudioMessage | undefined {
+    return this.audio.shift();
+  }
+
+  report_audio(words: Uint32Array): void {
+    if (this.transport.state !== "playing") return;
+    const [frames = 0, rate = 1] = words;
+    this.transport.at = Math.floor(this.transport.at + (frames / rate) * STEPS_PER_SECOND);
+    if (this.transport.at >= this.steps()) this.transport = { ...this.transport, state: "stopped", at: 0 };
+    this.notify("transport.changed");
+  }
+
+  take_export(): Uint8Array | undefined {
+    const { wav } = this;
+    this.wav = undefined;
+    return wav;
+  }
+
+  take_event(): string | undefined {
+    return this.events.shift();
+  }
+
+  private notify(method: string): void {
+    this.events.push(JSON.stringify({ jsonrpc: "2.0", method, params: { revision: this.revision } }));
+  }
+
+  private nextId = (): number => ++this.lastId;
+  private steps = (): number => Math.max(0, ...this.song.tracks.map(({ steps }) => steps));
+  private status = (): unknown => ({ loaded: this.rom, region: this.rom ? "eur" : null, game_code: this.rom ? "AJRP" : null, songs: this.rom ? GAME_SONGS.length : 0 });
+
+  private changed<T>(result: T): T {
+    this.revision += 1;
+    this.notify("song.changed");
+    return result;
+  }
+
+  private edit<T>(change: () => T): T {
+    this.past.push(structuredClone(this.song));
+    this.future = [];
+    return this.changed(change());
+  }
+
+  private replace(song: FakeSong): Song {
+    this.song = song;
+    this.past = [];
+    this.future = [];
+    this.transport = { ...this.transport, state: "stopped", at: 0 };
+    this.notify("transport.changed");
+    return this.changed(this.current());
+  }
+
+  private shown({ list, ...track }: FakeTrack): Track {
+    return { ...track, notes: list.length };
+  }
+
+  private current(): Song {
+    const tempos = this.song.tracks.flatMap(({ settings }) => settings.flatMap((each) => (each.name === "tempo" && "value" in each ? [{ at: each.at, bpm: each.value, written: true }] : [])));
+    return {
+      title: this.song.title,
+      bank: this.song.bank,
+      revision: this.revision,
+      can_undo: this.past.length > 0,
+      can_redo: this.future.length > 0,
+      steps: this.steps(),
+      tempos: tempos.some(({ at }) => at === 0) ? tempos : [{ at: 0, bpm: 120, written: false }, ...tempos],
+      tracks: this.song.tracks.map((track) => this.shown(track)),
+    };
+  }
+
+  private track(id: unknown): FakeTrack {
+    const track = this.song.tracks.find((each) => each.id === id);
+    if (!track) throw new Refusal("unknown_track");
+    return track;
+  }
+
+  private note(track: FakeTrack, id: number): Note {
+    const note = track.list.find((each) => each.id === id);
+    if (!note) throw new Refusal("unknown_event");
+    return note;
+  }
+
+  private checked<Checked extends Omit<Note, "id">>(note: Checked): Checked {
+    if (note.at < 0 || note.key < 0 || note.key > 127 || note.velocity < 1 || note.velocity > 127 || note.length < 1) throw new Refusal("out_of_range");
+    return note;
+  }
+
+  private step(from: FakeSong[], to: FakeSong[]): unknown {
+    const song = from.pop();
+    if (song) {
+      to.push(this.song);
+      this.song = song;
+      this.changed(null);
+    }
+    return { revision: this.revision, can_undo: this.past.length > 0, can_redo: this.future.length > 0 };
+  }
+
+  private songMethods(): Record<string, Method> {
+    return {
+      "song.new": ({ title, bank }) => this.replace({ title, bank, tracks: [] }),
+      "song.open_game": ({ id }) => {
+        if (!this.rom) throw new Refusal("no_rom");
+        const song = GAME_SONGS.find((each) => each.id === id);
+        if (!song) throw new Refusal("unknown_song");
+        return this.replace(gameSong(song, this.nextId));
+      },
+      "song.open": ({ file }) => {
+        let song: FakeSong;
+        try {
+          song = (JSON.parse(file) as { song: FakeSong }).song;
+        } catch {
+          throw new Refusal("invalid_file");
+        }
+        if (song.bank.source === "rom" && !this.rom) throw new Refusal("no_rom");
+        this.lastId = Math.max(this.lastId, ...song.tracks.flatMap(({ id, list, settings }) => [id, ...[...list, ...settings].map((each) => each.id)]));
+        return this.replace(song);
+      },
+      "song.save": () => ({ file: JSON.stringify({ format: "playdqmj1-song", version: 1, song: this.song }) }),
+      "song.get": () => this.current(),
+      "song.rename": ({ title }) => this.edit(() => { this.song.title = title; return this.current(); }),
+      "song.loop": ({ start, steps }) => this.edit(() => {
+        for (const track of this.song.tracks) Object.assign(track, { loop_start: start, ...(steps !== undefined && { steps }) });
+        return this.current();
+      }),
+      "song.undo": () => this.step(this.past, this.future),
+      "song.redo": () => this.step(this.future, this.past),
+    };
+  }
+
+  private trackMethods(): Record<string, Method> {
+    return {
+      "track.add": ({ name, program }) => this.edit(() => {
+        if (this.song.tracks.length === 16) throw new Refusal("out_of_range");
+        const track = { id: this.nextId(), name, program, muted: false, solo: false, steps: DEFAULT_STEPS, loop_start: null, settings: [], list: [] };
+        this.song.tracks.push(track);
+        return this.shown(track);
+      }),
+      "track.update": ({ track: id, ...change }) => {
+        const track = this.track(id);
+        return this.edit(() => this.shown(Object.assign(this.track(track.id), change)));
+      },
+      "track.remove": ({ track: id }) => {
+        const removed = this.track(id);
+        return this.edit(() => {
+          this.song.tracks = this.song.tracks.filter((track) => track !== removed);
+          return { revision: this.revision + 1 };
+        });
+      },
+    };
+  }
+
+  private noteMethods(): Record<string, Method> {
+    return {
+      "note.list": ({ track }) => this.track(track).list,
+      "note.add": ({ track: id, notes }) => {
+        const added = notes.map((note) => ({ ...this.checked(note), id: this.nextId() }));
+        this.track(id);
+        return this.edit(() => {
+          const track = this.track(id);
+          track.list.push(...added);
+          track.steps = Math.max(track.steps, ...added.map(({ at, length }) => at + length));
+          return added;
+        });
+      },
+      "note.update": ({ track: id, notes }) => {
+        const track = this.track(id);
+        const updated = notes.map((change) => this.checked({ ...this.note(track, change.id), ...change }));
+        return this.edit(() => {
+          const byId = new Map(updated.map((note) => [note.id, note]));
+          const target = this.track(id);
+          target.list = target.list.map((note) => byId.get(note.id) ?? note);
+          return updated;
+        });
+      },
+      "note.remove": ({ track: id, ids }) => {
+        const track = this.track(id);
+        for (const each of ids) this.note(track, each);
+        return this.edit(() => {
+          const target = this.track(id);
+          target.list = target.list.filter((note) => !ids.includes(note.id));
+          return { revision: this.revision + 1 };
+        });
+      },
+      "setting.set": ({ track: id, ...setting }) => {
+        this.track(id);
+        return this.edit(() => {
+          const target = this.track(id);
+          const added = { ...setting, id: this.nextId() } as unknown as Setting;
+          target.settings = [...target.settings.filter(({ at, name }) => at !== added.at || name !== added.name), added];
+          return added;
+        });
+      },
+      "setting.remove": ({ track: id, ids }) => {
+        this.track(id);
+        return this.edit(() => {
+          const target = this.track(id);
+          target.settings = target.settings.filter((setting) => !ids.includes(setting.id));
+          return { revision: this.revision + 1 };
+        });
+      },
+    };
+  }
+
+  private sound(): Transport {
+    const { at, state } = this.transport;
+    const playing = state !== "playing" ? [] : this.song.tracks.flatMap((track) =>
+      track.muted ? [] : track.list.filter((note) => note.at <= at && at < note.at + note.length).map(({ key, velocity }) => ({ track: track.id, key, level: velocity / 127 })));
+    const voices = this.held ? [...playing, { ...this.held, level: 1 }] : playing;
+    return { ...this.transport, seconds: at / STEPS_PER_SECOND, voices: voices.slice(0, 16).map((voice, channel) => ({ channel, ...voice })), lost_notes: 0, stolen_voices: 0 };
+  }
+
+  private move(change: Partial<Transport>): Transport {
+    this.transport = { ...this.transport, ...change };
+    this.audio.push(new AudioMessage());
+    this.notify("transport.changed");
+    return this.sound();
+  }
+
+  private soundMethods(): Record<string, Method> {
+    return {
+      "transport.play": ({ from }) => this.move({ state: "playing", ...(from !== undefined && { at: from }) }),
+      "transport.pause": () => this.move({ state: "paused" }),
+      "transport.stop": () => this.move({ state: "stopped", at: 0 }),
+      "transport.seek": ({ at }) => this.move({ at }),
+      "transport.set": (change) => this.move(change),
+      "transport.status": () => this.sound(),
+      "transport.preview": ({ track, key, velocity }) => {
+        this.track(track);
+        this.held = velocity === 0 ? null : { track, key };
+        this.move({});
+        return {};
+      },
+    };
+  }
+
+  private advanceExport(): ExportStatus {
+    if (this.exporting.state !== "running") return this.exporting;
+    const progress = this.exporting.progress + 1 / EXPORT_SLICES;
+    this.exporting = { ...this.exporting, progress };
+    if (progress >= 1) {
+      this.wav = new TextEncoder().encode("RIFF....WAVE");
+      this.exporting = { state: "done", progress: 1, bytes: this.wav.length };
+    }
+    this.notify("export.changed");
+    return this.exporting;
+  }
+
+  private otherMethods(): Record<string, Method> {
+    return {
+      describe: () => Object.keys(this.methods).map((name) => ({ name, help: name, params: {}, result: {}, example: {} })),
+      "rom.status": () => this.status(),
+      "rom.songs": () => GAME_SONGS,
+      "rom.instruments": () => [
+        { program: 0, kind: "wave", low_key: 0, high_key: 127 },
+        { program: 1, kind: "square", low_key: 0, high_key: 127 },
+        { program: 2, kind: "drums", low_key: 36, high_key: 60 },
+      ],
+      "export.start": () => {
+        this.exporting = { state: "running", progress: 0, bytes: 0 };
+        this.notify("export.changed");
+        return this.exporting;
+      },
+      "export.status": () => this.advanceExport(),
+      "export.cancel": () => {
+        this.exporting = { state: "idle", progress: 0, bytes: 0 };
+        this.notify("export.changed");
+        return this.exporting;
+      },
+      "budget.get": (): Budget => {
+        const high = this.song.tracks.flatMap(({ id, list }) => list.filter(({ key }) => key > 100).map((note) => ({ track: id, id: note.id })));
+        return { voices_peak: this.song.tracks.length, voices_limit: 16, lost: high, bytecode_bytes: 100 * this.song.tracks.length, truncated: false };
+      },
+    };
+  }
+}
+
+export default async function init(): Promise<void> {}

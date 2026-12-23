@@ -10,7 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --test web/tests/*.test.ts",
+    "test": "node --test web/tests/*.test.ts web/music/tests/*.test.ts",
     "build": "node web/shared/build.ts",
     "dev": "node --watch web/shared/dev.ts"
   },

@@ -1,0 +1,57 @@
+import type { Call, MethodHelp } from "./engine/contract.ts";
+import { RequestError } from "./engine/contract.ts";
+import type { Session } from "./engine/session.ts";
+
+export type PageMethod = {
+  readonly help: string;
+  readonly params: object;
+  readonly result: object;
+  readonly example: Record<string, unknown>;
+  run(params: Record<string, unknown>): unknown;
+};
+export type PageMethods = Readonly<Record<string, PageMethod>>;
+
+export type Api = {
+  request<T = unknown>(call: Call): Promise<T>;
+  describe(): Promise<readonly MethodHelp[]>;
+  on(name: string, listener: (params: unknown) => void): () => void;
+  loadRom(file: Blob | ArrayBuffer): Promise<unknown>;
+  takeExport(): Promise<Blob | null>;
+};
+
+type ApiEvents = { before(method: string): void; after(method: string, params: Record<string, unknown>): void };
+
+function checkedCall(value: unknown): Required<Call> {
+  const { method, params = {} } = (typeof value === "object" && value !== null ? value : {}) as Partial<Call>;
+  if (typeof method !== "string") throw new RequestError(-32600, "a request has a method", null);
+  if (typeof params !== "object" || params === null || Array.isArray(params)) throw new RequestError(-32602, "params is an object", null);
+  return { method, params };
+}
+
+export function pageApi(session: Session, methods: PageMethods, events: ApiEvents): Api {
+  const request = async <T>(value: Call): Promise<T> => {
+    const { method, params } = checkedCall(value);
+    events.before(method);
+    const page = Object.hasOwn(methods, method) ? methods[method] : undefined;
+    const result = page ? await page.run(params) : session.request(Object.keys(params).length === 0 ? { method } : { method, params });
+    events.after(method, params);
+    return result as T;
+  };
+  return Object.freeze({
+    request,
+    describe: async () => {
+      const engine = session.request<MethodHelp[]>({ method: "describe" });
+      const page = Object.entries(methods).map(([name, { help, params, result, example }]) => ({ name, help, params, result, example }));
+      return [...engine, ...page];
+    },
+    on: (name: string, listener: (params: unknown) => void) => session.on(name, listener),
+    loadRom: (file: Blob | ArrayBuffer) => request({ method: "rom.load", params: { file } }),
+    takeExport: () => request<Blob | null>({ method: "export.take" }),
+  });
+}
+
+declare global {
+  interface Window {
+    playdqmj1Music?: Api;
+  }
+}

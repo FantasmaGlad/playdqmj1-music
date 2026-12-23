@@ -1,0 +1,69 @@
+import type { Session } from "./engine/session.ts";
+import type { Model } from "./view/model.ts";
+
+export type FileKind = "rom" | "project";
+export type SavedFile = { name: string; bytes: number };
+export type FileSystem = { choose(kind: FileKind): void; download(name: string, blob: Blob): void };
+
+const LONGEST_NAME = 64;
+
+export function fileName(title: string): string {
+  const name = title.normalize("NFC").replace(/[\s\p{Cc}\p{Cf}<>:"/\\|?*]+/gu, " ").trim().slice(0, LONGEST_NAME).replace(/[. ]+$/, "");
+  return name === "" ? "song" : name;
+}
+
+export class Files {
+  private readonly session: Session;
+  private readonly model: Model;
+  private readonly system: FileSystem;
+  private lastExport: Blob | null = null;
+
+  constructor(session: Session, model: Model, system: FileSystem) {
+    this.session = session;
+    this.model = model;
+    this.system = system;
+  }
+
+  forgetExport(): void {
+    this.lastExport = null;
+  }
+
+  choose(kind: FileKind): void {
+    this.system.choose(kind);
+  }
+
+  exported(): Blob | null {
+    const bytes = this.session.takeExport();
+    if (bytes) this.lastExport = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "audio/wav" });
+    return this.lastExport;
+  }
+
+  save(kind: "project" | "export"): SavedFile {
+    const title = fileName(this.model.song?.title ?? "");
+    if (kind === "export") return this.download(`${title}.wav`, this.exported());
+    const { file } = this.session.request<{ file: string }>({ method: "song.save" });
+    const saved = this.download(`${title}.dqmj1-song.json`, new Blob([file], { type: "application/json" }));
+    this.model.savedRevision = this.model.song?.revision ?? null;
+    return saved;
+  }
+
+  private download(name: string, blob: Blob | null): SavedFile {
+    if (!blob) return { name: "", bytes: 0 };
+    this.system.download(name, blob);
+    return { name, bytes: blob.size };
+  }
+}
+
+export function browserFiles(document: Document, inputs: Record<FileKind, HTMLInputElement>): FileSystem {
+  return {
+    choose: (kind) => inputs[kind].click(),
+    download: (name, blob) => {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    },
+  };
+}

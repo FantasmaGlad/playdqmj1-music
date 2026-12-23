@@ -1,0 +1,160 @@
+import type { Budget, Call, ExportStatus, GameSong, Instrument, Note, RomStatus, Song, Track, Transport } from "../engine/contract.ts";
+import { RequestError } from "../engine/contract.ts";
+import type { Session } from "../engine/session.ts";
+import type { Frame } from "./frame.ts";
+import type { View } from "./view.ts";
+import { FIRST_VIEW } from "./view.ts";
+
+export type Draft = {
+  readonly added: readonly Note[];
+  readonly hidden: ReadonlySet<number>;
+  readonly frame: { readonly from: number; readonly to: number; readonly low: number; readonly high: number } | null;
+};
+export const NO_DRAFT: Draft = { added: [], hidden: new Set(), frame: null };
+
+export type Opening = { readonly from: "new" | "game" | "file"; readonly lost: number };
+export type Waiting = { readonly file: string; readonly opening: Opening };
+const NEW_SONG: Opening = { from: "new", lost: 0 };
+
+const NO_ROM: RomStatus = { loaded: false, region: null, game_code: null, songs: 0 };
+const NO_EXPORT: ExportStatus = { state: "idle", progress: 0, bytes: 0 };
+
+export class Model {
+  view: View = FIRST_VIEW;
+  draft: Draft = NO_DRAFT;
+  rom: RomStatus = NO_ROM;
+  songs: readonly GameSong[] = [];
+  exported: ExportStatus = NO_EXPORT;
+  budget: Budget | null = null;
+  opening: Opening = NEW_SONG;
+  clipboard: readonly Note[] = [];
+  savedRevision: number | null = null;
+  waiting: Waiting | null = null;
+  replacement: readonly Call[] = [];
+  private readonly session: Session;
+  private readonly frame: Frame;
+  private currentSong: Song | null = null;
+  private songStale = false;
+  private currentTransport: Transport | null = null;
+  private transportJson = "";
+  private readingExport = false;
+  private readonly notes = new Map<number, readonly Note[]>();
+  private readonly instruments = new Map<string, readonly Instrument[]>();
+
+  constructor(session: Session, frame: Frame) {
+    this.session = session;
+    this.frame = frame;
+    session.on("song.changed", () => this.songChanged());
+    session.on("transport.changed", () => this.refreshTransport());
+    session.on("export.changed", () => this.refreshExport());
+  }
+
+  get song(): Song | null {
+    if (this.songStale) {
+      this.songStale = false;
+      this.currentSong = this.session.request<Song>({ method: "song.get" });
+    }
+    return this.currentSong;
+  }
+
+  get track(): Track | null {
+    const tracks = this.song?.tracks ?? [];
+    return tracks.find(({ id }) => id === this.view.track) ?? tracks[0] ?? null;
+  }
+
+  get transport(): Transport | null {
+    return this.currentTransport;
+  }
+
+  get unsaved(): boolean {
+    return this.song !== null && this.song.revision !== this.savedRevision;
+  }
+
+  get losesMore(): boolean {
+    return (this.budget?.lost.length ?? 0) > this.opening.lost;
+  }
+
+  opened(from: Opening["from"]): void {
+    this.refreshBudget();
+    this.opening = { from, lost: this.budget?.lost.length ?? 0 };
+  }
+
+  notesOf(track: number): readonly Note[] {
+    const known = this.notes.get(track);
+    if (known) return known;
+    const notes = this.session.request<Note[]>({ method: "note.list", params: { track } }).sort((a, b) => a.at - b.at || a.key - b.key);
+    this.notes.set(track, notes);
+    return notes;
+  }
+
+  selectedNotes(): readonly Note[] {
+    const { track } = this;
+    if (!track || this.view.selection.length === 0) return [];
+    const selected = new Set(this.view.selection);
+    return this.notesOf(track.id).filter(({ id }) => selected.has(id));
+  }
+
+  instrumentsOf(song: Song): readonly Instrument[] {
+    const key = JSON.stringify(song.bank);
+    const known = this.instruments.get(key);
+    if (known) return known;
+    let found: readonly Instrument[] = [];
+    try {
+      found = this.session.request<Instrument[]>({ method: "rom.instruments", params: { bank: song.bank } });
+    } catch (error) {
+      if (!(error instanceof RequestError)) throw error;
+    }
+    this.instruments.set(key, found);
+    return found;
+  }
+
+  setView(change: Partial<View>): View {
+    const moved = change.track !== undefined && change.track !== this.view.track;
+    this.view = { ...this.view, ...(moved && { selection: [] }), ...change };
+    this.frame.mark("view");
+    return this.view;
+  }
+
+  setDraft(draft: Draft): void {
+    this.draft = draft;
+    this.frame.mark("draft");
+  }
+
+  setRom(rom: RomStatus): void {
+    this.rom = rom;
+    this.instruments.clear();
+    this.songs = rom.loaded ? this.session.request<GameSong[]>({ method: "rom.songs", params: { kind: "all" } }) : [];
+    this.frame.mark("rom", "songs", "song");
+  }
+
+  refreshTransport(): void {
+    const transport = this.session.request<Transport>({ method: "transport.status" });
+    const json = JSON.stringify(transport);
+    if (json === this.transportJson) return;
+    this.transportJson = json;
+    this.currentTransport = transport;
+    this.frame.mark("transport");
+  }
+
+  refreshExport(): void {
+    if (this.readingExport) return;
+    this.readingExport = true;
+    try {
+      this.exported = this.session.exportStatus();
+    } finally {
+      this.readingExport = false;
+    }
+    this.frame.mark("export");
+  }
+
+  refreshBudget(): void {
+    this.budget = this.song ? this.session.request<Budget>({ method: "budget.get" }) : null;
+    this.frame.mark("budget");
+  }
+
+  private songChanged(): void {
+    this.songStale = true;
+    this.notes.clear();
+    this.frame.mark("song");
+  }
+}

@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { RequestError } from "../src/engine/contract.ts";
+import type { MethodHelp } from "../src/engine/contract.ts";
+import { fileName } from "../src/files.ts";
+import { pianoKey } from "../src/shortcuts.ts";
+import { TEXTS } from "../locales/index.ts";
+import { keyName, positionText, timeText } from "../src/view/time.ts";
+import { bench, gameBench, ROM } from "./bench.ts";
+
+const refused = (reason: string | null) => (error: unknown): boolean => error instanceof RequestError && error.reason === reason;
+
+test("a program finds the commands of the engine and of the page together", async () => {
+  const { api } = await bench();
+  const names = (await api.describe()).map(({ name }: MethodHelp) => name);
+  assert.equal(new Set(names).size, names.length);
+  for (const name of ["song.open_game", "note.add", "view.set", "clipboard.paste", "rom.load", "file.save", "export.take"]) assert.ok(names.includes(name), name);
+});
+
+test("a refused request says why", async () => {
+  const { api } = await bench();
+  await assert.rejects(api.request({ method: "song.open_game", params: { id: 1 } }), refused("no_rom"));
+  await assert.rejects(api.request({ method: "nothing" }), refused(null));
+  await assert.rejects(api.request(undefined as never), refused(null));
+  await assert.rejects(api.request({ method: "song.get", params: [] as never }), refused(null));
+  await assert.rejects(api.loadRom(new ArrayBuffer(8)), refused("invalid_file"));
+  await assert.rejects(api.loadRom("rom" as never), refused("out_of_range"));
+});
+
+test("the view refuses an unknown field and a value out of range", async () => {
+  const { api, model } = await bench();
+  const before = model.view;
+  for (const params of [{ zoom: 1 }, { toString: 1 }, { tool: "pen" }, { left: -1 }, { left: Number.NaN }, { octave: 1.5 }, { selection: ["1"] }, { songs_search: "x".repeat(65) }]) {
+    await assert.rejects(api.request({ method: "view.set", params }), RequestError);
+  }
+  assert.equal(model.view, before);
+});
+
+test("copied notes are added at the asked step, with their distances", async () => {
+  const { api, model } = await gameBench();
+  const track = model.track?.id ?? -1;
+  const chosen = model.notesOf(track).slice(1, 4);
+  await api.request({ method: "view.set", params: { selection: chosen.map(({ id }) => id) } });
+  await api.request({ method: "clipboard.copy" });
+  await api.request({ method: "clipboard.paste", params: { at: 1_000 } });
+  const start = chosen[0]?.at ?? 0;
+  assert.deepEqual(model.selectedNotes().map(({ at, key }) => [at, key]), chosen.map(({ at, key }) => [at - start + 1_000, key]));
+  await assert.rejects(api.request({ method: "clipboard.paste", params: { at: -1 } }), refused("out_of_range"));
+});
+
+test("the ROM opens, is kept, and leaves the browser when asked", async () => {
+  const { api, model, kept } = await bench();
+  await api.loadRom(new Blob([ROM]));
+  assert.equal(model.rom.loaded, true);
+  assert.equal(model.songs.length, 4);
+  await Promise.resolve();
+  assert.equal(kept.length, 1);
+  await api.request({ method: "rom.forget" });
+  assert.equal(kept.length, 0);
+});
+
+test("a project saved as a file opens again", async () => {
+  const { api, model, downloads } = await gameBench();
+  await api.request({ method: "song.rename", params: { title: "A/B: C" } });
+  assert.equal(model.unsaved, true);
+  await api.request({ method: "file.save", params: { kind: "project" } });
+  assert.equal(model.unsaved, false);
+  assert.equal(downloads[0]?.name, "A B C.dqmj1-song.json");
+  const file = (await downloads[0]?.blob.text()) ?? "";
+  await api.request({ method: "song.new", params: { title: "", bank: { source: "console" } } });
+  await api.request({ method: "song.open", params: { file } });
+  assert.equal(model.song?.title, "A/B: C");
+  assert.equal(model.song?.tracks.length, 3);
+});
+
+test("the bytes of an export are given once done, as often as asked", async () => {
+  const { api, model } = await gameBench();
+  await api.request({ method: "export.start", params: { format: "wav", sample_rate: 48_000, loops: 1, fade_seconds: 0 } });
+  for (let turn = 0; model.exported.state === "running" && turn < 10; turn += 1) await api.request({ method: "export.status" });
+  assert.equal(model.exported.state, "done");
+  for (const _ of [1, 2]) assert.equal((await api.takeExport())?.size, model.exported.bytes);
+});
+
+test("only the notes that the changes make the console drop are an alert", async () => {
+  const { api, model } = await gameBench();
+  const track = model.track?.id ?? -1;
+  await api.request({ method: "note.add", params: { track, notes: [{ at: 0, key: 110, velocity: 90, length: 12 }] } });
+  model.opened("game");
+  assert.deepEqual([model.opening.lost, model.losesMore], [1, false]);
+  await api.request({ method: "note.add", params: { track, notes: [{ at: 24, key: 111, velocity: 90, length: 12 }] } });
+  model.refreshBudget();
+  assert.equal(model.losesMore, true);
+  await api.request({ method: "song.undo" });
+  model.refreshBudget();
+  assert.equal(model.losesMore, false);
+});
+
+test("a listener hears the changes until it is removed", async () => {
+  const { api } = await bench();
+  let heard = 0;
+  const remove = api.on("song.changed", () => { heard += 1; });
+  await api.request({ method: "song.rename", params: { title: "1" } });
+  remove();
+  await api.request({ method: "song.rename", params: { title: "2" } });
+  assert.equal(heard, 1);
+});
+
+test("texts for a person", () => {
+  assert.equal(keyName(60, TEXTS.en.notes), "C4");
+  assert.equal(positionText(48 * 5 + 7, 4), "2.2.07");
+  assert.equal(timeText(83.45), "1:23.4");
+  assert.equal(pianoKey("KeyA", 4), 60);
+  assert.equal(pianoKey("Quote", 9), null);
+  assert.equal(fileName("..."), "song");
+  assert.equal(fileName("a".repeat(100)).length, 64);
+});
+
+function shape(value: unknown): unknown {
+  if (typeof value === "string") return [...value.matchAll(/\{\w+\}/g)].map(([name]) => name).sort();
+  if (Array.isArray(value)) return value.map(shape);
+  return Object.fromEntries(Object.entries(value as object).map(([key, each]) => [key, shape(each)]).sort(([a], [b]) => String(a).localeCompare(String(b))));
+}
+
+test("the three languages say the same things with the same values", () => {
+  for (const text of [TEXTS.fr, TEXTS.ja]) assert.deepEqual(shape({ ...text, keys: {} }), shape({ ...TEXTS.en, keys: {} }));
+  assert.doesNotMatch(JSON.stringify(TEXTS), /""|—|–/);
+});

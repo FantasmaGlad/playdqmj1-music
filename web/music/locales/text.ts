@@ -1,0 +1,57 @@
+import type { ActionName } from "../src/actions.ts";
+import type { Instrument, Reason } from "../src/engine/contract.ts";
+import type { SettingName } from "../src/engine/settings.ts";
+import type { FieldName } from "../src/fields.ts";
+
+export type Shortcut = { keys: string; text: string };
+
+export type Text = {
+  script: string;
+  comma: string;
+  regions: Record<"project" | "player" | "sound" | "songs" | "tracks" | "split" | "editor" | "tools" | "display" | "setting" | "budget" | "voices", string>;
+  actions: Record<ActionName | "pause" | "change_rom", string>;
+  fields: Record<FieldName | "time" | "progress", string>;
+  options: {
+    quality: { classic: string; high: string; ultra: string };
+    kind: { music: string; effect: string; all: string };
+    grid: Record<"192" | "96" | "48" | "24" | "16" | "12" | "8" | "6" | "4" | "3" | "1", string>;
+    instrument: Record<Instrument["kind"], string>;
+    rate: { "32768": string; "48000": string };
+  };
+  notes: readonly string[];
+  voices: string;
+  instrument: { name: string; range: string };
+  settings: Record<SettingName, string>;
+  canvas: { overview: string; keys: string; ruler: string; grid: string; velocity: string; setting: string };
+  rom: { invite: string; none: string; loaded: string; reading: string; not_kept: string; stored_failed: string };
+  song_stopped: string;
+  song: { untitled: string; track: string; details: string; loops: string; none: string };
+  budget: { voices: string; lost_new: string; lost_game: string; lost_file: string; size: string; truncated: string; fits: string };
+  export: { title: string; rights: string; running: string; done: string; failed: string };
+  replace: { title: string; text: string };
+  create: { title: string; text: string; console: string; bank: string };
+  waiting: string;
+  waiting_ready: string;
+  sound_failed: string;
+  engine_failed: string;
+  errors: Record<Reason | "other", string>;
+  cursor: { empty: string; note: string; selected: string };
+  icons: string;
+  keys: Readonly<Record<string, string>>;
+  help: { title: string; mouse: string; keyboard: string; piano: string; positions: string; gestures: Shortcut[]; keys: Record<HelpKey, string> };
+};
+
+export const HELP_KEYS = [
+  "play", "undo", "redo", "open", "export", "save", "copy", "cut", "paste", "all", "none", "tool_select", "tool_draw", "tool_erase", "move", "octave",
+  "length", "place", "delete", "walk", "start", "zoom_in", "zoom_out", "octave_down", "octave_up", "velocity", "help",
+] as const;
+export const trackTitle = ({ song }: Text, name: string): string => name.replace(/^Track (?=\d+$)/, fill(song.track, { number: "" }).trimEnd() + " ");
+
+export type HelpKey = (typeof HELP_KEYS)[number];
+
+export const keysText = ({ keys }: Text, combination: string): string =>
+  combination.split(/\+(?=.)/).map((name) => (Object.hasOwn(keys, name) ? keys[name] : name)).join("+");
+
+export function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ""));
+}
