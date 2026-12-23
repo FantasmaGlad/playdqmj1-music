@@ -5,15 +5,11 @@ use playdqmj1_song::wire::Message;
 use playdqmj1_song::{Instruments, Song, file};
 use serde_json::{Value, json};
 
-use crate::desk::{Desk, RATE};
+use crate::desk::{Desk, RATE, status};
 use crate::manual::list;
 
 fn note(at: u32, key: u8, velocity: u8, length: u32) -> Value {
     json!({"at": at, "key": key, "velocity": velocity, "length": length})
-}
-
-fn status(desk: &mut Desk) -> Result<Value, String> {
-    desk.call("transport.status", &json!({}))
 }
 
 fn wav(rate: u32) -> Value {

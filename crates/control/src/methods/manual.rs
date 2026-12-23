@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::parameters::{Nothing, read};
 use crate::fault::{Fault, Reason};
@@ -21,10 +21,22 @@ fn expand(value: Value, shapes: &Value) -> Value {
     }
 }
 
+fn manual() -> Result<Value, Fault> {
+    let manual = serde_json::from_str(MANUAL);
+    manual.map_err(|err| Fault::new(Reason::Unsupported, err.to_string()))
+}
+
+pub fn contract(_: &mut Session, params: Value) -> Result<Value, Fault> {
+    let Nothing {} = read(params)?;
+    let manual = manual()?;
+    let [version, events, errors, reasons] =
+        ["version", "events", "errors", "reasons"].map(|part| &manual[part]);
+    Ok(json!({"version": version, "events": events, "errors": errors, "reasons": reasons}))
+}
+
 pub fn describe(_: &mut Session, params: Value) -> Result<Value, Fault> {
     let Nothing {} = read(params)?;
-    let manual = serde_json::from_str::<Value>(MANUAL);
-    let mut manual = manual.map_err(|err| Fault::new(Reason::Unsupported, err.to_string()))?;
+    let mut manual = manual()?;
     let methods = manual.get_mut("methods").map(Value::take);
     let shapes = manual.get("shapes").cloned().unwrap_or_default();
     Ok(expand(methods.unwrap_or_default(), &shapes))

@@ -104,7 +104,9 @@ fn of_a_kind(schema: &Value, kind: &str) -> Vec<Value> {
         around(low, -1).chain(around(high, 1)).map(Value::from)
     };
     match kind {
-        "integer" => bounds("minimum", "maximum").chain([json!(1.5)]).collect(),
+        "integer" => bounds("minimum", "maximum")
+            .chain([json!(1.5), json!(2.0), json!(-0.5)])
+            .collect(),
         "number" => bounds("minimum", "maximum").chain([json!(0.5)]).collect(),
         "string" => {
             let longest = schema["maxLength"].as_u64().unwrap_or(0) as usize;

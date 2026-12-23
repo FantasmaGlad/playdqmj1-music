@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use crate::cartridge::{Sequence, archive, cartridge};
-use crate::desk::Desk;
+use crate::desk::{Desk, attached, voices};
 use crate::manual::list;
 
 const SQUARE: &[u8] = &[
@@ -29,10 +29,6 @@ fn sounds() -> Vec<u8> {
     ])
 }
 
-fn attached(desk: &mut Desk, rom: &Vec<u8>) -> Value {
-    serde_json::from_str(&desk.session.attach_rom(rom)).unwrap_or_default()
-}
-
 fn playing(id: u32) -> Result<Desk, String> {
     let mut desk = Desk::new()?;
     attached(&mut desk, &cartridge(b'P', &sounds()));
@@ -41,11 +37,6 @@ fn playing(id: u32) -> Result<Desk, String> {
     desk.hear(0.3);
     assert_eq!(voices(&mut desk)?.len(), 1);
     Ok(desk)
-}
-
-fn voices(desk: &mut Desk) -> Result<Vec<Value>, String> {
-    let status = desk.call("transport.status", &json!({}))?;
-    Ok(list(&status["voices"]).to_vec())
 }
 
 #[test]

@@ -3,14 +3,10 @@ use playdqmj1_song::wire::StudioReport;
 use playdqmj1_song::{FrameClock, Pace, file};
 use serde_json::{Value, json};
 
-use crate::desk::{Desk, RATE};
+use crate::desk::{Desk, RATE, status};
 
 fn note(at: u32, key: u8, length: u32) -> Value {
     json!({"at": at, "key": key, "velocity": 100, "length": length})
-}
-
-fn status(desk: &mut Desk) -> Result<Value, String> {
-    desk.call("transport.status", &json!({}))
 }
 
 #[test]

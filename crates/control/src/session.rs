@@ -110,8 +110,10 @@ impl Session {
         {
             self.stop_song();
             let state = self.transport.state.id();
-            let reason = fault.reason.map(Reason::id);
-            let stopped = json!({"state": state, "reason": reason, "message": fault.message});
+            let mut stopped = json!({"state": state, "message": fault.message});
+            if let Some(reason) = fault.reason {
+                stopped["reason"] = reason.id().into();
+            }
             self.notify("transport.changed", &stopped);
         }
         self.outbox.pop_front()

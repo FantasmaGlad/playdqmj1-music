@@ -1,11 +1,56 @@
+use std::sync::LazyLock;
+
 use playdqmj1_music_control::Session;
 use playdqmj1_music_worklet::WorkletPlayer;
 use playdqmj1_song::wire::StudioReport;
 use serde_json::{Value, json};
 
+use crate::manual::{fits, list};
+
 pub const RATE: u32 = 48_000;
 pub const BLOCK: usize = 128;
 const BLOCKS_PER_REPORT: usize = 6;
+
+static CONTRACT: LazyLock<Value> = LazyLock::new(|| result_of("contract"));
+static METHODS: LazyLock<Value> = LazyLock::new(|| result_of("describe"));
+
+fn result_of(method: &str) -> Value {
+    let request = json!({"jsonrpc": "2.0", "id": 1, "method": method});
+    let answer = Session::new().request(&request.to_string());
+    let mut answer: Value = serde_json::from_str(&answer).unwrap_or_default();
+    answer["result"].take()
+}
+
+fn entry<'a>(part: &'a Value, field: &str, wanted: &Value) -> Option<&'a Value> {
+    list(part).iter().find(|entry| entry[field] == *wanted)
+}
+
+fn check_answer(method: &str, answer: &Value) {
+    if let Some(error) = answer.get("error") {
+        let code = entry(&CONTRACT["errors"], "code", &error["code"]);
+        assert!(code.is_some(), "{method}: {error}");
+        if let Some(data) = error.get("data") {
+            let reason = entry(&CONTRACT["reasons"], "reason", &data["reason"]);
+            assert!(reason.is_some(), "{method}: {error}");
+        }
+        return;
+    }
+    let known = entry(&METHODS, "name", &json!(method));
+    let result = &answer["result"];
+    assert!(
+        known.is_some_and(|known| fits(&known["result"], result)),
+        "{method}: {result}"
+    );
+}
+
+pub fn check_event(event: &Value) {
+    let known = entry(&CONTRACT["events"], "name", &event["method"]);
+    let params = known.map(|known| &known["params"]);
+    assert!(
+        params.is_some_and(|params| fits(params, &event["params"])),
+        "{event}"
+    );
+}
 
 pub struct Desk {
     pub session: Session,
@@ -24,7 +69,9 @@ impl Desk {
         let request = json!({"jsonrpc": "2.0", "id": 5, "method": method, "params": params});
         let answer = self.session.request(&request.to_string());
         self.send();
-        serde_json::from_str(&answer).unwrap_or_default()
+        let answer = serde_json::from_str(&answer).unwrap_or_default();
+        check_answer(method, &answer);
+        answer
     }
 
     pub fn call(&mut self, method: &str, params: &Value) -> Result<Value, String> {
@@ -60,6 +107,7 @@ impl Desk {
         core::iter::from_fn(|| self.session.take_event())
             .filter_map(|event| {
                 let event: Value = serde_json::from_str(&event).ok()?;
+                check_event(&event);
                 Some(event["method"].as_str()?.to_owned())
             })
             .collect()
@@ -93,4 +141,16 @@ pub fn with_the_rom() -> Result<(Desk, Vec<u8>), String> {
         "unreadable_songs": 0});
     assert_eq!(answer["result"], expected);
     Ok((desk, bytes))
+}
+
+pub fn attached(desk: &mut Desk, rom: &Vec<u8>) -> Value {
+    serde_json::from_str(&desk.session.attach_rom(rom)).unwrap_or_default()
+}
+
+pub fn status(desk: &mut Desk) -> Result<Value, String> {
+    desk.call("transport.status", &json!({}))
+}
+
+pub fn voices(desk: &mut Desk) -> Result<Vec<Value>, String> {
+    Ok(list(&status(desk)?["voices"]).to_vec())
 }

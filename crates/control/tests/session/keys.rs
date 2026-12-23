@@ -1,7 +1,7 @@
 use playdqmj1_audio::{AudioQuality, MasterVolume};
 use serde_json::{Value, json};
 
-use crate::desk::Desk;
+use crate::desk::{self, Desk};
 use crate::manual::list;
 
 const PREVIEW_PLAYERS: u32 = 0xFF << 16;
@@ -11,8 +11,7 @@ fn press(track: &Value, key: u8, velocity: u8) -> Value {
 }
 
 fn voices(desk: &mut Desk) -> Result<usize, String> {
-    let status = desk.call("transport.status", &json!({}))?;
-    Ok(status["voices"].as_array().map_or(0, Vec::len))
+    Ok(desk::voices(desk)?.len())
 }
 
 fn previews(desk: &mut Desk) -> u32 {

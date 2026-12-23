@@ -1,6 +1,6 @@
-use serde_json::{Value, json};
+use serde_json::json;
 
-use crate::desk::Desk;
+use crate::desk::{Desk, status};
 
 fn long_song() -> Result<Desk, String> {
     let mut desk = Desk::new()?;
@@ -8,10 +8,6 @@ fn long_song() -> Result<Desk, String> {
     let track = desk.song_with(&note)?;
     desk.call("track.update", &json!({"track": track, "steps": 2_000}))?;
     Ok(desk)
-}
-
-fn status(desk: &mut Desk) -> Result<Value, String> {
-    desk.call("transport.status", &json!({}))
 }
 
 #[test]
