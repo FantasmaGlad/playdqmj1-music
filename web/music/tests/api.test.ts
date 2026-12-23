@@ -9,6 +9,7 @@ import { TEXTS } from "../locales/index.ts";
 import type { View } from "../src/view/view.ts";
 import { MAX_STEP } from "../src/view/view.ts";
 import { keyName, positionText, timeText } from "../src/view/time.ts";
+import { stopCause } from "../src/workshop.ts";
 import { bench, gameBench, ROM } from "./bench.ts";
 
 const refused = (reason: string | null) => (error: unknown): boolean => error instanceof RequestError && error.reason === reason;
@@ -126,6 +127,16 @@ test("only the notes that the changes make the console drop are an alert", async
   await api.request({ method: "song.undo" });
   model.refreshBudget();
   assert.equal(model.losesMore, false);
+});
+
+test("a song that stops says why in the language of the page, or with the words of the engine", () => {
+  for (const text of [TEXTS.en, TEXTS.fr, TEXTS.ja]) {
+    assert.equal(stopCause(text, { state: "stopped", reason: "no_rom", message: "no ROM is loaded" }), text.errors.no_rom);
+    assert.equal(stopCause(text, { state: "stopped", reason: "later", message: "a later fault" }), "a later fault");
+    assert.equal(stopCause(text, { state: "stopped", reason: null, message: "a later fault" }), "a later fault");
+    assert.equal(stopCause(text, { reason: "the song is empty" }), "the song is empty");
+    for (const params of [{ state: "stopped" }, undefined, null]) assert.equal(stopCause(text, params), null);
+  }
 });
 
 test("a listener hears the changes until it is removed", async () => {

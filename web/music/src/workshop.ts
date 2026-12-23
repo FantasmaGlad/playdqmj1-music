@@ -62,6 +62,12 @@ function errorText(text: Text, error: unknown): string {
   return fill(known ? text.errors[error.reason as keyof Text["errors"]] : text.errors.other, { cause: describe(error) });
 }
 
+export function stopCause({ errors }: Text, params: unknown): string | null {
+  const { reason, message } = (params ?? {}) as { reason?: unknown; message?: unknown };
+  if (typeof reason === "string" && Object.hasOwn(errors, reason)) return errors[reason as keyof Text["errors"]];
+  return [message, reason].find((cause) => typeof cause === "string") ?? null;
+}
+
 export class Workshop {
   private readonly text: Text;
   private readonly notice: Notice;
@@ -181,6 +187,8 @@ export class Workshop {
 
   private silenced(error: unknown): void {
     this.say(errorText(this.text, error));
+    this.model.silent = true;
+    this.model.refreshTransport();
     if (this.model.transport?.state === "playing") this.run(this.api.request({ method: "transport.stop" }));
   }
 
@@ -249,8 +257,8 @@ export class Workshop {
       setTimeout(() => this.advanceExport());
     });
     this.session.on("transport.changed", (params) => {
-      const { reason } = (params ?? {}) as { reason?: unknown };
-      if (typeof reason === "string") this.say(fill(this.text.song_stopped, { cause: reason }));
+      const cause = stopCause(this.text, params);
+      if (cause !== null) this.say(fill(this.text.song_stopped, { cause }));
     });
   }
 

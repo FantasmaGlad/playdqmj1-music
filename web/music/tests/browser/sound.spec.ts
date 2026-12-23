@@ -19,6 +19,30 @@ test("a note is heard through the engine", async ({ studio }) => {
   await studio.page.locator("#play").click();
   await expect.poll(async () => (await studio.request<Transport>("transport.status")).voices.length, { timeout: DEVICE_OPENS_WITHIN_MS }).toBe(1);
   await expect(studio.notice).toBeHidden();
+  await studio.request("transport.stop");
+  await expect(studio.page.locator("#voices-count")).toHaveText("0 of 16 voices");
+});
+
+test("a processor that stops leaves no voice shown as sounding", async ({ studio }) => {
+  await studio.page.addInitScript(() => {
+    const { connect } = AudioNode.prototype;
+    AudioNode.prototype.connect = function (this: AudioNode, ...given: [never]) {
+      Object.assign(window, { synth: this });
+      return connect.apply(this, given);
+    } as never;
+  });
+  await studio.open();
+  await addNote(studio);
+  await studio.page.locator("#play").click();
+  await expect(studio.page.locator("#voices-count")).toHaveText("1 of 16 voices", { timeout: DEVICE_OPENS_WITHIN_MS });
+  await studio.page.evaluate(() => {
+    const { synth } = window as unknown as { synth: AudioWorkletNode };
+    synth.disconnect();
+    synth.dispatchEvent(new Event("processorerror"));
+  });
+  await expect(studio.notice).toContainText("The sound stopped: the audio processor stopped");
+  await expect(studio.page.locator("#voices-count")).toHaveText("0 of 16 voices");
+  expect(await studio.state()).toBe("stopped");
 });
 
 async function staysSilent(studio: StudioPage): Promise<void> {

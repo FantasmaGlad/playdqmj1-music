@@ -31,6 +31,7 @@ export class Model {
   clipboard: readonly Note[] = [];
   savedRevision: number | null = null;
   abandoned = false;
+  silent = false;
   deleting: KeptSong | null = null;
   keeping: Keeping = { songs: [], failure: null };
   replacement: readonly Call[] = [];
@@ -137,7 +138,8 @@ export class Model {
   }
 
   refreshTransport(): void {
-    const transport = this.session.request<Transport>({ method: "transport.status" });
+    const status = this.session.request<Transport>({ method: "transport.status" });
+    const transport = this.silent ? { ...status, voices: [] } : status;
     const json = JSON.stringify(transport);
     if (json === this.transportJson) return;
     this.transportJson = json;
