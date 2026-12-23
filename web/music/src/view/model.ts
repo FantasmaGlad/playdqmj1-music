@@ -1,6 +1,7 @@
 import type { Budget, Call, ExportStatus, GameSong, Instrument, Note, RomStatus, Song, Track, Transport } from "../engine/contract.ts";
 import { RequestError } from "../engine/contract.ts";
 import type { Session } from "../engine/session.ts";
+import { describe } from "../rom/protocol.ts";
 import type { Frame } from "./frame.ts";
 import type { View } from "./view.ts";
 import { FIRST_VIEW } from "./view.ts";
@@ -15,6 +16,7 @@ export const NO_DRAFT: Draft = { added: [], hidden: new Set(), frame: null };
 export type Opening = { readonly from: "new" | "game" | "file"; readonly lost: number };
 export type KeptSong = { readonly id: string; readonly title: string; readonly state: "ready" | "no_rom" | "unreadable" };
 export type Keeping = { readonly songs: readonly KeptSong[]; readonly failure: string | null };
+const DRAWN = ["track", "grid", "beats", "left", "top", "step_width", "key_height", "setting", "cursor_at", "cursor_key", "selection", "settings"] as const;
 const NEW_SONG: Opening = { from: "new", lost: 0 };
 
 const NO_ROM: RomStatus = { loaded: false, region: null, game_code: null, songs: 0, unreadable_songs: 0 };
@@ -107,15 +109,18 @@ export class Model {
       found = this.session.request<Instrument[]>({ method: "rom.instruments", params: { bank: song.bank } });
     } catch (error) {
       if (!(error instanceof RequestError)) throw error;
+      console.warn(describe(error));
     }
     this.instruments.set(key, found);
     return found;
   }
 
   setView(change: Partial<View>): View {
+    const before = this.view;
     const moved = change.track !== undefined && change.track !== this.view.track;
     this.view = { ...this.view, ...(moved && { selection: [] }), ...change };
     this.frame.mark("view");
+    if (DRAWN.some((name) => this.view[name] !== before[name])) this.frame.mark("scene");
     return this.view;
   }
 

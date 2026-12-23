@@ -6,11 +6,13 @@ import type { KeptSong } from "../src/view/model.ts";
 
 export type Shortcut = { keys: string; text: string };
 
+export type NamedAction = Exclude<ActionName, "open_song" | "select_track">;
+
 export type Text = {
   script: string;
   comma: string;
   regions: Record<"project" | "player" | "sound" | "songs" | "tracks" | "split" | "editor" | "tools" | "display" | "setting" | "budget" | "voices", string>;
-  actions: Record<ActionName | "pause" | "change_rom", string>;
+  actions: Record<NamedAction | "pause" | "change_rom", string>;
   fields: Record<FieldName | "time" | "progress", string>;
   options: {
     quality: { classic: string; high: string; ultra: string };
@@ -32,6 +34,7 @@ export type Text = {
   replace: { title: string; text: string };
   create: { title: string; text: string; console: string; bank: string };
   remove: { title: string; text: string };
+  limits: string;
   kept: Record<KeptSong["state"] | "failed", string>;
   sound_failed: string;
   engine_failed: string;
@@ -41,7 +44,7 @@ export type Text = {
   icons: string;
   licenses: string;
   keys: Readonly<Record<string, string>>;
-  help: { title: string; mouse: string; keyboard: string; piano: string; positions: string; gestures: Shortcut[]; keys: Record<HelpKey, string> };
+  help: { title: string; mouse: string; keyboard: string; kept: string; positions: string; gestures: Shortcut[]; keys: Record<HelpKey, string> };
 };
 
 export const HELP_KEYS = [
@@ -56,5 +59,8 @@ export const keysText = ({ keys }: Text, combination: string): string =>
   combination.split(/\+(?=.)/).map((name) => (Object.hasOwn(keys, name) ? keys[name] : name)).join("+");
 
 export function fill(template: string, values: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ""));
+  return template.replace(/\{(\w+)(?:\|([^|}]*)\|([^}]*))?\}/g, (_, name: string, one?: string, other = "") => {
+    const value = String(values[name] ?? "");
+    return one === undefined ? value : value === "1" ? one : other;
+  });
 }

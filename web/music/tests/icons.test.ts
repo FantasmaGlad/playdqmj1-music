@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { LANGUAGES } from "../../shared/languages.ts";
-import { icon, ICON_FOLDER } from "../icons.ts";
+import { drawingOf, icon, ICON_FOLDER } from "../icons.ts";
 import { TEXTS } from "../locales/index.ts";
 import { MUSIC } from "../site.ts";
 
@@ -37,5 +37,12 @@ test("a drawing never speaks: the button that holds it has a name", () => {
 });
 
 test("a file that is not one drawing in one color is refused", () => {
-  assert.throws(() => icon("../public/icons/LICENSE"), /ENOENT/);
+  const source = readFileSync(join(ICON_FOLDER, "plus.svg"), "utf8");
+  const path = drawingOf("plus", source);
+  assert.match(path, /^<path d="[^"]+"\/>$/);
+  const refused = [
+    source.replace(path, path + path), source.replace(path, ""), source.replace(path, `${path}<script>1</script>`), source.replace("currentColor", "#fff"),
+    source.replace("<path ", '<path fill="#fff" '), source.replace("<path ", '<path onclick="1" '), source.replace("0 0 256 256", "0 0 32 32"), `<!-- -->${source}`,
+  ];
+  for (const [index, each] of refused.entries()) assert.throws(() => drawingOf("plus", each), /the icon plus is not one drawing in one color/, String(index));
 });

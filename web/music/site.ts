@@ -1,12 +1,11 @@
 import { escape } from "../shared/escape.ts";
 import type { Site } from "../shared/site.ts";
-import { musicContent } from "./content.ts";
+import { musicContent, NAME } from "./content.ts";
 import { TEXTS } from "./locales/index.ts";
 import type { Text } from "./locales/text.ts";
 import { keysText } from "./locales/text.ts";
 import { SHORTCUTS } from "./src/shortcuts.ts";
 
-const NAME = "PlayDQMJ1 Music";
 const TITLE = `${NAME} | Dragon Quest Monsters: Joker`;
 
 const shortcutRows = (text: Text): [string, string][] =>

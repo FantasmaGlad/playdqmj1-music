@@ -194,6 +194,19 @@ const PRESSES: readonly (readonly [Press, string])[] = [
   [press("?", "", shift), "view.set"],
 ];
 
+test("the tempo changes where the song reads it, in the last of the tracks that write it there", async () => {
+  const made = await gameBench();
+  const tracks = made.model.song?.tracks.map(({ id }) => id) ?? [];
+  await made.api.request({ method: "setting.set", params: { track: tracks[2], at: 0, name: "tempo", value: 90 } });
+  await made.api.request({ method: "setting.set", params: { track: tracks[1], at: 96, name: "tempo", value: 60 } });
+  for (const [at, value, track, step] of [[0, 90, tracks[2], 0], [96, 60, tracks[1], 96], [200, 60, tracks[1], 96]] as const) {
+    await made.api.request({ method: "transport.seek", params: { at } });
+    assert.equal(FIELDS.tempo.read(made.model, -1, made.context.text), value);
+    await FIELDS.tempo.write(made.context, String(value), -1);
+    assert.deepEqual(made.calls.at(-1)?.params, { track, at: step, name: "tempo", value });
+  }
+});
+
 test("every shortcut is in the help and has its command", async () => {
   assert.deepEqual(SHORTCUTS.map(({ help }) => help).sort(), [...HELP_KEYS].sort());
   const used = new Set<string>();
@@ -206,6 +219,18 @@ test("every shortcut is in the help and has its command", async () => {
     assert.equal(names(made), expected, shortcut.help);
   }
   assert.equal(used.size, SHORTCUTS.length);
+});
+
+test("every drawing and every key of a menu is named for a screen reader", () => {
+  for (const language of LANGUAGES) {
+    const page = MUSIC.content(language);
+    const canvases = [...page.matchAll(/<canvas[^>]*>/g)].map(([canvas]) => canvas);
+    assert.equal(canvases.length, 6);
+    for (const canvas of canvases) assert.match(canvas, /role="(?:img|application)" aria-label="[^"]+"/);
+    const items = [...page.matchAll(/<button[^>]*role="menuitem[^>]*>.*?<\/button>/g)].map(([item]) => item);
+    assert.ok(items.filter((item) => item.includes("<kbd")).length > 9);
+    for (const item of items) assert.equal(/aria-keyshortcuts="[^"]+"/.test(item), item.includes("<kbd"), item);
+  }
 });
 
 test("the play button pauses a song that plays", async () => {

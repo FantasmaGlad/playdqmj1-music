@@ -1,9 +1,9 @@
 import type { Text } from "../locales/text.ts";
 import { trackTitle } from "../locales/text.ts";
 import type { Context } from "./actions.ts";
+import type { Song } from "./engine/contract.ts";
 import { setView, updateNotes } from "./actions.ts";
 import type { Model } from "./view/model.ts";
-import { tempoAt } from "./view/time.ts";
 import type { View } from "./view/view.ts";
 import { VIEW_RULES } from "./view/view.ts";
 
@@ -26,13 +26,16 @@ const field = (name: NumberField | OtherField, live = false): Field => ({
   live,
 });
 
+const tempoOf = ({ song, transport }: Model): Song["tempos"][number] | undefined => song?.tempos.findLast(({ at }) => at <= (transport?.at ?? 0));
+
 const tempo: Field = {
-  read: ({ song, transport }) => song?.tempos.findLast(({ at }) => at <= (transport?.at ?? 0))?.bpm ?? "",
-  write: ({ api, model: { song, transport } }, value) => {
-    const first = song?.tracks[0];
-    if (!song || !first) return Promise.resolve();
-    const { track, at } = tempoAt(song, transport?.at ?? 0) ?? { track: first.id, at: 0 };
-    return api.request({ method: "setting.set", params: { track, at, name: "tempo", value: Number(value) } });
+  read: (model) => tempoOf(model)?.bpm ?? "",
+  write: ({ api, model }, value) => {
+    const at = tempoOf(model)?.at ?? 0;
+    const tracks = model.song?.tracks ?? [];
+    const track = tracks.findLast(({ settings }) => settings.some((setting) => setting.name === "tempo" && setting.at === at)) ?? tracks[0];
+    if (!track) return Promise.resolve();
+    return api.request({ method: "setting.set", params: { track: track.id, at, name: "tempo", value: Number(value) } });
   },
 };
 

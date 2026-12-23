@@ -1,8 +1,7 @@
 import { escape } from "../shared/escape.ts";
 import { icon } from "./icons.ts";
-import type { Text } from "./locales/text.ts";
+import type { NamedAction, Text } from "./locales/text.ts";
 import { fill, keysText } from "./locales/text.ts";
-import type { ActionName } from "./src/actions.ts";
 import { QUALITIES } from "./src/actions.ts";
 import { VOICES } from "./src/engine/contract.ts";
 import { SETTING_NAMES } from "./src/engine/settings.ts";
@@ -10,34 +9,37 @@ import type { FieldName } from "./src/fields.ts";
 import { keysOf } from "./src/shortcuts.ts";
 import type { Menu } from "./src/view/view.ts";
 
-const NAME = "PlayDQMJ1 Music";
+export const NAME = "PlayDQMJ1 Music";
 const BEATS = [2, 3, 4, 5, 6, 7];
 
 const dashed = (name: string): string => name.replaceAll("_", "-");
-const labelOf = (text: Text, action: ActionName): string => escape(text.actions[action]);
+const labelOf = (text: Text, action: NamedAction): string => escape(text.actions[action]);
 const RULE = '<span class="rule"></span>';
 
 type Look = { icon?: string; id?: string; look?: string; extra?: string };
 
-function keysAttribute(text: Text, action: ActionName): string {
+const spokenKeys = (keys: string): string => escape(keys.replace("Ctrl", "Control"));
+
+function keysAttribute(text: Text, action: NamedAction): string {
   const keys = keysOf(action);
-  return keys === undefined ? "" : ` aria-keyshortcuts="${escape(keys.replace("Ctrl", "Control"))}" data-keys="${escape(keysText(text, keys))}"`;
+  return keys === undefined ? "" : ` aria-keyshortcuts="${spokenKeys(keys)}" data-keys="${escape(keysText(text, keys))}"`;
 }
 
-function button(text: Text, action: ActionName, { icon: drawing = "", id = dashed(action), look = "tool", extra = "" }: Look = {}): string {
+function button(text: Text, action: NamedAction, { icon: drawing = "", id = dashed(action), look = "tool", extra = "" }: Look = {}): string {
   const named = `<span class="name">${labelOf(text, action)}</span>`;
   return `<button type="button"${id && ` id="${id}"`} class="${look}" data-action="${action}"${keysAttribute(text, action)}${extra}>${drawing}${named}</button>`;
 }
 
-const iconButton = (text: Text, action: ActionName, name: string, extra = ""): string => button(text, action, { icon: icon(name), look: "tool bare", extra });
+const iconButton = (text: Text, action: NamedAction, name: string, extra = ""): string => button(text, action, { icon: icon(name), look: "tool bare", extra });
 
 type Role = "menuitem" | "menuitemcheckbox";
 
-function item(text: Text, action: ActionName, drawing = "", role: Role = "menuitem"): string {
+function item(text: Text, action: NamedAction, drawing = "", role: Role = "menuitem"): string {
   const keys = keysOf(action);
   const hint = keys === undefined ? "" : `<kbd aria-hidden="true">${escape(keysText(text, keys))}</kbd>`;
   const mark = drawing === "" ? '<span class="mark"></span>' : icon(drawing);
-  return `<button type="button" id="${dashed(action)}" role="${role}" tabindex="-1" data-action="${action}">${mark}<span class="name">${labelOf(text, action)}</span>${hint}</button>`;
+  const spoken = keys === undefined ? "" : ` aria-keyshortcuts="${spokenKeys(keys)}"`;
+  return `<button type="button" id="${dashed(action)}" role="${role}" tabindex="-1" data-action="${action}"${spoken}>${mark}<span class="name">${labelOf(text, action)}</span>${hint}</button>`;
 }
 
 type Choice = readonly [id: string, target: number, label: string];
@@ -53,7 +55,7 @@ function choices(text: Text, action: "quality" | "beats", entries: readonly Choi
 
 const LINE = "<hr>";
 const menuPanel = (name: Menu, label: string, items: readonly string[]): string =>
-  `<div id="menu-${name}-panel" class="menu" role="menu" aria-label="${label}" popover="manual">\n${items.join("\n")}\n</div>`;
+  `<div id="menu-${name}-panel" class="menu" role="menu" tabindex="-1" aria-label="${label}" popover="manual">\n${items.join("\n")}\n</div>`;
 const opening = (name: Menu): string => ` aria-haspopup="menu" aria-expanded="false" aria-controls="menu-${name}-panel"`;
 
 function menu(text: Text, name: Exclude<Menu, "none" | "track">, drawing: string, look: string, items: readonly string[]): string {
@@ -114,8 +116,8 @@ ${iconButton(text, "show_help", "question")}`;
 
 const keptAnswers = (text: Text): string =>
   [
-    button(text, "open_kept", { look: "tool main" }), button(text, "save_kept"), button(text, "delete_kept"),
-    button(text, "save_project", { id: "kept-save-project", look: "tool main" }), button(text, "close_kept"),
+    button(text, "open_kept", { look: "tool main", extra: " hidden" }), button(text, "save_kept", { extra: " hidden" }), button(text, "delete_kept", { extra: " hidden" }),
+    button(text, "save_project", { id: "kept-save-project", look: "tool main", extra: " hidden" }), button(text, "close_kept", { extra: " hidden" }),
   ].join("");
 
 function songs(text: Text): string {
@@ -205,7 +207,7 @@ ${body}
 }
 
 const closing = (text: Text, id: string): string => button(text, "close", { id: `close-${id}` });
-const main = (text: Text, action: ActionName, drawing = ""): string => button(text, action, { icon: drawing && icon(drawing), look: "tool main" });
+const main = (text: Text, action: NamedAction, drawing = ""): string => button(text, action, { icon: drawing && icon(drawing), look: "tool main" });
 
 function helpTable(caption: string, rows: readonly (readonly [string, string])[]): string {
   const body = rows.map(([keys, meaning]) => `<tr><th scope="row">${keys}</th><td>${escape(meaning)}</td></tr>`).join("\n");
@@ -223,7 +225,8 @@ ${labelled(text, "export_fade", input(text, "export_fade", 'type="number" min="0
 
 function dialogs(text: Text, shortcuts: readonly (readonly [string, string])[]): string {
   const gestures = text.help.gestures.map(({ keys, text: meaning }) => [escape(keys), meaning] as const);
-  const help = `${helpTable(text.help.keyboard, shortcuts)}
+  const help = `<p>${escape(text.help.kept)}</p>
+${helpTable(text.help.keyboard, shortcuts)}
 <p>${escape(text.help.positions)}</p>
 ${helpTable(text.help.mouse, gestures)}
 <p>${escape(text.coming)}</p>
@@ -241,7 +244,7 @@ ${helpTable(text.help.mouse, gestures)}
 }
 
 function templates(text: Text): string {
-  const row = (action: ActionName, drawing: string, look = "tool bare", extra = ""): string => button(text, action, { icon: drawing, id: "", look, extra });
+  const row = (action: NamedAction, drawing: string, look = "tool bare", extra = ""): string => button(text, action, { icon: drawing, id: "", look, extra });
   const items = [
     item(text, "rename_track", "pencil-simple"), LINE, item(text, "loop_here", "repeat"), item(text, "loop_off"), item(text, "end_here"), LINE,
     item(text, "remove_track", "trash"),
@@ -266,8 +269,8 @@ ${toolbar(text.regions.player, "center", playerBar(text))}
 ${toolbar(text.regions.sound, "right", soundBar(text))}
 </div>
 <div class="notices">
-<div class="notice" id="notice" hidden><p id="notice-text" role="status"></p>${button(text, "close_notice")}</div>
-<div class="notice" id="kept" hidden><p id="kept-text" role="status"></p>${keptAnswers(text)}</div>
+<div class="notice" id="notice"><p id="notice-text" role="status"></p>${button(text, "close_notice", { extra: " hidden" })}</div>
+<div class="notice" id="kept"><p id="kept-text" role="status"></p>${keptAnswers(text)}</div>
 </div>
 ${songs(text)}
 ${tracks(text)}

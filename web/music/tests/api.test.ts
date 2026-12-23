@@ -6,6 +6,7 @@ import { pageMethods } from "../src/page-methods.ts";
 import { fileName } from "../src/files.ts";
 import { pianoKey } from "../src/shortcuts.ts";
 import { TEXTS } from "../locales/index.ts";
+import { fill } from "../locales/text.ts";
 import type { View } from "../src/view/view.ts";
 import { MAX_STEP } from "../src/view/view.ts";
 import { keyName, positionText, timeText } from "../src/view/time.ts";
@@ -34,7 +35,7 @@ test("a refused request says why", async () => {
 test("the view refuses an unknown field and a value out of range", async () => {
   const { api, model } = await bench();
   const before = model.view;
-  for (const params of [{ zoom: 1 }, { toString: 1 }, { tool: "pen" }, { left: -1 }, { left: Number.NaN }, { octave: 1.5 }, { selection: ["1"] }, { songs_search: "x".repeat(65) }]) {
+  for (const params of [{ zoom: 1 }, { toString: 1 }, { tool: "pen" }, { left: -1 }, { left: MAX_STEP + 1 }, { velocity: 128 }, { export_loops: 21 }, { export_fade: 30.5 }, { left: Number.NaN }, { octave: 1.5 }, { selection: ["1"] }, { songs_search: "x".repeat(65) }]) {
     await assert.rejects(api.request({ method: "view.set", params }), RequestError);
   }
   assert.equal(model.view, before);
@@ -181,10 +182,34 @@ test("texts for a person", () => {
 });
 
 function shape(value: unknown): unknown {
-  if (typeof value === "string") return [...value.matchAll(/\{\w+\}/g)].map(([name]) => name).sort();
+  if (typeof value === "string") return [...new Set([...value.matchAll(/\{(\w+)/g)].map(([, name]) => name))].sort();
   if (Array.isArray(value)) return value.map(shape);
   return Object.fromEntries(Object.entries(value as object).map(([key, each]) => [key, shape(each)]).sort(([a], [b]) => String(a).localeCompare(String(b))));
 }
+
+test("one thing is not said as several", () => {
+  const { details } = TEXTS.en.song;
+  assert.equal(fill(details, { tracks: 1, notes: 1 }), "1 track, 1 note");
+  assert.equal(fill(details, { tracks: 2, notes: "1,000" }), "2 tracks, 1,000 notes");
+  assert.equal(fill(TEXTS.fr.song.details, { tracks: 1, notes: 3 }), "1 piste, 3 notes");
+  assert.equal(fill(TEXTS.fr.budget.lost_game, { lost: "1" }), "La console laisse 1 note muette, comme dans le jeu.");
+  assert.equal(fill(TEXTS.ja.song.details, { tracks: 1, notes: 1 }), "1 トラック、音符 1 個");
+});
+
+const VERBS = [
+  { en: /\bopen\b/i, fr: /\bouvrir/i, ja: /開く/ },
+  { en: /\bsav(?:e|ing)\b/i, fr: /\benregistrer/i, ja: /保存/ },
+  { en: /\bcancel\b/i, fr: /^annuler l/i, ja: /中止/ },
+] as const;
+
+test("the buttons that open or save are the same ones in the three languages", () => {
+  for (const verb of VERBS) {
+    const named = (["en", "fr", "ja"] as const).map((code) => Object.entries(TEXTS[code].actions).filter(([, label]) => verb[code].test(label)).map(([name]) => name).sort());
+    assert.ok((named[0]?.length ?? 0) > 0);
+    assert.deepEqual(named[1], named[0], String(verb.fr));
+    assert.deepEqual(named[2], named[0], String(verb.ja));
+  }
+});
 
 test("the three languages say the same things with the same values", () => {
   for (const text of [TEXTS.fr, TEXTS.ja]) assert.deepEqual(shape({ ...text, keys: {} }), shape({ ...TEXTS.en, keys: {} }));

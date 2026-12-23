@@ -29,6 +29,7 @@ h1 { flex: none; padding-inline: 0.25rem 0.5rem; white-space: nowrap; }
 .voices li { width: 4px; height: max(1px, calc(var(--level, 0) * 100%)); border-radius: 1px; background: var(--track, var(--rule)); }
 .notices { grid-area: notice; }
 .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.375rem 1rem; border-bottom: 1px solid var(--rule); color: var(--choice); background: var(--ground); }
+.notice:has(> p:empty) { padding: 0; border: 0; }
 .songs { grid-area: songs; display: flex; flex-direction: column; gap: 0.625rem; width: 15rem; min-height: 0; padding: 0.75rem; border-inline-end: 1px solid var(--rule); background: var(--ground); }
 .filters { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr); gap: 0.375rem; }
 .invite { display: grid; justify-items: start; gap: 0.75rem; color: var(--muted); }
@@ -84,7 +85,8 @@ canvas { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0;
   .title { flex-basis: 8rem; }
 }
 @media (max-width: 84rem) {
-  h1, .voices { display: none; }
+  h1 { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .voices { display: none; }
 }
 @media (max-width: 70rem) {
   .folding { width: 2.125rem; padding: 0; }

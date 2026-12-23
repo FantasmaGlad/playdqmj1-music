@@ -44,10 +44,10 @@ export class TrackList {
       if (target instanceof HTMLInputElement && !target.hidden) rename(null);
     });
     this.list.addEventListener("keydown", (event) => {
-      const { key, target } = event;
-      if (key !== "Escape" || !(target instanceof HTMLInputElement)) return;
-      target.value = target.defaultValue;
-      rename(null);
+      const { key, target, isComposing } = event;
+      if (isComposing || !(target instanceof HTMLInputElement)) return;
+      if (key === "Escape") target.value = target.defaultValue;
+      if (["Escape", "Enter"].includes(key) && target.value === target.defaultValue) rename(null);
     });
     this.template = find(root, "track-row", HTMLTemplateElement);
   }

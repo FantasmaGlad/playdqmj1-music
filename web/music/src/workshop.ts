@@ -42,17 +42,17 @@ const MAX_PROJECT_BYTES = 16 << 20;
 export type WorkshopAssets = { readonly audio: AudioAssets; readonly romWorkerUrl: string };
 
 export class Notice {
-  private readonly panel: HTMLElement;
   private readonly message: HTMLElement;
+  private readonly close: HTMLElement;
 
   constructor(root: HTMLElement) {
-    this.panel = find(root, "notice", HTMLElement);
     this.message = find(root, "notice-text", HTMLElement);
+    this.close = find(root, "close-notice", HTMLElement);
   }
 
   say(text: string): void {
     setText(this.message, text);
-    this.panel.hidden = text === "";
+    this.close.hidden = text === "";
   }
 }
 
@@ -201,7 +201,7 @@ export class Workshop {
   private watch(root: HTMLElement, language: string): void {
     const { frame, model, text } = this;
     const run = (work: Promise<unknown>): void => this.run(work);
-    const controls = new Controls(root, this.context, run);
+    const controls = new Controls(root, this.context, run, (refusal) => this.say(refusal));
     const menus = new Menus(root, () => model.view.menu, () => run(setView(this.context, { menu: "none" })));
     frame.on(["view"], () => menus.hideOld());
     const songs = new SongList(root, model, text);

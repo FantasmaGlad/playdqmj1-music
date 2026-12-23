@@ -24,8 +24,6 @@ export function drawKeys(surface: Surface, palette: Palette, view: View, soundin
     }
     context.fillStyle = palette["key-edge"];
     if (isBlack(key)) context.fillRect(width * BLACK_WIDTH, Math.round(y + view.key_height / 2), width * (1 - BLACK_WIDTH), 1);
-    context.fillStyle = palette["key-edge"];
-    if (isBlack(key)) context.fillRect(width * BLACK_WIDTH, Math.round(y + view.key_height / 2), width * (1 - BLACK_WIDTH), 1);
     if (key % 12 === 0 || key % 12 === 5) context.fillRect(0, Math.round(y + view.key_height) - 1, width, 1);
   }
   context.fillStyle = palette["key-name"];

@@ -1,4 +1,4 @@
-export type Part = "rom" | "song" | "transport" | "view" | "draft" | "budget" | "export" | "songs" | "kept";
+export type Part = "rom" | "song" | "transport" | "view" | "scene" | "draft" | "budget" | "export" | "songs" | "kept";
 
 type Watcher = { readonly parts: readonly Part[]; readonly run: () => void };
 

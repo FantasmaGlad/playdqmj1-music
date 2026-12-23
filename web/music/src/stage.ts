@@ -42,13 +42,16 @@ export class Stage {
   }
 
   watch(frame: Frame, context: Context, run: (work: Promise<unknown>) => void): void {
-    frame.on(["song", "view", "draft", "budget"], () => this.drawEditor());
-    frame.on(["song", "view"], () => this.drawOverview());
-    frame.on(["song", "view", "transport"], () => this.drawSounding());
-    frame.on(["song", "view", "transport"], () => this.moveHeads());
+    frame.on(["song", "scene", "draft", "budget"], () => this.drawEditor());
+    frame.on(["song", "scene"], () => this.drawOverview());
+    frame.on(["song", "scene", "transport"], () => this.drawSounding());
+    frame.on(["song", "scene", "transport"], () => this.moveHeads());
     frame.on(["song", "view"], () => this.limitScroll());
     frame.on(["transport"], () => this.follow(context, run));
-    onResize(Object.values(this.surfaces), window, () => frame.mark("view"));
+    onResize(Object.values(this.surfaces), window, () => {
+      this.sounding = "";
+      frame.mark("scene", "view");
+    });
     const { canvas } = this.surfaces["note-grid"];
     for (const type of ["focus", "blur"]) canvas.addEventListener(type, () => frame.mark("draft"));
   }

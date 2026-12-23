@@ -18,7 +18,7 @@ async function rename(studio: StudioPage, typed: string, last: string): Promise<
 
 test("Escape gives a name up, Enter keeps it, and both give the focus back to the track", async ({ studio }) => {
   await studio.open();
-  for (const [typed, last, expected] of [["Given up", "Escape", "Track 1"], ["Kept", "Enter", "Kept"], ["Given up", "Escape", "Kept"]] as const) {
+  for (const [typed, last, expected] of [["Given up", "Escape", "Track 1"], ["Kept", "Enter", "Kept"], ["Given up", "Escape", "Kept"], ["", "Enter", "Kept"], ["", "Escape", "Kept"]] as const) {
     await rename(studio, typed, last);
     expect(await trackName(studio)).toBe(expected);
     await expect(studio.page.locator(".track input")).toBeHidden();

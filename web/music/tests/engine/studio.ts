@@ -140,7 +140,7 @@ export class Studio {
   }
 
   private current(): Song {
-    const tempos = this.song.tracks.flatMap(({ settings }) => settings.flatMap((each) => (each.name === "tempo" && "value" in each ? [{ at: each.at, bpm: each.value, written: true }] : [])));
+    const tempos = this.song.tracks.flatMap(({ settings }) => settings.flatMap((each) => (each.name === "tempo" && "value" in each ? [{ at: each.at, bpm: each.value, written: true }] : []))).sort((a, b) => a.at - b.at);
     return {
       title: this.song.title,
       bank: this.song.bank,

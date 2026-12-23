@@ -20,7 +20,7 @@ export type GridScene = {
 };
 
 const ROUNDING = 3;
-const FAINTEST = 0.6;
+export const FAINTEST = 0.75;
 
 function drawRows(surface: Surface, view: View, palette: Palette): void {
   const { context, width, height } = surface;
@@ -99,25 +99,22 @@ function drawFrame(surface: Surface, view: View, { frame }: Draft, palette: Pale
   context.strokeRect(x + 0.5, y + 0.5, width, height);
 }
 
-export function drawGrid(surface: Surface, palette: Palette, scene: GridScene): number {
+export function drawGrid(surface: Surface, palette: Palette, scene: GridScene): void {
   const { view, notes, longest, lost, lostColor, draft, color } = scene;
   surface.clear(palette.panel);
   drawRows(surface, view, palette);
   drawTimeLines(surface, view, palette);
   const selection = new Set(view.selection);
   const last = view.left + surface.width / view.step_width;
-  let drawn = 0;
   for (let index = firstReaching(notes, view.left, longest); index < notes.length; index += 1) {
     const note = notes[index];
     if (!note || note.at > last) break;
     if (draft.hidden.has(note.id)) continue;
     const selected = selection.has(note.id);
     drawNote(surface, view, palette, note, lost.has(note.id) ? lostColor : selected ? palette.choice : color, selected);
-    drawn += 1;
   }
   for (const note of draft.added) drawNote(surface, view, palette, note, palette.choice, true);
   drawBounds(surface, scene, palette);
   drawCursor(surface, scene, palette);
   drawFrame(surface, view, draft, palette);
-  return drawn;
 }

@@ -108,16 +108,16 @@ export class SongPanels {
 export class KeptPanel {
   private readonly model: Model;
   private readonly text: Text;
-  private readonly panel: HTMLElement;
   private readonly message: HTMLElement;
+  private readonly later: HTMLElement;
   private readonly question: HTMLElement;
   private readonly answers: Readonly<Record<"failure" | "song", readonly HTMLElement[]>>;
 
   constructor(root: HTMLElement, model: Model, text: Text) {
     this.model = model;
     this.text = text;
-    this.panel = find(root, "kept", HTMLElement);
     this.message = find(root, "kept-text", HTMLElement);
+    this.later = find(root, "close-kept", HTMLElement);
     this.question = find(root, "delete-text", HTMLElement);
     const buttons = (...ids: string[]): HTMLElement[] => ids.map((id) => find(root, id, HTMLElement));
     this.answers = { failure: buttons("kept-save-project"), song: buttons("open-kept", "save-kept", "delete-kept") };
@@ -126,11 +126,12 @@ export class KeptPanel {
   refresh(): void {
     const { deleting, keeping: { failure, songs: [first] }, view } = this.model;
     const { kept, remove, song } = this.text;
-    this.panel.hidden = !view.kept || (failure === null && !first);
-    if (failure !== null) setText(this.message, fill(kept.failed, { cause: failure }));
-    else setText(this.message, first ? fill(kept[first.state], { title: first.title || song.untitled }) : "");
-    for (const button of this.answers.failure) button.hidden = failure === null;
-    for (const button of this.answers.song) button.hidden = failure !== null;
+    const offer = first ? fill(kept[first.state], { title: first.title || song.untitled }) : "";
+    const message = view.kept ? (failure === null ? offer : fill(kept.failed, { cause: failure })) : "";
+    setText(this.message, message);
+    this.later.hidden = message === "";
+    for (const button of this.answers.failure) button.hidden = message === "" || failure === null;
+    for (const button of this.answers.song) button.hidden = message === "" || failure !== null;
     setText(this.question, fill(remove.text, { title: deleting?.title || song.untitled }));
   }
 }

@@ -1,4 +1,3 @@
-import type { Song } from "../engine/contract.ts";
 import { STEPS_PER_BEAT } from "../engine/contract.ts";
 
 const BLACK = new Set([1, 3, 6, 8, 10]);
@@ -25,16 +24,3 @@ export function timeText(seconds: number): string {
 
 export const snapDown = (at: number, grid: number): number => Math.floor(at / grid) * grid;
 export const snapNear = (at: number, grid: number): number => Math.round(at / grid) * grid;
-
-export type TempoSetting = { track: number; at: number; bpm: number };
-
-export function tempoAt(song: Song, at: number): TempoSetting | null {
-  let found: TempoSetting | null = null;
-  for (const { id, settings } of song.tracks) {
-    for (const setting of settings) {
-      if (setting.name !== "tempo" || !("value" in setting) || setting.at > at) continue;
-      if (found === null || setting.at >= found.at) found = { track: id, at: setting.at, bpm: setting.value };
-    }
-  }
-  return found;
-}

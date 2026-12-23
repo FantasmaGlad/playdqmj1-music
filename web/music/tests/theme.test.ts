@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { FAINTEST } from "../src/draw/grid.ts";
 import { trackColor, readPalette } from "../src/draw/palette.ts";
 import { MUSIC } from "../site.ts";
 
@@ -64,6 +65,20 @@ test("a control, a note and a mark stand out of the panel", () => {
   for (const name of ["edge", "choice", "playing", "alert", "bar", ...TRACKS]) {
     assert.ok(contrast(name, "panel") >= 3, `${name}: ${contrast(name, "panel").toFixed(2)}`);
   }
+});
+
+test("the softest note stands out of the rows that it is drawn on", () => {
+  for (const track of [...TRACKS, "choice", "alert", "muted"]) {
+    for (const row of ["panel", "black-row"]) {
+      const mixed = [1, 3, 5].map((at) => {
+        const [over, under] = [track, row].map((name) => Number.parseInt(valueOf(name).slice(at, at + 2), 16)) as [number, number];
+        return Math.round(over * FAINTEST + under * (1 - FAINTEST)).toString(16).padStart(2, "0");
+      });
+      variables.set("mixed", `#${mixed.join("")}`);
+      assert.ok(contrast("mixed", row) >= 3, `${track} on ${row}: ${contrast("mixed", row).toFixed(2)}`);
+    }
+  }
+  variables.delete("mixed");
 });
 
 test("the sixteen tracks have colors that differ from each other and from a selected or lost note", () => {

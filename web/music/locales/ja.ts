@@ -9,9 +9,9 @@ export const ja: Text = {
   },
   actions: {
     play: "再生", play_here: "カーソルから再生", pause: "一時停止", to_start: "先頭に戻る", stop: "停止", loop: "曲をループする", undo: "元に戻す", redo: "やり直す", new_song: "新しい曲", create_song: "作成",
-    choose_rom: "ROM を開く", change_rom: "ROM を変更", forget_rom: "ROM を削除", choose_project: "プロジェクトを開く", save_project: "プロジェクトを保存", show_songs: "ゲームの曲",
-    show_settings: "音量、パンなどの設定", open_song: "開く", add_track: "トラックを追加", remove_track: "トラックを削除", rename_track: "トラック名を変更", mute: "ミュート", solo: "ソロ",
-    select_track: "編集する", tool_select: "選択", tool_draw: "描く", tool_erase: "消す", copy: "コピー", cut: "切り取り", paste: "貼り付け", delete: "音符を削除",
+    choose_rom: "ROM を開く", change_rom: "ROM を変更", forget_rom: "ブラウザから ROM を消す", choose_project: "プロジェクトを開く", save_project: "プロジェクトを保存", show_songs: "ゲームの曲",
+    show_settings: "音量、パンなどの設定", add_track: "トラックを追加", remove_track: "トラックを削除", rename_track: "トラック名を変更", mute: "ミュート", solo: "ソロ",
+    tool_select: "選択", tool_draw: "描く", tool_erase: "消す", copy: "コピー", cut: "切り取り", paste: "貼り付け", delete: "音符を削除",
     select_all: "すべて選択", zoom_in: "拡大", zoom_out: "縮小", taller: "鍵盤を高くする", shorter: "鍵盤を低くする", fit: "トラック全体を表示", loop_here: "カーソルからループ",
     loop_off: "ループしない", end_here: "カーソルで終了", set_setting: "設定", remove_setting: "消去", quality: "音質", louder: "音量を上げる", quieter: "音量を下げる",
     write: "弾いた音を入力", octave_up: "1 オクターブ上げる", octave_down: "1 オクターブ下げる", follow: "再生位置を追う", beats: "1 小節の拍数", show_export: "音声を書き出す",
@@ -66,6 +66,7 @@ export const ja: Text = {
   replace: { title: "この曲を閉じますか", text: "「{title}」の変更はファイルに保存されていません。別の曲を開くと失われます。" },
   create: { title: "新しい曲", text: "ゲームの楽器を使うには ROM が必要です。", console: "本体の音源", bank: "{names} の楽器" },
   remove: { title: "この曲を削除しますか", text: "「{title}」はこのブラウザにだけ保存されています。削除すると元に戻せません。" },
+  limits: "{name}：{low} から {high} まで、{step} 刻みで指定してください。",
   kept: {
     ready: "「{title}」はこのブラウザに残っています。変更はファイルに保存されていません。",
     no_rom: "「{title}」は ROM の楽器を使っています。ROM を開くと元に戻せます。",
@@ -78,13 +79,14 @@ export const ja: Text = {
     no_rom: "先に ROM を開いてください。", unknown_song: "この曲はありません。", unknown_track: "このトラックはありません。", unknown_event: "この音符または値はありません。",
     out_of_range: "値が範囲外です。", invalid_file: "このファイルは読み込めません。", busy: "ほかの処理を実行中です。", unsupported: "本体ではできません。", in_use: "この曲は別のタブで開いています。", other: "実行できませんでした：{cause}",
   },
-  cursor: { empty: "{key}、{bar} 小節、{beat} 拍", note: "{key}、{bar} 小節、{beat} 拍：音符", selected: "選択中の音符：{count}" },
+  cursor: { empty: "{key}、{bar} 小節目、{beat} 拍目", note: "{key}、{bar} 小節目、{beat} 拍目：音符", selected: "選択中の音符：{count}" },
   coming: "未対応：MIDI ファイルと MIDI キーボード、タッチ操作、ゲーム機のファイル形式、FLAC、Opus、MP3。",
   icons: "アイコン：Phosphor 2.1.1、MIT ライセンス",
   licenses: "音源エンジンとライブラリのライセンス",
   keys: { Space: "スペース", Up: "上", Down: "下", Left: "左", Right: "右" },
   help: {
-    title: "ヘルプ", mouse: "マウス", keyboard: "キーボード", piano: "キーボードのピアノ",
+    title: "ヘルプ", mouse: "マウス", keyboard: "キーボード",
+    kept: "曲はこのブラウザに保存されますが、ブラウザに消されることがあります。確実に残せるのは、ファイルに保存したプロジェクトだけです。",
     positions: "キーボードの中段が白鍵、その上の段が黒鍵です。配列に関係なく、キーの位置で決まります。",
     gestures: [
       { keys: "描く、クリック", text: "音符を置く。ドラッグで長さを決める" },

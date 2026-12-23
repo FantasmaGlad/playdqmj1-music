@@ -1,4 +1,5 @@
 import type { Text } from "../../locales/text.ts";
+import { fill } from "../../locales/text.ts";
 import type { Action, ActionName, Context } from "../actions.ts";
 import { ACTIONS } from "../actions.ts";
 import type { Field, FieldName } from "../fields.ts";
@@ -19,13 +20,19 @@ function setAttribute(element: Element, name: string, value: string): void {
   if (element.getAttribute(name) !== value) element.setAttribute(name, value);
 }
 
+function refusalOf({ errors, fields, limits }: Text, control: Control): string {
+  const [low = "", high = "", step = ""] = ["min", "max", "step"].map((name) => control.getAttribute(name) ?? "");
+  if (low === "" || high === "") return errors.out_of_range;
+  return fill(limits, { name: fields[control.dataset["field"] as FieldName], low, high, step });
+}
+
 export class Controls {
   private readonly root: HTMLElement;
   private readonly model: Model;
   private readonly text: Text;
   private edited: Control | null = null;
 
-  constructor(root: HTMLElement, context: Context, run: Run) {
+  constructor(root: HTMLElement, context: Context, run: Run, refuse: (message: string) => void) {
     this.root = root;
     this.model = context.model;
     this.text = context.text;
@@ -37,6 +44,7 @@ export class Controls {
     const write = (control: Control): void => {
       const field = fieldOf(control);
       if (!control.checkValidity()) {
+        refuse(refusalOf(this.text, control));
         this.show(control);
         return;
       }

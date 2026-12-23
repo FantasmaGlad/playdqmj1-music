@@ -34,7 +34,8 @@ export class Tips {
       this.pressed = ownerOf(target);
       this.plan(null, 0);
     });
-    for (const type of ["focusout", "pointerleave", "keydown"]) root.addEventListener(type, () => this.plan(null, 0));
+    for (const type of ["focusout", "pointerleave"]) root.addEventListener(type, () => this.plan(null, 0));
+    window.addEventListener("keydown", () => this.plan(null, 0), { capture: true });
   }
 
   private plan(owner: HTMLElement | null, delay: number): void {

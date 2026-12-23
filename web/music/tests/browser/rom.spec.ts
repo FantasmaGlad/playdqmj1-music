@@ -17,7 +17,7 @@ test("the ROM is kept, opens again, and gives its place to the next one", async 
   await visited(studio);
   await studio.page.reload();
   await studio.ready();
-  await expect(studio.page.locator("#rom")).toHaveText("ROM EUR, 1 songs");
+  await expect(studio.page.locator("#rom")).toHaveText("ROM EUR, 1 song");
   const other = syntheticRom(2 << 20);
   await studio.chooseRom(other);
   await holds(studio, recordName(other));
@@ -26,9 +26,9 @@ test("the ROM is kept, opens again, and gives its place to the next one", async 
 test("the list shows the songs of the ROM that is open, even when another one has as many", async ({ studio }) => {
   await studio.open();
   await studio.chooseRom(ROM);
-  await expect(studio.page.locator("#song-list .details")).toHaveText("1 tracks, 160 notes");
+  await expect(studio.page.locator("#song-list .details")).toHaveText("1 track, 160 notes");
   await studio.chooseRom(syntheticRom(1 << 20, 61));
-  await expect(studio.page.locator("#song-list .details")).toHaveText("1 tracks, 61 notes");
+  await expect(studio.page.locator("#song-list .details")).toHaveText("1 track, 61 notes");
 });
 
 test("forgetting the ROM while another one is read keeps neither", async ({ studio }) => {
@@ -44,7 +44,7 @@ test("forgetting the ROM while another one is read keeps neither", async ({ stud
     await opening;
   }, syntheticRom(2 << 20).toString("base64"));
   await expect(studio.notice).toContainText("This browser no longer keeps the ROM.");
-  await expect(studio.page.locator("#rom")).toHaveText("ROM EUR, 1 songs");
+  await expect(studio.page.locator("#rom")).toHaveText("ROM EUR, 1 song");
   await studio.quit();
   await holds(studio);
 });
@@ -55,7 +55,7 @@ test("a forgotten ROM leaves the browser, and the page says so", async ({ studio
   await studio.page.locator("#menu-project").click();
   await studio.page.locator("#forget-rom").click();
   await expect(studio.notice).toContainText("This browser no longer keeps the ROM. It stays open until you close the page.");
-  await expect(studio.page.locator("#rom")).toHaveText("ROM EUR, 1 songs");
+  await expect(studio.page.locator("#rom")).toHaveText("ROM EUR, 1 song");
   await holds(studio);
   await studio.page.reload();
   await studio.ready();
