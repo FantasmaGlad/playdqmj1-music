@@ -1,6 +1,6 @@
 import type { Song } from "../../src/engine/contract.ts";
 import type { StudioPage } from "./studio.ts";
-import { expect, test } from "./studio.ts";
+import { DEVICE_OPENS_WITHIN_MS, expect, test } from "./studio.ts";
 
 const written = async (studio: StudioPage): Promise<number> => (await studio.request<Song>("song.get")).tracks.reduce((sum, { notes }) => sum + notes, 0);
 
@@ -28,8 +28,7 @@ test("a note held on the keyboard stops when the page loses the focus", async ({
   await studio.open();
   await studio.page.locator("#note-grid").focus();
   await studio.page.keyboard.down("a");
-  await expect.poll(commands).toBeGreaterThan(0);
-  await studio.page.waitForTimeout(300);
+  await expect(studio.page.locator("#voices-count")).toHaveText("1 of 16 voices", { timeout: DEVICE_OPENS_WITHIN_MS });
   const held = await commands();
   await studio.page.evaluate(() => window.dispatchEvent(new Event("blur")));
   await expect.poll(commands).toBeGreaterThan(held);

@@ -79,7 +79,7 @@ test("a copy waits for the one of another tab", async ({ studio, tab }) => {
   await studio.open();
   const release = await other.holdRomLock();
   await studio.chooseRom(ROM);
-  await studio.page.waitForTimeout(500);
+  await studio.waitsForLock();
   expect(await studio.files()).toEqual([]);
   await release();
   await holds(studio, recordName(ROM));

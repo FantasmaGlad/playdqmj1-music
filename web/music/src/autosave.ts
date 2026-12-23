@@ -28,22 +28,27 @@ export type AutosaveParts = {
   readonly newId: () => string;
   readonly now: () => number;
   readonly open: (project: StoredProject) => void;
+  readonly askToLast: () => Promise<void>;
 };
 
-type Entry = { readonly id: string; readonly project: StoredProject | null };
+type Label = Omit<StoredProject, "file">;
+type Entry = { readonly id: string; readonly label: Label | null };
 
-function projectOf(value: unknown): StoredProject | null {
+function labelOf(value: unknown): Label | null {
   if (typeof value !== "object" || value === null) return null;
-  const { title, file, unsaved, opening, changed } = value as Partial<StoredProject>;
-  const known = typeof title === "string" && typeof file === "string" && typeof unsaved === "boolean" && Number.isFinite(changed);
-  return known && Number.isSafeInteger(opening?.lost) && ["new", "game", "file"].includes(opening?.from ?? "") ? (value as StoredProject) : null;
+  const { title, unsaved, opening, changed } = value as Partial<Label>;
+  const known = typeof title === "string" && typeof unsaved === "boolean" && Number.isFinite(changed);
+  return known && Number.isSafeInteger(opening?.lost) && ["new", "game", "file"].includes(opening?.from ?? "") ? (value as Label) : null;
 }
+
+const projectOf = (value: unknown): StoredProject | null =>
+  labelOf(value) && typeof (value as Partial<StoredProject>).file === "string" ? (value as StoredProject) : null;
 
 const absent = (): RequestError => new RequestError(-32000, "no song is kept under this name", "unknown_song");
 const byInterest = (last: string | null) => (a: Entry, b: Entry): number =>
   Number(b.id === last) - Number(a.id === last) ||
-  Number(b.project?.unsaved ?? false) - Number(a.project?.unsaved ?? false) ||
-  (b.project?.changed ?? 0) - (a.project?.changed ?? 0);
+  Number(b.label?.unsaved ?? false) - Number(a.label?.unsaved ?? false) ||
+  (b.label?.changed ?? 0) - (a.label?.changed ?? 0);
 
 export class Autosave {
   private readonly session: Session;
@@ -55,6 +60,8 @@ export class Autosave {
   private id = "";
   private owned: Promise<boolean> = Promise.resolve(false);
   private untouched: number | null = null;
+  private opened: number | undefined;
+  private hasAsked = false;
   private left: StoredProject | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private unlisted = false;
@@ -69,6 +76,7 @@ export class Autosave {
 
   begin(): void {
     this.untouched = this.model.song?.revision ?? null;
+    this.opened = this.model.song?.revision;
     this.own(this.parts.newId());
   }
 
@@ -77,6 +85,7 @@ export class Autosave {
   }
 
   after(method: string): void {
+    if (OPENINGS[method] !== undefined) this.opened = this.model.song?.revision;
     if (OPENINGS[method] !== undefined && this.left) this.move(this.parts.newId());
     if (method === "file.save") this.now();
   }
@@ -88,6 +97,9 @@ export class Autosave {
     this.unwritten.set(this.id, this.current());
     this.parts.tab.remember(this.id);
     void this.flush();
+    if (this.hasAsked || !this.model.unsaved || this.model.song?.revision === this.opened) return;
+    this.hasAsked = true;
+    void this.parts.askToLast();
   }
 
   leaving(): boolean {
@@ -119,9 +131,9 @@ export class Autosave {
   async refresh(): Promise<readonly KeptSong[]> {
     const [entries, taken] = await Promise.all([this.entries(), this.parts.locks.taken()]);
     const free = entries.filter(({ id }) => id !== this.id && (!taken.has(id) || this.unwritten.has(id)));
-    const songs = free.sort(byInterest(null)).flatMap(({ id, project }): KeptSong[] => {
-      const state = project === null ? "unreadable" : (this.refused.get(id) ?? "ready");
-      return project?.unsaved === false && state === "ready" ? [] : [{ id, title: project?.title ?? "", state }];
+    const songs = free.sort(byInterest(null)).flatMap(({ id, label }): KeptSong[] => {
+      const state = label === null ? "unreadable" : (this.refused.get(id) ?? "ready");
+      return label?.unsaved === false && state === "ready" ? [] : [{ id, title: label?.title ?? "", state }];
     });
     const known = new Set(this.model.keeping.songs.map(({ id }) => id));
     this.unlisted = false;
@@ -137,7 +149,7 @@ export class Autosave {
       if (id === this.id) return;
       if (value === undefined) throw absent();
       const project = projectOf(value);
-      if (!project) throw new RequestError(-32000, "the kept song cannot be read", "invalid_file");
+      if (!project) throw this.unreadable(id);
       this.before("song.open");
       this.show(id, project);
     } catch (error) {
@@ -205,6 +217,7 @@ export class Autosave {
       if (error instanceof RequestError) this.refused.set(id, error.reason === "no_rom" ? "no_rom" : "unreadable");
       throw error;
     }
+    this.opened = this.model.song?.revision;
     this.refused.delete(id);
     this.parts.tab.remember(id);
     this.move(id);
@@ -224,14 +237,15 @@ export class Autosave {
     for (const { id } of entries.sort(byInterest(this.last))) {
       if (this.touched() || (await this.resumed(id, id === this.last ? OWN_LOCK_WAIT_MS : 0))) break;
     }
-    for (const { id, project } of entries) if (project?.unsaved === false && !this.refused.has(id)) await this.tidy(id);
+    for (const { id, label } of entries) if (label?.unsaved === false && !this.refused.has(id)) await this.tidy(id);
   }
 
   private async resumed(id: string, patience: number): Promise<boolean> {
     if (!(await this.parts.locks.claim(id, patience))) return false;
     try {
       const project = projectOf(await this.read(id));
-      if (!project || this.touched()) return false;
+      if (!project) throw this.unreadable(id);
+      if (this.touched()) return false;
       this.show(id, project);
       return true;
     } catch (error) {
@@ -241,6 +255,11 @@ export class Autosave {
     } finally {
       await this.giveBack(id);
     }
+  }
+
+  private unreadable(id: string): RequestError {
+    this.refused.set(id, "unreadable");
+    return new RequestError(-32000, "the kept song cannot be read", "invalid_file");
   }
 
   private async tidy(id: string): Promise<void> {
@@ -268,7 +287,7 @@ export class Autosave {
 
   private async entries(): Promise<Entry[]> {
     const stored = (await this.parts.store.all()).filter(({ id }) => !this.unwritten.has(id));
-    return [...stored, ...[...this.unwritten].map(([id, value]) => ({ id, value }))].map(({ id, value }) => ({ id, project: projectOf(value) }));
+    return [...stored, ...[...this.unwritten].map(([id, value]) => ({ id, value }))].map(({ id, value }) => ({ id, label: labelOf(value) }));
   }
 
   private async flush(): Promise<void> {

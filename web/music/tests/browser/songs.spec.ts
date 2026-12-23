@@ -23,9 +23,7 @@ test("a song comes back after a reload, and in the next visit", async ({ studio,
   await next.rename("MINE");
   await next.quit();
   expect(await unsaved()).toEqual([true]);
-  await next.open();
-  await next.request("view.set", { tool: "select" });
-  await next.page.waitForTimeout(1_500);
+  await next.writesAfter(() => next.open());
   expect(await unsaved()).toEqual([true]);
   await next.request("file.save", { kind: "project" });
   await expect.poll(unsaved).toEqual([false]);
@@ -36,8 +34,9 @@ test("a page that waits for the ROM and closes leaves the song alone", async ({ 
   await studio.quit();
   const release = await studio.holdRomLock();
   const waiting = await tab();
+  await waiting.page.clock.install();
   await waiting.start();
-  await waiting.page.waitForTimeout(1_500);
+  await waiting.page.clock.runFor(5_000);
   await studio.stores("MINE");
   await waiting.page.close();
   await release();
@@ -87,10 +86,9 @@ test("each tab finds its own song after a reload", async ({ studio, tab }) => {
   await second.open();
   await second.rename("SECOND");
   await second.stores("FIRST", "SECOND");
-  await Promise.all([studio.page.reload(), second.page.reload()]);
-  await Promise.all([studio.ready(), second.ready()]);
+  await studio.writesAfter(() => studio.page.reload().then(() => studio.ready()));
+  await second.writesAfter(() => second.page.reload().then(() => second.ready()));
   expect([await studio.title(), await second.title()]).toEqual(["FIRST", "SECOND"]);
-  await second.page.waitForTimeout(1_500);
   await second.rename("SECOND, LAST CHANGED");
   await second.stores("FIRST", "SECOND, LAST CHANGED");
   await second.page.close();
@@ -98,6 +96,68 @@ test("each tab finds its own song after a reload", async ({ studio, tab }) => {
   await studio.ready();
   expect(await studio.title()).toBe("FIRST");
   await expect(studio.kept).toContainText("“SECOND, LAST CHANGED”");
+});
+
+test("a tab waits for the page that it replaces to give its song back", async ({ studio, tab }) => {
+  await work(studio, "MINE");
+  const [{ id = "" } = {}] = await studio.stored();
+  await studio.quit();
+  const other = await tab();
+  await other.quit();
+  const release = await other.holdLock(`playdqmj1-music.song.${id}`);
+  await studio.start();
+  await expect.poll(() => other.page.evaluate(async (name) => (await navigator.locks.query()).pending?.some((lock) => lock.name === name), `playdqmj1-music.song.${id}`)).toBe(true);
+  await release();
+  await studio.ready();
+  expect(await studio.title()).toBe("MINE");
+});
+
+const LASTING: readonly (readonly [name: string, answer: boolean | null, calls: number])[] = [["grants", true, 1], ["refuses", false, 1], ["does not know", null, 0]];
+
+for (const [name, answer, calls] of LASTING) {
+  test(`a browser that ${name} a lasting storage is asked at the first change only, and stops nothing`, async ({ studio }) => {
+    await studio.page.addInitScript((granted) => {
+      const asked = { calls: 0 };
+      Object.assign(window, { asked });
+      StorageManager.prototype.persisted = async () => false;
+      if (granted === null) Reflect.deleteProperty(StorageManager.prototype, "persist");
+      else StorageManager.prototype.persist = async () => { asked.calls += 1; return granted; };
+    }, answer);
+    const asked = (): Promise<number> => studio.page.evaluate(() => (window as unknown as { asked: { calls: number } }).asked.calls);
+    await studio.open();
+    await studio.quit();
+    await studio.writesAfter(async () => {
+      await studio.open();
+      await studio.request("song.new", { title: "OPENED", bank: { source: "console" } });
+    });
+    expect(await asked()).toBe(0);
+    for (const title of ["ONE", "TWO"]) {
+      await studio.rename(title);
+      await studio.stores(title);
+      expect(await asked()).toBe(calls);
+    }
+    await expect(studio.notice).toBeHidden();
+    await expect(studio.kept).toBeHidden();
+  });
+}
+
+test("a storage that the browser closes is opened again", async ({ studio }) => {
+  await studio.page.addInitScript(() => {
+    const { transaction } = IDBDatabase.prototype;
+    IDBDatabase.prototype.transaction = function (...given) {
+      if (!("database" in window)) Object.assign(window, { database: this });
+      return transaction.apply(this, given);
+    };
+  });
+  await work(studio, "BEFORE");
+  await studio.page.evaluate(() => {
+    const { database } = window as unknown as { database: IDBDatabase };
+    database.close();
+    database.dispatchEvent(new Event("close"));
+  });
+  await studio.rename("AFTER");
+  await studio.stores("AFTER");
+  await expect(studio.kept).toBeHidden();
 });
 
 test("a change made just before leaving is kept", async ({ studio, tab }) => {
@@ -111,13 +171,11 @@ test("a change made just before leaving is kept", async ({ studio, tab }) => {
   await studio.page.close({ runBeforeUnload: true });
   const next = await tab();
   await next.page.addInitScript(() => window.addEventListener("beforeunload", (event) => event.stopImmediatePropagation(), { capture: true }));
-  await next.open();
-  expect(await next.title()).toBe("THREE");
-  await next.page.waitForTimeout(1_500);
-  await next.rename("FOUR");
-  await next.page.waitForTimeout(100);
   await next.quit();
-  await next.page.waitForTimeout(300);
+  await next.writesAfter(() => next.open());
+  expect(await next.title()).toBe("THREE");
+  await next.rename("FOUR");
+  await next.quit();
   await next.stores("FOUR");
 });
 

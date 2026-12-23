@@ -2,9 +2,16 @@ import type { AutosaveParts } from "../src/autosave.ts";
 
 export type FakeTab = Omit<AutosaveParts, "open"> & { readonly close: () => void };
 
+function labelOf(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  const { file: _, ...label } = value as { file?: unknown };
+  return label;
+}
+
 export class FakeBrowser {
   readonly records = new Map<string, unknown>();
   refusal: Error | null = null;
+  asked = 0;
   private readonly held = new Map<string, FakeTab>();
   private clock = 0;
   private names = 0;
@@ -13,7 +20,7 @@ export class FakeBrowser {
     const memory = { last };
     const tab: FakeTab = {
       store: {
-        all: () => this.answer(() => [...this.records].map(([id, value]) => ({ id, value }))),
+        all: () => this.answer(() => [...this.records].map(([id, value]) => ({ id, value: labelOf(value) }))),
         read: (id) => this.answer(() => structuredClone(this.records.get(id))),
         write: (id, project) => this.answer(() => void this.records.set(id, structuredClone(project))),
         remove: (id) => this.answer(() => void this.records.delete(id)),
@@ -30,6 +37,7 @@ export class FakeBrowser {
       tab: { last: () => memory.last, remember: (id) => { memory.last = id; } },
       newId: () => `song-${++this.names}`,
       now: () => ++this.clock,
+      askToLast: async () => { this.asked += 1; },
       close: () => {
         for (const [id, holder] of [...this.held]) if (holder === tab) this.held.delete(id);
       },

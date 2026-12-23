@@ -17,7 +17,7 @@ import { browserFiles, Files } from "./files.ts";
 import { listenHands } from "./hands.ts";
 import { pageMethods } from "./page-methods.ts";
 import { ProjectLocks, tabMemory } from "./project-locks.ts";
-import { ProjectStore } from "./project-store.ts";
+import { askToLast, ProjectStore } from "./project-store.ts";
 import { RomClient } from "./rom/client.ts";
 import { RomLoader, Superseded } from "./rom/loader.ts";
 import { describe } from "./rom/protocol.ts";
@@ -102,6 +102,7 @@ export class Workshop {
       newId: () => crypto.randomUUID(),
       now: () => Date.now(),
       open: (project) => this.openKept(project),
+      askToLast: () => askToLast(navigator.storage),
     });
     this.api = pageApi(this.session, pageMethods({ model: this.model, session: this.session, files, roms: this.roms, projects: this.autosave }), {
       before: (method) => {

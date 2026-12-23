@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { ACTIONS } from "../src/actions.ts";
 import type { StoredProject } from "../src/autosave.ts";
 import { RequestError } from "../src/engine/contract.ts";
+import { askToLast } from "../src/project-store.ts";
 import type { Bench } from "./bench.ts";
 import { bench, ROM } from "./bench.ts";
 import type { FakeTab } from "./storage.ts";
@@ -172,6 +173,7 @@ test("a stored song that cannot be read is left whole, offered as a file, and do
     (project) => ({ ...project, opening: { from: "later", lost: 0 } }),
     ({ title, file }) => ({ title, song: file }),
     () => null,
+    ({ file: _, ...project }) => project,
   ];
   for (const damage of damages) {
     const browser = new FakeBrowser();
@@ -342,6 +344,53 @@ test("a kept song goes away for good when a person says so, and no other does", 
   assert.deepEqual([kept(made), browser.titles()], [["A ready"], ["A"]]);
   await assert.rejects(open(made, "absent"), refused("unknown_song"));
   await assert.rejects(open(made, 1 as never), refused("out_of_range"));
+});
+
+test("the browser is asked once to keep the songs, at the first change and never at an opening", async (context) => {
+  const pause = quiet(context);
+  const browser = new FakeBrowser();
+  const made = await bench(browser.tab());
+  await create(made, "Opened");
+  await pause();
+  assert.equal(browser.asked, 0);
+  for (const title of ["1", "2"]) {
+    await rename(made, title);
+    await pause();
+    assert.equal(browser.asked, 1);
+  }
+  await create(made, "Next");
+  await rename(made, "Next, changed");
+  await pause();
+  assert.equal(browser.asked, 1);
+  const again = new FakeBrowser();
+  await closed(again, "Mine");
+  again.asked = 0;
+  const back = await visit(again);
+  await pause();
+  assert.deepEqual([back.model.unsaved, again.asked], [true, 0]);
+  await rename(back, "Mine, changed");
+  await pause();
+  assert.equal(again.asked, 1);
+});
+
+test("a storage that lasts, that is refused, that fails or that is absent stops nothing", async (context) => {
+  const logged = [context.mock.method(console, "info", () => undefined), context.mock.method(console, "warn", () => undefined)];
+  const asked: string[] = [];
+  const storage = (persisted: boolean, persist: () => Promise<boolean>) => ({ persisted: async () => persisted, persist: async () => { asked.push("persist"); return persist(); } });
+  const cases = [
+    [storage(false, async () => true), 1, [0, 0]],
+    [storage(true, () => assert.fail("asked again")), 0, [0, 0]],
+    [storage(false, async () => false), 1, [1, 0]],
+    [storage(false, async () => { throw new Error("refused"); }), 1, [0, 1]],
+    [{}, 0, [1, 0]],
+    [undefined, 0, [1, 0]],
+  ] as const;
+  for (const [given, times, lines] of cases) {
+    asked.length = 0;
+    for (const { mock } of logged) mock.resetCalls();
+    await askToLast(given);
+    assert.deepEqual([asked.length, logged.map(({ mock }) => mock.callCount())], [times, lines]);
+  }
 });
 
 test("a refused storage warns, asks before leaving, tries again, and stops warning once it works", async (context) => {

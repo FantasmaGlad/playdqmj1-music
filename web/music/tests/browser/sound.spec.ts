@@ -1,9 +1,8 @@
 import type { Song, Transport } from "../../src/engine/contract.ts";
 import type { StudioPage } from "./studio.ts";
-import { expect, test } from "./studio.ts";
+import { DEVICE_OPENS_WITHIN_MS, expect, test } from "./studio.ts";
 
 const EXPORT = { format: "wav", sample_rate: 48_000, loops: 1, fade_seconds: 0 };
-const DEVICE_OPENS_WITHIN_MS = 15_000;
 
 async function addNote(studio: StudioPage): Promise<void> {
   const [track] = (await studio.request<Song>("song.get")).tracks;

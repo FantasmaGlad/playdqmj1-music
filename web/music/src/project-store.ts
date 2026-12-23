@@ -1,9 +1,13 @@
 import type { StoredProject } from "./autosave.ts";
+import { describe } from "./rom/protocol.ts";
 
 const DATABASE = "playdqmj1-music";
-const STORE = "projects";
+const VERSION = 2;
+const PROJECTS = "projects";
+const FILES = "files";
 const ANSWER_WITHIN_MS = 5_000;
 
+type Stores = Readonly<Record<"projects" | "files", IDBObjectStore>>;
 export type StoredEntry = { readonly id: string; readonly value: unknown };
 
 function settled<T>(request: IDBRequest<T>): Promise<T> {
@@ -30,6 +34,15 @@ async function inTime<T>(work: Promise<T>): Promise<T> {
   }
 }
 
+export async function askToLast(storage: Partial<Pick<StorageManager, "persist" | "persisted">> | undefined): Promise<void> {
+  try {
+    if (!storage?.persist || !storage.persisted) console.info("this browser offers no lasting storage");
+    else if (!(await storage.persisted()) && !(await storage.persist())) console.info("this browser may erase the songs that it keeps");
+  } catch (error) {
+    console.warn(describe(error));
+  }
+}
+
 export class ProjectStore {
   private readonly factory: () => IDBFactory;
   private database: Promise<IDBDatabase> | null = null;
@@ -39,31 +52,33 @@ export class ProjectStore {
   }
 
   async all(): Promise<readonly StoredEntry[]> {
-    const [ids, values] = await this.ask("readonly", (store) => [store.getAllKeys(), store.getAll()] as const);
+    const [ids, values] = await this.ask("readonly", ({ projects }) => [projects.getAllKeys(), projects.getAll()] as const);
     return ids.result.map((id, index) => ({ id: String(id), value: values.result[index] as unknown }));
   }
 
   async read(id: string): Promise<unknown> {
-    return (await this.ask("readonly", (store) => store.get(id))).result;
+    const [project, file] = await this.ask("readonly", ({ projects, files }) => [projects.get(id), files.get(id)] as const);
+    const value: unknown = project.result;
+    return typeof value === "object" && value !== null && file.result !== undefined ? { ...value, file: file.result as unknown } : value;
   }
 
-  async write(id: string, project: StoredProject): Promise<void> {
-    await this.ask("readwrite", (store) => store.put(project, id));
+  async write(id: string, { file, ...project }: StoredProject): Promise<void> {
+    await this.ask("readwrite", ({ projects, files }) => [files.put(file, id), projects.put(project, id)]);
   }
 
   async remove(id: string): Promise<void> {
-    await this.ask("readwrite", (store) => store.delete(id));
+    await this.ask("readwrite", ({ projects, files }) => [projects.delete(id), files.delete(id)]);
   }
 
-  private ask<T>(mode: IDBTransactionMode, make: (store: IDBObjectStore) => T): Promise<T> {
+  private ask<T>(mode: IDBTransactionMode, make: (stores: Stores) => T): Promise<T> {
     return inTime(this.answer(mode, make));
   }
 
-  private async answer<T>(mode: IDBTransactionMode, make: (store: IDBObjectStore) => T): Promise<T> {
+  private async answer<T>(mode: IDBTransactionMode, make: (stores: Stores) => T): Promise<T> {
     this.database ??= this.open();
-    const transaction = (await this.database).transaction(STORE, mode);
+    const transaction = (await this.database).transaction([PROJECTS, FILES], mode);
     const done = completed(transaction);
-    const asked = make(transaction.objectStore(STORE));
+    const asked = make({ projects: transaction.objectStore(PROJECTS), files: transaction.objectStore(FILES) });
     transaction.commit();
     await done;
     return asked;
@@ -71,8 +86,10 @@ export class ProjectStore {
 
   private async open(): Promise<IDBDatabase> {
     try {
-      const request = this.factory().open(DATABASE, 1);
-      request.addEventListener("upgradeneeded", () => request.result.createObjectStore(STORE));
+      const request = this.factory().open(DATABASE, VERSION);
+      request.addEventListener("upgradeneeded", () => {
+        for (const name of [PROJECTS, FILES]) if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name);
+      });
       const database = await settled(request);
       database.addEventListener("close", () => { this.database = null; });
       database.addEventListener("versionchange", () => {

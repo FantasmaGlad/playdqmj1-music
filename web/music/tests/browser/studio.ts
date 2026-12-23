@@ -7,9 +7,10 @@ import { startSite } from "./site.ts";
 export { expect };
 
 const ROM_LOCK = "playdqmj1-music.rom";
+export const DEVICE_OPENS_WITHIN_MS = 15_000;
 const WRITTEN_WITHIN_MS = 5_000;
 
-export type Stored = { id: string; title: string; unsaved: boolean };
+export type Stored = { id: string; title: string; unsaved: boolean; changed: number };
 
 export class StudioPage {
   readonly page: Page;
@@ -74,13 +75,21 @@ export class StudioPage {
     await expect(this.page.locator("#rom")).toContainText("ROM EUR");
   }
 
-  async holdRomLock(): Promise<() => Promise<void>> {
+  holdRomLock(): Promise<() => Promise<void>> {
+    return this.holdLock(ROM_LOCK);
+  }
+
+  async waitsForLock(): Promise<void> {
+    await expect.poll(() => this.page.evaluate(async (name) => (await navigator.locks.query()).pending?.some((lock) => lock.name === name), ROM_LOCK)).toBe(true);
+  }
+
+  async holdLock(lock: string): Promise<() => Promise<void>> {
     await this.page.evaluate((name) => new Promise<void>((taken) => {
       void navigator.locks.request(name, () => {
         taken();
         return new Promise<void>((release) => { Object.assign(window, { release }); });
       });
-    }), ROM_LOCK);
+    }), lock);
     return () => this.page.evaluate(() => (window as unknown as { release: () => void }).release());
   }
 
@@ -95,16 +104,24 @@ export class StudioPage {
           resolve([]);
           return;
         }
-        const store = database.transaction("projects").objectStore("projects");
-        const [ids, values] = [store.getAllKeys(), store.getAll()];
-        store.transaction.oncomplete = () => {
+        const transaction = database.transaction(["projects", "files"]);
+        const [projects, files] = [transaction.objectStore("projects"), transaction.objectStore("files")];
+        const [ids, values, texts] = [projects.getAllKeys(), projects.getAll(), files.getAll()];
+        transaction.oncomplete = () => {
           database.close();
-          resolve(values.result.map(({ file, unsaved }: { file: string; unsaved: boolean }, index) => ({
-            id: String(ids.result[index]), title: (JSON.parse(file) as { title: string }).title, unsaved,
+          resolve(values.result.map(({ unsaved, changed }: { unsaved: boolean; changed: number }, index) => ({
+            id: String(ids.result[index]), title: (JSON.parse(texts.result[index] as string) as { title: string }).title, unsaved, changed,
           })));
         };
       };
     }));
+  }
+
+  async writesAfter(work: () => Promise<unknown>): Promise<void> {
+    const last = async (): Promise<number> => Math.max(0, ...(await this.stored()).map(({ changed }) => changed));
+    const before = await last();
+    await work();
+    await expect.poll(last, { timeout: WRITTEN_WITHIN_MS }).toBeGreaterThan(before);
   }
 
   async stores(...titles: string[]): Promise<void> {
@@ -115,12 +132,11 @@ export class StudioPage {
     await this.page.evaluate(() => new Promise<void>((resolve) => {
       const opening = indexedDB.open("playdqmj1-music");
       opening.onsuccess = () => {
-        const store = opening.result.transaction("projects", "readwrite").objectStore("projects");
+        const store = opening.result.transaction("files", "readwrite").objectStore("files");
         store.openCursor().onsuccess = ({ target }) => {
           const { result } = target as IDBRequest<IDBCursorWithValue | null>;
           if (!result) return;
-          const value = result.value as { file: string };
-          result.update({ ...value, file: value.file.replace('"version":1', '"version":9') });
+          result.update((result.value as string).replace('"version":1', '"version":9'));
           result.continue();
         };
         store.transaction.oncomplete = () => {
