@@ -142,16 +142,13 @@ fn a_silence_cuts_what_fades_and_keeps_the_settings() -> Result<(), String> {
 
 #[test]
 fn a_silence_forgets_the_start_that_waits() -> Result<(), String> {
-    let mut player = WorkletPlayer::new(48_000)?;
-    let waits_for = 2 * MAX_FRAMES as u64;
-    let (tag, payload) = play(1, 0, &HELD_NOTE)?;
-    assert!(player.apply(tag, payload));
     for is_silenced in [false, true] {
-        let now = report(&mut player)?.player.metrics;
-        let now = now.map_or(0, |metrics| metrics.frames_rendered);
-        let (tag, payload) = play(2, now + waits_for, &HELD_NOTE)?;
-        assert!(player.apply(tag, payload));
-        player.render(MAX_FRAMES);
+        let mut player = WorkletPlayer::new(48_000)?;
+        for (serial, frame) in [(1, 0), (2, 3 * MAX_FRAMES as u64)] {
+            let (tag, payload) = play(serial, frame, &HELD_NOTE)?;
+            assert!(player.apply(tag, payload));
+            player.render(MAX_FRAMES);
+        }
         if is_silenced {
             let (tag, payload) = Message::Audio(AudioCommand::StopAll).into_parts();
             assert!(player.apply(tag, payload));
@@ -161,10 +158,8 @@ fn a_silence_forgets_the_start_that_waits() -> Result<(), String> {
         }
         let later = report(&mut player)?;
         let is_heard = later.voices.iter().any(|voice| voice.is_busy);
-        assert_eq!(
-            (is_heard, later.started.is_some()),
-            (!is_silenced, !is_silenced)
-        );
+        let expected = if is_silenced { (false, 1) } else { (true, 2) };
+        assert_eq!((is_heard, later.serial), expected);
     }
     Ok(())
 }
