@@ -101,7 +101,10 @@ export const fr: Text = {
       { keys: "Alt", text: "Ignorer la grille" },
       { keys: "Molette", text: "Défiler en hauteur ; avec Maj dans le temps ; avec Ctrl, zoomer" },
       { keys: "Bouton du milieu", text: "Déplacer la vue" },
-      { keys: "Règle du temps", text: "Choisir où la lecture commence" },
+      { keys: "Deux doigts", text: "Déplacer la vue" },
+      { keys: "Règle du temps", text: "Choisir où la lecture commence ; tirer pour défiler dans le temps" },
+      { keys: "Piano", text: "Entendre une touche ; tirer pour défiler en hauteur" },
+      { keys: "Aperçu des pistes", text: "Tirer le cadre pour défiler dans le temps" },
     ],
     keys: {
       play: "Lecture ou pause", play_here: "Lire depuis le curseur", undo: "Annuler", redo: "Rétablir", open: "Ouvrir un projet", export: "Exporter le son", save: "Enregistrer le projet",

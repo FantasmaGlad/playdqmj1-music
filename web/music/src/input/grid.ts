@@ -155,7 +155,7 @@ function erase(hands: GridHands, start: Point): Gesture {
   };
 }
 
-function pan({ context, run }: GridHands, start: Point): Gesture {
+export function pan({ context, run }: GridHands, start: Point): Gesture {
   const { left, top, step_width, key_height } = context.model.view;
   const move = ({ x, y }: Point): void => {
     run(setView(context, { left: Math.max(0, left - (x - start.x) / step_width), top: Math.min(128, Math.max(0, top + (y - start.y) / key_height)) }));

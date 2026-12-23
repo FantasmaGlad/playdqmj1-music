@@ -100,7 +100,10 @@ export const en: Text = {
       { keys: "Alt", text: "Ignore the grid" },
       { keys: "Wheel", text: "Scroll in pitch; with Shift in time; with Ctrl, zoom" },
       { keys: "Middle button", text: "Move the view" },
-      { keys: "Time ruler", text: "Choose where playback starts" },
+      { keys: "Two fingers", text: "Move the view" },
+      { keys: "Time ruler", text: "Choose where playback starts; drag to scroll in time" },
+      { keys: "Piano", text: "Hear a key; drag to scroll in pitch" },
+      { keys: "Overview of the tracks", text: "Drag the frame to scroll in time" },
     ],
     keys: {
       play: "Play or pause", play_here: "Play from the cursor", undo: "Undo", redo: "Redo", open: "Open a project", export: "Export the sound", save: "Save the project", copy: "Copy",

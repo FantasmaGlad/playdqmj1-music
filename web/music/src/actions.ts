@@ -258,7 +258,7 @@ export const ACTIONS = {
   choose_project: { run: call("file.choose", { kind: "project" }) },
   save_project: { run: call("file.save", { kind: "project" }) },
   show_settings: { run: (context) => setView(context, { settings: !context.model.view.settings }), pressed: ({ view }) => view.settings },
-  show_songs: { run: (context) => setView(context, { songs: !context.model.view.songs }), pressed: ({ view }) => view.songs },
+  show_songs: { run: (context) => setView(context, { songs: !context.model.view.songs }), expanded: ({ view }) => view.songs },
   open_song: { run: (context, id) => replaceSong(context, [{ method: "song.open_game", params: { id } }]) },
   add_track: {
     run: async ({ api, model, text }) => {

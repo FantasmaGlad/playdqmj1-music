@@ -24,6 +24,8 @@ import { describe } from "./rom/protocol.ts";
 import { Stage } from "./stage.ts";
 import { Controls } from "./ui/controls.ts";
 import { find, setText } from "./ui/dom.ts";
+import { Drawer } from "./ui/drawer.ts";
+import { listenEdges } from "./ui/edges.ts";
 import { SongList, TrackList } from "./ui/lists.ts";
 import type { Drags } from "./input/drag.ts";
 import { Menus } from "./ui/menus.ts";
@@ -116,7 +118,7 @@ export class Workshop {
         this.autosave.after(method);
       },
     });
-    this.stage = new Stage(root, this.model, readPalette(getComputedStyle(document.documentElement)), this.text.notes);
+    this.stage = new Stage(root, this.model, readPalette(getComputedStyle(document.documentElement)), this.text);
     this.context = { api: this.api, model: this.model, text: this.text, gridSize: () => this.stage.gridSize() };
     this.watch(root, language);
     this.follow();
@@ -124,6 +126,7 @@ export class Workshop {
     const split = new Split(root, drags, (change) => this.run(setView(this.context, change)));
     this.frame.on(["view", "song"], () => split.refresh(this.model.view));
     listenToolbars(root);
+    listenEdges(root);
     new Tips(root);
     for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => audio.resume(), { capture: true });
   }
@@ -205,6 +208,8 @@ export class Workshop {
     const menus = new Menus(root, () => model.view.menu, () => run(setView(this.context, { menu: "none" })));
     frame.on(["view"], () => menus.hideOld());
     const songs = new SongList(root, model, text);
+    const drawer = new Drawer(root, (change) => run(setView(this.context, change)));
+    frame.on(["view"], () => drawer.refresh(model.view));
     const tracks = new TrackList(root, model, text, (renaming) => run(setView(this.context, { renaming })));
     const player = new PlayerPanel(root, model, text);
     const panels = new SongPanels(root, model, text, language);

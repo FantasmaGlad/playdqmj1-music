@@ -3,7 +3,7 @@ import { addNotes, moveCursor, setView, showTrack } from "./actions.ts";
 import { overviewSteps, trackAt } from "./draw/overview.ts";
 import type { Gesture, Point } from "./input/drag.ts";
 import { Drags } from "./input/drag.ts";
-import { cursorOnGrid, startOnGrid } from "./input/grid.ts";
+import { cursorOnGrid, pan, startOnGrid } from "./input/grid.ts";
 import type { LaneHands } from "./input/lanes.ts";
 import { startOnSetting, startOnVelocity } from "./input/lanes.ts";
 import { Preview } from "./input/preview.ts";
@@ -17,26 +17,47 @@ import { clampField } from "./view/view.ts";
 type Run = (work: Promise<unknown>) => void;
 type Hands = { readonly context: Context; readonly stage: Stage; readonly preview: Preview; readonly run: Run };
 
-function onKeys({ context, preview, stage }: Hands): (point: Point) => Gesture {
+const SLIDE_PIXELS = 4;
+
+function sliding(from: Point, along: "x" | "y", { slide, tap }: { slide: (pixels: number) => void; tap: () => void }): Gesture {
+  let isSliding = false;
+  return {
+    move(point) {
+      const pixels = point[along] - from[along];
+      isSliding ||= Math.abs(pixels) >= SLIDE_PIXELS;
+      if (isSliding) slide(pixels);
+    },
+    end: () => {
+      if (!isSliding) tap();
+    },
+    cancel: () => undefined,
+  };
+}
+
+function onKeys({ context, preview, run, stage }: Hands): (point: Point) => Gesture {
+  const { model } = context;
   return (start) => {
-    const press = ({ y }: Point): void => preview.press("piano", keyOf(context.model.view, Math.min(stage.surfaces.keys.height - 1, Math.max(0, y))));
+    const { top, key_height } = model.view;
     const release = (): void => preview.release("piano");
-    press(start);
-    return { move: press, end: release, cancel: release };
+    preview.press("piano", keyOf(model.view, start.y));
+    const slide = (pixels: number): void => {
+      release();
+      run(setView(context, { top: Math.max(stage.lowestTop(), clampField("top", top + pixels / key_height)) }));
+    };
+    return { ...sliding(start, "y", { slide, tap: release }), cancel: release };
   };
 }
 
 function onRuler({ context, run }: Hands): (point: Point) => Gesture {
   const { api, model } = context;
   return (start) => {
-    const seek = ({ x, alt }: Point): void => {
-      const at = snapNear(atOf(model.view, x), alt ? 1 : model.view.grid);
-      if (at === model.view.cursor_at && at === model.transport?.at) return;
+    const { left, step_width } = model.view;
+    const tap = (): void => {
+      const at = clampField("cursor_at", snapNear(atOf(model.view, start.x), start.alt ? 1 : model.view.grid));
       run(api.request({ method: "transport.seek", params: { at } }));
       run(setView(context, { cursor_at: at }));
     };
-    seek(start);
-    return { move: seek, end: () => undefined, cancel: () => undefined };
+    return sliding(start, "x", { slide: (pixels) => run(setView(context, { left: clampField("left", left - pixels / step_width) })), tap });
   };
 }
 
@@ -48,11 +69,11 @@ function onOverview({ context, run, stage }: Hands): (point: Point) => Gesture |
     const { width, height } = stage.surfaces.overview;
     const track = trackAt(song, height, start.y);
     if (track !== null && track !== model.track?.id) run(showTrack(context, track));
-    const show = ({ x }: Point): void => {
-      const shown = stage.gridSize().width / model.view.step_width;
-      const left = (x / width) * overviewSteps(song) - shown / 2;
-      run(setView(context, { left: clampField("left", left) }));
-    };
+    const steps = overviewSteps(song);
+    const shown = stage.gridSize().width / model.view.step_width;
+    const at = (start.x / width) * steps - model.view.left;
+    const grip = at >= 0 && at <= shown ? at : shown / 2;
+    const show = ({ x }: Point): void => run(setView(context, { left: clampField("left", (x / width) * steps - grip) }));
     show(start);
     return { move: show, end: () => undefined, cancel: () => undefined };
   };
@@ -60,7 +81,7 @@ function onOverview({ context, run, stage }: Hands): (point: Point) => Gesture |
 
 function isOccupied(target: EventTarget | null, key: string): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  if (target.closest("dialog, select, .menu") || (target instanceof HTMLInputElement && target.type !== "checkbox")) return true;
+  if (target.closest("dialog, select, .menu, footer") || (target instanceof HTMLInputElement && target.type !== "checkbox")) return true;
   return (key === " " || key === "Enter") && target.matches("button, a, input") && target.matches(":focus-visible");
 }
 
@@ -106,7 +127,7 @@ export function listenHands(view: Window, context: Context, stage: Stage, run: R
     show: (setting) => stage.showSetting(setting),
   });
   const { canvas } = surfaces["note-grid"];
-  drags.listen(canvas, (point) => startOnGrid(hands, point));
+  drags.listen(canvas, (point) => startOnGrid(hands, point), (point) => pan(hands, point));
   drags.listen(surfaces.keys.canvas, onKeys(hands));
   drags.listen(surfaces.ruler.canvas, onRuler(hands));
   drags.listen(surfaces.overview.canvas, onOverview(hands));
@@ -115,10 +136,10 @@ export function listenHands(view: Window, context: Context, stage: Stage, run: R
   canvas.addEventListener("pointermove", (event) => {
     if (event.buttons === 0) canvas.style.cursor = cursorOnGrid(context, event.offsetX, event.offsetY);
   });
-  for (const name of ["note-grid", "ruler", "velocity-lane", "setting-lane"] as const) {
+  for (const name of ["note-grid", "ruler", "keys", "velocity-lane", "setting-lane"] as const) {
     surfaces[name].canvas.addEventListener("wheel", (event) => {
       event.preventDefault();
-      run(turnWheel(context, event, event.offsetX, event.offsetY, stage.lowestTop()));
+      run(turnWheel(context, event, name === "keys" ? 0 : event.offsetX, event.offsetY, stage.lowestTop()));
     }, { passive: false });
   }
   listenKeyboard(view, drags, hands);

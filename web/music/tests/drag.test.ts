@@ -9,8 +9,8 @@ class Canvas extends EventTarget {
   getBoundingClientRect = () => ({ left: 10, top: 20 });
   setPointerCapture = (pointer: number): void => void this.captured.push(pointer);
 
-  send(type: string, pointerId: number, x = 0): void {
-    this.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX: x, clientY: 20, button: 0, shiftKey: false, altKey: false }));
+  send(type: string, pointerId: number, x = 0, pointerType = "mouse"): void {
+    this.dispatchEvent(Object.assign(new Event(type), { pointerId, pointerType, clientX: x, clientY: 20, button: 0, shiftKey: false, altKey: false }));
   }
 }
 
@@ -30,6 +30,27 @@ test("a gesture belongs to the pointer that began it", () => {
   canvas.send("pointerdown", 3, 10);
   canvas.send("pointercancel", 3);
   assert.deepEqual([seen.at(-1), drags.cancel(), canvas.captured], ["cancel", false, [1, 3]]);
+});
+
+test("a second finger gives the gesture up for the one of two fingers, and a mouse never does", () => {
+  const seen: string[] = [];
+  const named = (name: string) => ({ x }: { x: number }) => {
+    seen.push(`${name} at ${x}`);
+    return { move: (point: { x: number }) => void seen.push(`${name} to ${point.x}`), end: () => void seen.push(`${name} ends`), cancel: () => void seen.push(`${name} given up`) };
+  };
+  const [canvas, other, drags] = [new Canvas(), new Canvas(), new Drags()];
+  for (const target of [canvas, other]) drags.listen(target as unknown as HTMLElement, named("one"), named("two"));
+  canvas.send("pointerdown", 1, 10, "touch");
+  canvas.send("pointerdown", 2, 30, "mouse");
+  other.send("pointerdown", 3, 30, "touch");
+  canvas.send("pointerdown", 4, 30, "touch");
+  canvas.send("pointerdown", 5, 90, "touch");
+  canvas.send("pointermove", 1, 50, "touch");
+  canvas.send("pointermove", 5, 99, "touch");
+  canvas.send("pointerup", 4, 30, "touch");
+  canvas.send("pointermove", 1, 70, "touch");
+  assert.deepEqual(seen, ["one at 0", "one given up", "two at 10", "two to 30", "two ends"]);
+  assert.equal(drags.cancel(), false);
 });
 
 test("the notes held stop together, each once", async () => {
