@@ -5,7 +5,13 @@ export type Language = {
   territory: string;
   name: string;
   missing: string;
-  footer: { label: string; rights: string; project: string; source: string; copy: string; report: string; languages: string };
+  footer: {
+    label: string;
+    rights: string;
+    game: { title: string; play: string; leaderboards: string; replays: string; status: string };
+    project: { title: string; source: string; copy: string; decompilation: string; contribute: string; report: string };
+    languages: string;
+  };
 };
 
 const EN: Language = {
@@ -17,10 +23,10 @@ const EN: Language = {
     label: "Site map",
     rights:
       "Unofficial fan project, not affiliated with SQUARE ENIX. All rights to Dragon Quest Monsters: Joker and its music belong to ARMOR PROJECT, BIRD STUDIO, SQUARE ENIX and SUGIYAMA KOBO.",
-    project: "Project",
-    source: "Source code",
-    copy: "Backup copy on Codeberg",
-    report: "Report a vulnerability",
+    game: { title: "Game", play: "Play", leaderboards: "Leaderboards", replays: "Replays", status: "Server status" },
+    project: {
+      title: "Project", source: "Source code", copy: "Backup copy on Codeberg", decompilation: "Decompilation", contribute: "Contribute", report: "Report a vulnerability",
+    },
     languages: "Languages",
   },
 };
@@ -34,10 +40,10 @@ const FR: Language = {
     label: "Plan du site",
     rights:
       "Projet de fans non officiel, sans lien avec SQUARE ENIX. Tous les droits sur Dragon Quest Monsters: Joker et sa musique appartiennent à ARMOR PROJECT, BIRD STUDIO, SQUARE ENIX et SUGIYAMA KOBO.",
-    project: "Projet",
-    source: "Code source",
-    copy: "Copie de secours sur Codeberg",
-    report: "Signaler une faille",
+    game: { title: "Jeu", play: "Jouer", leaderboards: "Classements", replays: "Rediffusions", status: "État du serveur" },
+    project: {
+      title: "Projet", source: "Code source", copy: "Copie de secours sur Codeberg", decompilation: "Décompilation", contribute: "Contribuer", report: "Signaler une faille",
+    },
     languages: "Langues",
   },
 };
@@ -51,10 +57,10 @@ const JA: Language = {
     label: "サイトマップ",
     rights:
       "ファンによる非公式のプロジェクトであり、SQUARE ENIX とは関係ありません。『ドラゴンクエストモンスターズ ジョーカー』とその音楽の権利は、すべて ARMOR PROJECT、BIRD STUDIO、SQUARE ENIX、SUGIYAMA KOBO に帰属します。",
-    project: "プロジェクト",
-    source: "ソースコード",
-    copy: "Codeberg のミラー",
-    report: "脆弱性を報告する",
+    game: { title: "ゲーム", play: "遊ぶ", leaderboards: "ランキング", replays: "リプレイ", status: "サーバーの稼働状況" },
+    project: {
+      title: "プロジェクト", source: "ソースコード", copy: "Codeberg のミラー", decompilation: "逆コンパイル", contribute: "開発に参加する", report: "脆弱性を報告する",
+    },
     languages: "言語",
   },
 };

@@ -6,7 +6,7 @@ import { MUSIC } from "../music/site.ts";
 import { robots, siteName, sitemap } from "../shared/crawlers.ts";
 import { escape } from "../shared/escape.ts";
 import { LANGUAGES, pathOf } from "../shared/languages.ts";
-import { COPY, SOURCE } from "../shared/links.ts";
+import { CONTRIBUTING, COPY, GAME, PROJECT, ROM_MAP, SECURITY, SOURCE } from "../shared/links.ts";
 import { renderMissing, renderPage } from "../shared/page.ts";
 import { urlOf } from "../shared/site.ts";
 
@@ -72,7 +72,7 @@ test("a page has its own address in each language and names the others", () => {
     }
     assert.deepEqual([...html.matchAll(/<a [^>]*lang="(\w+)"[^>]* aria-current="page"/g)].map(([, code]) => code), [language.code]);
     assert.ok(html.includes(`hreflang="x-default" href="https://${site.host}/"`));
-    assert.equal(html.match(/<h1>/g)?.length, 1);
+    assert.equal(html.match(/<h1[ >]/g)?.length, 1);
   }
 });
 
@@ -96,8 +96,19 @@ test("a page says whom the rights belong to and where to report a flaw", () => {
   for (const { language, html } of PAGES) {
     for (const holder of ["ARMOR PROJECT", "BIRD STUDIO", "SQUARE ENIX", "SUGIYAMA KOBO"]) assert.ok(html.includes(holder));
     assert.ok(html.includes(`href="https://security.dqmj1.wiki${pathOf(language)}"`));
-    assert.ok(html.includes(`<a href="${SOURCE}">${language.footer.source}</a>`));
-    assert.ok(html.includes(`<a href="${COPY}">${language.footer.copy}</a>`));
+    assert.ok(html.includes(`<a href="${SOURCE}">${language.footer.project.source}</a>`));
+    assert.ok(html.includes(`<a href="${COPY}">${language.footer.project.copy}</a>`));
+  }
+  for (const { language, html } of PAGES) {
+    const foot = html.slice(html.indexOf("<footer>"));
+    const { game, project, languages } = language.footer;
+    const titles = [game.title, project.title, MUSIC.texts[language.code].tools.title, languages];
+    assert.deepEqual([...foot.matchAll(/<h2>([^<]+)<\/h2>/g)].map(([, title]) => title), titles);
+    const own = pathOf(language);
+    for (const site of [PROJECT, GAME, ROM_MAP, SECURITY]) assert.ok(foot.includes(`<a href="${site}${own}"`), `${language.code}: ${site}`);
+    for (const page of ["leaderboards", "replays", "status"]) assert.ok(foot.includes(`<a href="${GAME}${own}${page}"`), page);
+    assert.ok(foot.includes(`<a href="${CONTRIBUTING}">${project.contribute}</a>`));
+    assert.ok(foot.includes(`<a href="${own}" aria-current="page">`));
   }
   assert.equal(SOURCE, /^repository = "([^"]+)"$/m.exec(read("Cargo.toml"))?.[1]);
   assert.ok(read("README.md").includes(`"${COPY}"`));
@@ -113,9 +124,10 @@ test("a page holds no inline script or style, which its policy refuses", () => {
 test("the text of a site cannot open a tag", () => {
   const [language] = LANGUAGES;
   assert.ok(language);
-  const text = { title: 'A "title" <b>', description: "A & B", share: ["C & D"] };
+  const text = { title: 'A "title" <b>', description: "A & B", share: ["C & D"], tools: { title: "C & D", home: "E & F" } };
   const html = renderPage({ ...MUSIC, texts: { ...MUSIC.texts, [language.code]: text } }, language, []);
   assert.ok(html.includes("<title>A &quot;title&quot; &lt;b&gt;</title>"));
   assert.ok(html.includes('content="A &amp; B"'));
   assert.ok(html.includes('content="PlayDQMJ1 Music | C &amp; D"'));
+  assert.ok(html.includes("<h2>C &amp; D</h2>") && html.includes(">E &amp; F</a>"));
 });
