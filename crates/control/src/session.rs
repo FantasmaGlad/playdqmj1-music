@@ -16,7 +16,7 @@ use crate::methods;
 use crate::rpc;
 use crate::transport::{Held, Start, State, Transport};
 use crate::view::{RomStatus, TransportView};
-use crate::voices::{Memory, Naming};
+use crate::voices::{Listeners, Memory, Naming};
 
 #[derive(Debug)]
 struct Loaded {
@@ -33,6 +33,7 @@ pub struct Session {
     loaded: Option<Loaded>,
     names: VoiceNames,
     heard: Memory,
+    listeners: Listeners,
     pace: Pace,
     budget: Option<(u32, Budget)>,
     pub(crate) export: Export,
@@ -59,6 +60,7 @@ impl Session {
             loaded: None,
             names: VoiceNames::default(),
             heard: Memory::default(),
+            listeners: Listeners::default(),
             budget: None,
             export: Export::default(),
             outbox: VecDeque::new(),
@@ -146,6 +148,7 @@ impl Session {
 
     fn edited(&mut self) {
         self.pace = Pace::new(&self.editor.song, 0);
+        self.listeners.forget();
         self.transport.edited();
         let song = &self.editor.song;
         let is_gone = |held: &Held| song.track(held.track).is_none();
@@ -292,15 +295,21 @@ impl Session {
         let report = self.transport.report();
         let metrics = report.and_then(|report| report.player.metrics);
         let voices = match (report, &self.loaded) {
-            (Some(report), Some(loaded)) => Naming {
-                song,
-                instruments: &loaded.instruments,
-                names: &self.names,
-                held: &self.transport.held,
-                step,
-                is_playing: self.transport.state == State::Playing,
+            (Some(report), Some(loaded)) => {
+                if report.voices.iter().any(|voice| voice.is_busy) {
+                    self.listeners.listen(song, step);
+                }
+                Naming {
+                    song,
+                    instruments: &loaded.instruments,
+                    names: &self.names,
+                    listeners: &self.listeners,
+                    held: &self.transport.held,
+                    step,
+                    is_playing: self.transport.state == State::Playing,
+                }
+                .views(&report.voices, &mut self.heard)
             }
-            .views(&report.voices, &mut self.heard),
             _ => Vec::new(),
         };
         TransportView {

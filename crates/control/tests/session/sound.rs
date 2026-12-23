@@ -150,6 +150,23 @@ fn a_change_of_a_note_not_yet_played_is_played() -> Result<(), String> {
 }
 
 #[test]
+fn a_note_changed_while_it_sounds_has_its_new_name() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    let track = desk.song_with(&json!([note(0, 60, 700)]))?;
+    desk.call("transport.play", &json!({}))?;
+    desk.hear(0.5);
+    assert_eq!(status(&mut desk)?["voices"][0]["key"], 60);
+    let id = desk.call("note.list", &json!({"track": track}))?[0]["id"].take();
+    let changed = json!({"track": track, "notes": [{"id": id, "key": 72}]});
+    desk.call("note.update", &changed)?;
+    desk.hear(0.5);
+    let status = status(&mut desk)?;
+    assert_eq!(status["voices"].as_array().map_or(0, Vec::len), 1);
+    assert_eq!(status["voices"][0]["key"], 72, "{status}");
+    Ok(())
+}
+
+#[test]
 fn a_song_that_repeats_comes_back_to_its_loop() -> Result<(), String> {
     let mut desk = Desk::new()?;
     desk.song_with(&json!([note(0, 60, 20), note(96, 64, 20)]))?;
