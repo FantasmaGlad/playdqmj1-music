@@ -53,10 +53,13 @@ fn answer_all(session: &mut Session) -> Result<(), String> {
         if read.map_err(|err| err.to_string())? == 0 {
             return Ok(());
         }
-        if line.trim().is_empty() {
+        if line.len() > MAX_REQUEST && !line.ends_with('\n') {
+            input.skip_until(b'\n').map_err(|err| err.to_string())?;
+        }
+        if line.trim().is_empty() && line.len() <= MAX_REQUEST {
             continue;
         }
-        let answer = session.request(&line);
+        let answer = session.request(line.trim_end_matches('\n'));
         writeln!(output, "{answer}").map_err(|err| err.to_string())?;
         while session.take_audio().is_some() {}
         while session.take_event().is_some() {}

@@ -34,6 +34,23 @@ fn each_request_has_its_answer_on_a_line() -> Result<(), String> {
 }
 
 #[test]
+fn a_line_too_long_has_one_answer_and_the_next_one_its_own() -> Result<(), String> {
+    const LONGEST: usize = playdqmj1_music_control::MAX_REQUEST;
+    let status = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"rom.status\"}";
+    let of_length = |length: usize| [status, &" ".repeat(length - status.len()), "\n"].concat();
+    let (whole, long) = (of_length(LONGEST), of_length(LONGEST + 90));
+    let output = run(&[], &[&whole, &long, status].concat())?;
+    assert!(output.status.success());
+    let answers = String::from_utf8_lossy(&output.stdout).into_owned();
+    let answers: Vec<&str> = answers.lines().collect();
+    assert_eq!(answers.len(), 3);
+    assert!(answers[0].contains("\"result\""));
+    assert!(answers[1].contains("too large"));
+    assert!(answers[2].contains("\"result\""));
+    Ok(())
+}
+
+#[test]
 fn an_export_is_written_to_its_file() -> Result<(), String> {
     let file = std::env::temp_dir().join(format!("playdqmj1-music-{}.wav", std::process::id()));
     let requests = concat!(
