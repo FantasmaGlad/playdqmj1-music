@@ -118,6 +118,10 @@ impl From<ExtractError> for Fault {
 
 impl From<WavError> for Fault {
     fn from(err: WavError) -> Self {
-        Self::new(Reason::OutOfRange, err.to_string())
+        let reason = match err {
+            WavError::Empty | WavError::TooLong => Reason::OutOfRange,
+            WavError::NoRoom | WavError::Refused => Reason::Unsupported,
+        };
+        Self::new(reason, err.to_string())
     }
 }
