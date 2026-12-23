@@ -227,7 +227,8 @@ function dialogs(text: Text, shortcuts: readonly (readonly [string, string])[]):
 <p>${escape(text.help.positions)}</p>
 ${helpTable(text.help.mouse, gestures)}
 <p>${escape(text.coming)}</p>
-<p><a href="/icons/LICENSE.txt">${escape(text.icons)}</a></p>`;
+<p><a href="/icons/LICENSE.txt">${escape(text.icons)}</a></p>
+<p><a href="/licenses/">${escape(text.licenses)}</a></p>`;
   const banks = labelled(text, "new_bank", select(text, "new_bank", [["", text.create.console]], "boxed"));
   const saving = `${main(text, "export_start", "export")}${button(text, "export_cancel")}${button(text, "export_save", { icon: icon("floppy-disk") })}`;
   return [

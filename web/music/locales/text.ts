@@ -39,6 +39,7 @@ export type Text = {
   cursor: { empty: string; note: string; selected: string };
   coming: string;
   icons: string;
+  licenses: string;
   keys: Readonly<Record<string, string>>;
   help: { title: string; mouse: string; keyboard: string; piano: string; positions: string; gestures: Shortcut[]; keys: Record<HelpKey, string> };
 };

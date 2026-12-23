@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { escape } from "./escape.ts";
 
 type Crate = { name: string; version: string; license: string | null; source: string | null; manifest_path: string };
 
@@ -38,7 +39,7 @@ function licenseFolder({ manifest_path, source }: Crate): string {
 }
 
 function copyLicense(crate: Crate, output: string, apacheText: string): void {
-  const target = join(output, `${crate.name}-${crate.version}`);
+  const target = join(output, FOLDER_OF(crate));
   const source = licenseFolder(crate);
   const files = licenseFiles(source);
   mkdirSync(target, { recursive: true });
@@ -50,6 +51,32 @@ function copyLicense(crate: Crate, output: string, apacheText: string): void {
   copyFileSync(apacheText, join(target, "LICENSE-APACHE"));
 }
 
+const FOLDER_OF = ({ name, version }: Crate): string => `${name}-${version}`;
+
+function licensePage(output: string, crates: readonly Crate[]): string {
+  const row = (title: string, folder: string): string => {
+    const files = readdirSync(join(output, folder)).sort().map((file) => `<a href="${escape(`${folder}/${file}`)}">${escape(file)}</a>`);
+    return `<li>${escape(title)}: ${files.join(", ")}</li>`;
+  };
+  const rows = crates.map((crate) => row(`${crate.name} ${crate.version}, ${crate.license ?? "license in its files"}`, FOLDER_OF(crate)));
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Licenses of the engine modules</title>
+</head>
+<body>
+<h1>Licenses of the engine modules</h1>
+<ul>
+${[...rows, row("Rust standard library", "rust-standard-library")].join("\n")}
+</ul>
+</body>
+</html>
+`;
+}
+
 function collect(root: string, output: string): void {
   const notices = join(run(root, "rustc", ["--print", "sysroot"]).trim(), "share/doc/rust");
   const crates = linkedCrates(root);
@@ -57,7 +84,7 @@ function collect(root: string, output: string): void {
   for (const crate of crates) copyLicense(crate, output, join(notices, "licenses/Apache-2.0.txt"));
   mkdirSync(join(output, "rust-standard-library"));
   copyFileSync(join(notices, "COPYRIGHT-library.html"), join(output, "rust-standard-library/COPYRIGHT-library.html"));
-  writeFileSync(join(output, "crates.tsv"), crates.map(({ name, version, license }) => `${name}\t${version}\t${license}\n`).join(""));
+  writeFileSync(join(output, "index.html"), licensePage(output, crates));
 }
 
 const [root, output] = process.argv.slice(2);

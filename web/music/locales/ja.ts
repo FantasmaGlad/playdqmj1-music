@@ -81,6 +81,7 @@ export const ja: Text = {
   cursor: { empty: "{key}、{bar} 小節、{beat} 拍", note: "{key}、{bar} 小節、{beat} 拍：音符", selected: "選択中の音符：{count}" },
   coming: "今後対応する機能：MIDI ファイルと MIDI キーボード、タッチ操作、ゲーム機のファイル形式、FLAC、Opus、MP3。",
   icons: "アイコン：Phosphor 2.1.1、MIT ライセンス",
+  licenses: "音源エンジンとライブラリのライセンス",
   keys: { Space: "スペース", Up: "上", Down: "下", Left: "左", Right: "右" },
   help: {
     title: "ヘルプ", mouse: "マウス", keyboard: "キーボード", piano: "キーボードのピアノ",

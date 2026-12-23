@@ -84,6 +84,7 @@ export const en: Text = {
   cursor: { empty: "{key}, bar {bar}, beat {beat}", note: "{key}, bar {bar}, beat {beat}: note", selected: "Notes selected: {count}" },
   coming: "Not here yet: MIDI files and keyboards, touch screens, the file format of the console, FLAC, Opus and MP3.",
   icons: "Icons: Phosphor 2.1.1, MIT license",
+  licenses: "Licenses of the sound engine and its libraries",
   keys: { PageUp: "Page Up", PageDown: "Page Down" },
   help: {
     title: "Help", mouse: "Mouse", keyboard: "Keyboard", piano: "Piano on the keyboard",
