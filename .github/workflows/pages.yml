@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check the signature of security.txt
+        run: scripts/check-security-txt.sh
       - name: Read the pinned Node.js
         id: pins
         run: .github/scripts/read-pins.sh >> "$GITHUB_OUTPUT"
@@ -39,8 +41,8 @@ jobs:
         id: addresses
         run: |
           set -euo pipefail
-          if ! changed=$(scripts/changed-addresses.sh dist/music/sitemap.xml); then
-            echo "::warning title=Nothing announced::the published sitemap cannot be read"
+          if ! changed=$(scripts/changed-addresses.sh dist/music); then
+            echo "::warning title=Nothing announced::the published pages cannot be read"
             changed=
           fi
           printf 'changed<<ADDRESSES\n%s\nADDRESSES\n' "$changed" >> "$GITHUB_OUTPUT"
