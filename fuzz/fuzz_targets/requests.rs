@@ -3,6 +3,22 @@
 use libfuzzer_sys::fuzz_target;
 use playdqmj1_music_control::{METHODS, Session};
 
+fn check_saved(session: &mut Session) {
+    const SAVE: &str = r#"{"jsonrpc":"2.0","id":1,"method":"song.save"}"#;
+    let saved = session.request(SAVE);
+    let file = saved.split_once(r#""result":"#).map(|(_, file)| file);
+    let Some(file) = file.and_then(|file| file.strip_suffix('}')) else {
+        panic!("a song is not saved");
+    };
+    let mut other = Session::new();
+    let open = format!(r#"{{"jsonrpc":"2.0","id":1,"method":"song.open","params":{file}}}"#);
+    let opened = other.request(&open);
+    assert!(opened.contains(r#""result""#), "{opened}");
+    assert_eq!(other.request(SAVE), saved);
+    let play = other.request(r#"{"jsonrpc":"2.0","id":1,"method":"transport.play"}"#);
+    assert!(play.contains(r#""result""#), "{play}");
+}
+
 fuzz_target!(|data: &[u8]| {
     let mut session = Session::new();
     let track = r#"{"jsonrpc":"2.0","id":1,"method":"track.add","params":{"name":"","program":0}}"#;
@@ -22,4 +38,5 @@ fuzz_target!(|data: &[u8]| {
         while session.take_audio().is_some() {}
         while session.take_event().is_some() {}
     }
+    check_saved(&mut session);
 });

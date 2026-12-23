@@ -28,3 +28,10 @@ path = "fuzz_targets/requests.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "rom_sounds"
+path = "fuzz_targets/rom_sounds.rs"
+test = false
+doc = false
+bench = false

@@ -1,0 +1,145 @@
+use serde_json::{Value, json};
+
+use crate::cartridge::{Sequence, archive, cartridge};
+use crate::desk::Desk;
+use crate::manual::list;
+
+const SQUARE: &[u8] = &[
+    0xC7, 0, 0x81, 0, 60, 100, 0x81, 0x40, 0x80, 0x81, 0x40, 0xFF,
+];
+const WAVE: &[u8] = &[
+    0xC7, 0, 0x81, 1, 64, 100, 0x81, 0x40, 0x80, 0x81, 0x40, 0xFF,
+];
+const UNREADABLE: &[u8] = &[0xB0, 0, 1, 0, 0xFF];
+
+fn sounds() -> Vec<u8> {
+    archive(&[
+        Sequence {
+            player: 0,
+            bytecode: SQUARE,
+        },
+        Sequence {
+            player: 4,
+            bytecode: WAVE,
+        },
+        Sequence {
+            player: 0,
+            bytecode: UNREADABLE,
+        },
+    ])
+}
+
+fn attached(desk: &mut Desk, rom: &Vec<u8>) -> Value {
+    serde_json::from_str(&desk.session.attach_rom(rom)).unwrap_or_default()
+}
+
+fn playing(id: u32) -> Result<Desk, String> {
+    let mut desk = Desk::new()?;
+    attached(&mut desk, &cartridge(b'P', &sounds()));
+    desk.call("song.open_game", &json!({"id": id}))?;
+    desk.call("transport.play", &json!({}))?;
+    desk.hear(0.3);
+    assert_eq!(voices(&mut desk)?.len(), 1);
+    Ok(desk)
+}
+
+fn voices(desk: &mut Desk) -> Result<Vec<Value>, String> {
+    let status = desk.call("transport.status", &json!({}))?;
+    Ok(list(&status["voices"]).to_vec())
+}
+
+#[test]
+fn a_cartridge_lists_its_songs_and_counts_those_it_cannot_read() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    for (code, region) in [(b'P', "EUR"), (b'E', "USA"), (b'J', "JPN")] {
+        let status = attached(&mut desk, &cartridge(code, &sounds()))["result"].take();
+        let game = format!("AJR{}", char::from(code));
+        let expected = json!({"loaded": true, "region": region, "game_code": game,
+            "songs": 2, "unreadable_songs": 1});
+        assert_eq!(status, expected);
+    }
+    for (kind, ids) in [("music", vec![0]), ("effect", vec![1]), ("all", vec![0, 1])] {
+        let songs = desk.call("rom.songs", &json!({"kind": kind}))?;
+        let found = list(&songs).iter().map(|song| song["id"].as_i64());
+        assert_eq!(found.collect::<Option<Vec<_>>>(), Some(ids), "{kind}");
+    }
+    let bank = json!({"bank": {"source": "rom", "id": 0}});
+    let instruments = desk.call("rom.instruments", &bank)?;
+    let kinds: Vec<&Value> = list(&instruments).iter().map(|its| &its["kind"]).collect();
+    assert_eq!(kinds, ["square", "wave"]);
+    for (id, reason) in [
+        (2, "unsupported"),
+        (3, "unknown_song"),
+        (65_535, "unknown_song"),
+    ] {
+        assert_eq!(desk.reason("song.open_game", &json!({"id": id})), reason);
+    }
+    let absent = json!({"bank": {"source": "rom", "id": 1}});
+    assert_eq!(desk.reason("rom.instruments", &absent), "out_of_range");
+    Ok(())
+}
+
+#[test]
+fn a_refused_cartridge_leaves_the_one_before_and_its_voices() -> Result<(), String> {
+    for id in [0, 1] {
+        let mut desk = playing(id)?;
+        let before = voices(&mut desk)?;
+        assert!(before[0]["track"].is_i64() && before[0]["key"].is_i64());
+        let refused = attached(&mut desk, &vec![0; 4_096]);
+        assert_eq!(refused["error"]["data"]["reason"], "invalid_file");
+        assert_eq!(desk.call("rom.status", &json!({}))?["songs"], 2);
+        attached(&mut desk, &cartridge(b'P', &sounds()));
+        assert_eq!(voices(&mut desk)?, before);
+        let missing = json!({"title": "", "bank": {"source": "rom", "id": 9}});
+        assert_eq!(desk.reason("song.new", &missing), "out_of_range");
+        assert_eq!(voices(&mut desk)?, before);
+        let file = desk.call("song.save", &json!({}))?;
+        desk.call("song.open", &file)?;
+        for voice in voices(&mut desk)? {
+            assert_eq!(
+                (&voice["track"], &voice["key"]),
+                (&Value::Null, &Value::Null)
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_change_that_a_new_cartridge_cannot_play_says_why() -> Result<(), String> {
+    let mut desk = playing(0)?;
+    attached(&mut desk, &cartridge(b'E', &sounds()));
+    desk.hear(0.1);
+    assert_eq!(voices(&mut desk)?.len(), 1);
+    desk.events();
+    desk.call("song.rename", &json!({"title": "b"}))?;
+    let stopped = core::iter::from_fn(|| desk.session.take_event()).last();
+    let stopped: Value = serde_json::from_str(&stopped.unwrap_or_default()).unwrap_or_default();
+    let expected = json!({"state": "stopped", "reason": "no_rom",
+        "message": "the song needs the EUR ROM"});
+    assert_eq!(stopped["params"], expected);
+    assert_eq!(desk.reason("transport.play", &json!({})), "no_rom");
+    assert_eq!(desk.reason("budget.get", &json!({})), "no_rom");
+    let file = desk.call("song.save", &json!({}))?;
+    assert_eq!(desk.reason("song.open", &file), "no_rom");
+    Ok(())
+}
+
+#[test]
+fn a_cartridge_whose_sound_files_overlap_is_refused() -> Result<(), String> {
+    let mut sounds = sounds();
+    let word = |bytes: &[u8], at: usize| {
+        let word = bytes[at..].first_chunk();
+        word.map_or(0, |word| u32::from_le_bytes(*word) as usize)
+    };
+    let table = word(&sounds, 0x20) + 12;
+    for entry in 0..5 {
+        let at = table + entry * 16;
+        let size = (sounds.len() - word(&sounds, at)) as u32;
+        sounds[at + 4..at + 8].copy_from_slice(&size.to_le_bytes());
+    }
+    let refused = attached(&mut Desk::new()?, &cartridge(b'P', &sounds));
+    let message = refused["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.ends_with("its sound files overlap"), "{refused}");
+    Ok(())
+}
