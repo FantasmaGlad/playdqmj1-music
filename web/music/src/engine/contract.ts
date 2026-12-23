@@ -41,6 +41,7 @@ export type Transport = {
   lost_notes: number;
   stolen_voices: number;
   malformed_reports: number;
+  refused_orders: number;
 };
 export type Budget = {
   voices_peak: number;

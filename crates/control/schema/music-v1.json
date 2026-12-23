@@ -216,7 +216,7 @@
         "malformed_reports": {"type": "integer", "minimum": 0},
         "refused_orders": {"type": "integer", "minimum": 0}
       },
-      "required": ["state", "at", "seconds", "volume", "quality", "voices", "lost_notes", "stolen_voices", "malformed_reports"],
+      "required": ["state", "at", "seconds", "volume", "quality", "voices", "lost_notes", "stolen_voices", "malformed_reports", "refused_orders"],
       "additionalProperties": false
     },
     "Export": {
@@ -1095,7 +1095,7 @@
     },
     {
       "name": "transport.play",
-      "help": "Play the song from a step, or from where it waits. Every key and every note that fades is cut.",
+      "help": "Play the song from a step, or from where it waits. Every key and every note that fades is cut, and a note held at this step is struck again.",
       "params": {"type": "object", "properties": {"from": {"type": "integer", "minimum": 0, "maximum": 1048576}}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Transport"},
       "reasons": ["no_rom", "out_of_range", "invalid_file"],
@@ -1131,7 +1131,7 @@
     },
     {
       "name": "transport.seek",
-      "help": "Move to a step. A song that plays goes on from there.",
+      "help": "Move to a step. A song that plays goes on from there, as with transport.play.",
       "params": {
         "type": "object",
         "properties": {"at": {"type": "integer", "minimum": 0, "maximum": 1048576}},
