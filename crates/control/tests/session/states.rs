@@ -1,4 +1,8 @@
+use playdqmj1_audio::AudioQuality;
+use playdqmj1_music_export::{SampleRate, WavExport, WavOptions};
+use playdqmj1_song::live::{VoiceNames, prepare};
 use playdqmj1_song::wire::Message;
+use playdqmj1_song::{Instruments, Song, file};
 use serde_json::{Value, json};
 
 use crate::desk::{Desk, RATE};
@@ -357,6 +361,11 @@ fn notes_are_listed_up_to_the_last_step_and_removed_apart_from_settings() -> Res
     Ok(())
 }
 
+fn song_of(desk: &mut Desk) -> Result<Song, String> {
+    let saved = desk.call("song.save", &json!({}))?["file"].take();
+    file::load(saved.as_str().unwrap_or_default()).map_err(|err| err.to_string())
+}
+
 #[test]
 fn a_file_at_the_rate_of_the_console_sounds_as_the_console() -> Result<(), String> {
     let mut desk = Desk::new()?;
@@ -375,6 +384,30 @@ fn a_file_at_the_rate_of_the_console_sounds_as_the_console() -> Result<(), Strin
     };
     assert_eq!(classic, console);
     assert_ne!(plain, ultra);
+    let song = song_of(&mut desk)?;
+    let heard = |quality| {
+        let options = WavOptions {
+            sample_rate: SampleRate::Console,
+            quality,
+            loops: 1,
+            fade_seconds: 0.0,
+        };
+        let sequence = prepare(
+            &song,
+            0,
+            &Instruments::console(),
+            &mut VoiceNames::default(),
+        );
+        let sequence = sequence.ok().flatten().ok_or("a refused song")?;
+        let export = WavExport::new(&song, sequence, &options);
+        let mut export = export.map_err(|err| err.to_string())?;
+        export.advance(usize::MAX);
+        export
+            .into_bytes()
+            .ok_or_else(|| String::from("no sound file"))
+    };
+    assert_eq!(console, &heard(AudioQuality::Classic)?);
+    assert_ne!(console, &heard(AudioQuality::Ultra)?);
     Ok(())
 }
 
