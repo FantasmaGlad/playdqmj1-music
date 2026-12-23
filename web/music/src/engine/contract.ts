@@ -1,4 +1,4 @@
-export type RomStatus = { loaded: boolean; region: string | null; game_code: string | null; songs: number };
+export type RomStatus = { loaded: boolean; region: string | null; game_code: string | null; songs: number; unreadable_songs: number };
 export type SongKind = "music" | "effect";
 export type GameSong = { id: number; name: string; bank: number; kind: SongKind; tracks: number; notes: number; steps: number; loops: boolean };
 export type Instrument = { program: number; kind: "wave" | "square" | "noise" | "drums" | "split"; low_key: number; high_key: number };
@@ -40,6 +40,7 @@ export type Transport = {
   voices: Voice[];
   lost_notes: number;
   stolen_voices: number;
+  malformed_reports: number;
 };
 export type Budget = {
   voices_peak: number;

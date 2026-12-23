@@ -112,7 +112,7 @@ export class Studio {
 
   private nextId = (): number => ++this.lastId;
   private steps = (): number => Math.max(0, ...this.song.tracks.map(({ steps }) => steps));
-  private status = (): unknown => ({ loaded: this.rom, region: this.rom ? "EUR" : null, game_code: this.rom ? "AJRP" : null, songs: this.rom ? GAME_SONGS.length : 0 });
+  private status = (): unknown => ({ loaded: this.rom, region: this.rom ? "EUR" : null, game_code: this.rom ? "AJRP" : null, songs: this.rom ? GAME_SONGS.length : 0, unreadable_songs: 0 });
 
   private changed<T>(change: () => T): T {
     this.revision += 1;
@@ -293,7 +293,7 @@ export class Studio {
     const playing = state !== "playing" ? [] : this.song.tracks.flatMap((track) =>
       track.muted ? [] : track.list.filter((note) => note.at <= at && at < note.at + note.length).map(({ key, velocity }) => ({ track: track.id, key, level: velocity / 127 })));
     const voices = this.held ? [...playing, { ...this.held, level: 1 }] : playing;
-    return { ...this.transport, seconds: at / STEPS_PER_SECOND, voices: voices.slice(0, 16).map((voice, channel) => ({ channel, ...voice })), lost_notes: 0, stolen_voices: 0 };
+    return { ...this.transport, seconds: at / STEPS_PER_SECOND, voices: voices.slice(0, 16).map((voice, channel) => ({ channel, ...voice })), lost_notes: 0, stolen_voices: 0, malformed_reports: 0 };
   }
 
   private move(change: Partial<Transport>): Transport {
@@ -307,7 +307,10 @@ export class Studio {
     return {
       "transport.play": ({ from }) => this.move({ state: "playing", ...(from !== undefined && { at: from }) }),
       "transport.pause": () => this.move({ state: "paused" }),
-      "transport.stop": () => this.move({ state: "stopped", at: 0 }),
+      "transport.stop": () => {
+        this.held = null;
+        return this.move({ state: "stopped", at: 0 });
+      },
       "transport.seek": ({ at }) => this.move({ at }),
       "transport.set": (change) => this.move(change),
       "transport.status": () => this.sound(),

@@ -13,6 +13,7 @@ import type { Press } from "../src/shortcuts.ts";
 import { SHORTCUTS } from "../src/shortcuts.ts";
 import type { Bench } from "./bench.ts";
 import { gameBench } from "./bench.ts";
+import { faultOfParams } from "./engine/contract.ts";
 
 type Needs = "selection" | "copied" | "edited" | "kept" | "deleting";
 type Commands = readonly [names: string, needs?: Needs];
@@ -245,14 +246,15 @@ test("an answer without a song to open changes nothing", async () => {
 });
 
 test("the ranges that the lane shows are values that the engine takes", () => {
-  type Limits = { name: { const: string }; value?: { minimum: number; maximum: number } };
-  const methods = music.methods as unknown as { name: string; params: { oneOf: { properties: Limits }[] } }[];
+  type Named = { name: { const: string }; value?: unknown };
+  const methods = music.methods as unknown as { name: string; params: { oneOf: { properties: Named }[] } }[];
   const set = methods.find(({ name }) => name === "setting.set")?.params.oneOf ?? [];
-  const limits = new Map(set.flatMap(({ properties: { name, value } }) => (value ? [[name.const, value] as const] : [])));
-  assert.deepEqual([...limits.keys()].sort(), [...SETTING_NAMES].sort());
+  const known = new Set(set.flatMap(({ properties: { name, value } }) => (value ? [name.const] : [])));
+  assert.deepEqual([...known].sort(), [...SETTING_NAMES].sort());
   for (const [name, [low, high]] of Object.entries(SHOWN_RANGES)) {
-    const { minimum, maximum } = limits.get(name) ?? assert.fail(name);
-    assert.ok(minimum <= low && low < high && high <= maximum, name);
+    assert.ok(low < high, name);
+    for (const value of [low, high]) assert.equal(faultOfParams("setting.set", { track: 1, at: 0, name, value }), null, `${name} ${value}`);
+    assert.notEqual(faultOfParams("setting.set", { track: 1, at: 0, name, value: 1 << 20 }), null, name);
   }
   const [slowest, fastest] = SHOWN_RANGES.tempo;
   assert.ok(slowest <= 20 && fastest >= 300);

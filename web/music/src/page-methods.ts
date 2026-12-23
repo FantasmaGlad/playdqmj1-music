@@ -16,7 +16,7 @@ const NOTE = {
 };
 const NOTES = { type: "array", items: NOTE };
 const VIEW = { type: "object", properties: VIEW_RULES, additionalProperties: false };
-const ROM = { type: "object", properties: { loaded: { type: "boolean" }, region: {}, game_code: {}, songs: { type: "integer" } } };
+const ROM = { type: "object", properties: { loaded: { type: "boolean" }, region: {}, game_code: {}, songs: { type: "integer" }, unreadable_songs: { type: "integer" } } };
 const SAVED = { type: "object", properties: { name: { type: "string" }, bytes: { type: "integer" } } };
 const KEPT = { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, state: { enum: ["ready", "no_rom", "unreadable"] } } };
 const KEPT_ID = { type: "object", properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false };

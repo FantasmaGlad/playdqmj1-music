@@ -17,7 +17,7 @@ export type KeptSong = { readonly id: string; readonly title: string; readonly s
 export type Keeping = { readonly songs: readonly KeptSong[]; readonly failure: string | null };
 const NEW_SONG: Opening = { from: "new", lost: 0 };
 
-const NO_ROM: RomStatus = { loaded: false, region: null, game_code: null, songs: 0 };
+const NO_ROM: RomStatus = { loaded: false, region: null, game_code: null, songs: 0, unreadable_songs: 0 };
 const NO_EXPORT: ExportStatus = { state: "idle", progress: 0, bytes: 0 };
 
 export class Model {
