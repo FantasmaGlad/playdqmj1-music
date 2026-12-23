@@ -13,7 +13,7 @@ use crate::fault::{Fault, Reason};
 use crate::game::{GameSounds, RomSource};
 use crate::methods;
 use crate::rpc;
-use crate::transport::{Start, State, Transport};
+use crate::transport::{Held, Start, State, Transport};
 use crate::view::{ExportView, RomStatus, TransportView};
 use crate::voices::{Memory, Naming};
 
@@ -112,7 +112,10 @@ impl Session {
             && let Err(fault) = self.play_from(start)
         {
             self.stop_song();
-            self.notify("transport.changed", &json!({"reason": fault.message}));
+            let state = self.transport.state.id();
+            let reason = fault.reason.map(Reason::id);
+            let stopped = json!({"state": state, "reason": reason, "message": fault.message});
+            self.notify("transport.changed", &stopped);
         }
         self.outbox.pop_front()
     }
@@ -143,6 +146,9 @@ impl Session {
     fn edited(&mut self) {
         self.pace = Pace::new(&self.editor.song, 0);
         self.transport.edited();
+        let song = &self.editor.song;
+        let is_gone = |held: &Held| song.track(held.track).is_none();
+        self.outbox.extend(self.transport.silence(is_gone));
         self.song_changed();
     }
 
@@ -163,7 +169,7 @@ impl Session {
 
     pub(crate) fn replace(&mut self, song: Song) -> Result<(), Fault> {
         self.load(song.bank)?;
-        self.stop_song();
+        self.stop_all();
         let revision = self.editor.revision() + 1;
         self.editor = Editor::at(song, revision);
         self.names.retire();
@@ -234,6 +240,11 @@ impl Session {
         }
     }
 
+    pub(crate) fn stop_all(&mut self) {
+        self.stop_song();
+        self.outbox.extend(self.transport.silence(|_| true));
+    }
+
     pub(crate) fn preview(&mut self, track: u32, key: u8, velocity: u8) -> Result<(), Fault> {
         self.load(self.editor.song.bank)?;
         let step = self.transport.step();
@@ -255,13 +266,13 @@ impl Session {
             (slot, key, velocity),
             &loaded.instruments,
         )?;
-        if let Some(sequence) = sequence {
-            if !core::mem::replace(&mut self.is_awake, true) {
-                self.outbox.extend(self.transport.settings());
-            }
-            let play = playdqmj1_audio::AudioCommand::Play(std::sync::Arc::new(sequence));
-            self.send([Message::Audio(play)]);
+        let sequence = sequence
+            .ok_or_else(|| Fault::new(Reason::Unsupported, "the synthesizer refuses the key"))?;
+        if !core::mem::replace(&mut self.is_awake, true) {
+            self.outbox.extend(self.transport.settings());
         }
+        let play = playdqmj1_audio::AudioCommand::Play(std::sync::Arc::new(sequence));
+        self.send([Message::Audio(play)]);
         Ok(())
     }
 

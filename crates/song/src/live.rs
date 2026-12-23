@@ -6,9 +6,10 @@ use playdqmj1_audio::prepared::{NOISE_KIND, PSG_KIND, Region, SequenceParts, Sum
 use crate::bank::Instruments;
 use crate::chase::Chase;
 use crate::compile::{CompileError, Programs, compile};
+use crate::pace::DEFAULT_TEMPO;
 use crate::repeat::place_of;
-use crate::setting::{Name, Value};
-use crate::song::{Event, HIGHEST_KEY, Kind, Note, Song, Track};
+use crate::setting::{NOT_IMPOSED, Name, Value};
+use crate::song::{Event, HIGHEST_KEY, Kind, Note, STEPS_PER_QUARTER, Song, Track};
 
 pub const PREVIEWS: u8 = 8;
 pub const FIRST_PREVIEW_PLAYER: u8 = 16;
@@ -16,7 +17,9 @@ const UNNAMED: u16 = PREVIEWS as u16;
 const FIRST_NAMED: u16 = UNNAMED + 1;
 const MAX_NAMED: usize = 16_384;
 const PREVIEW_PRIORITY: u8 = 127;
-const PREVIEW_STEPS: u32 = 1 << 19;
+const SLOWEST_PREVIEW_RELEASE: i32 = 24;
+pub const PREVIEW_SECONDS: u32 = 60;
+const PREVIEW_STEPS: u32 = PREVIEW_SECONDS * DEFAULT_TEMPO.unsigned_abs() * STEPS_PER_QUARTER / 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct VoiceName {
@@ -205,6 +208,15 @@ pub fn prepare(
     Ok(encode(summary, programs, waves, &bytecode))
 }
 
+const fn shortened(name: Name, value: Value) -> Value {
+    match (name, value) {
+        (Name::Release, Value::Fixed(..SLOWEST_PREVIEW_RELEASE)) => {
+            Value::Fixed(SLOWEST_PREVIEW_RELEASE)
+        }
+        _ => value,
+    }
+}
+
 pub fn preview(
     song: &Song,
     track: &Track,
@@ -230,7 +242,10 @@ pub fn preview(
     let event = |kind| Event { id: 0, at: 0, kind };
     chase.apply(&event(program_zero));
     let settings = chase.of_the_track();
-    let settings = settings.map(|(name, value)| event(Kind::Setting { name, value }));
+    let settings = settings.map(|(name, value)| {
+        let value = shortened(name, value);
+        event(Kind::Setting { name, value })
+    });
     let mut held = track.clone();
     held.events = settings.chain([event(note)]).collect();
     held.head.muted = false;
@@ -240,7 +255,11 @@ pub fn preview(
     alone.tracks.push(held);
     let bytecode = compile(&alone, 0, &mut crate::compile::OwnPrograms)?;
     let mut waves = Waves::default();
-    let region = region_of(instruments, &mut waves, program, sounding, |_| slot.into());
+    let mut region = region_of(instruments, &mut waves, program, sounding, |_| slot.into());
+    if let Some(region) = &mut region {
+        let release = i32::from(region.patch.release) % NOT_IMPOSED;
+        region.patch.release = release.max(SLOWEST_PREVIEW_RELEASE) as u8;
+    }
     let summary = summary_of(song, FIRST_PREVIEW_PLAYER + slot, PREVIEW_PRIORITY);
     let programs = vec![region.into_iter().collect()];
     Ok(encode(summary, programs, waves, &bytecode))

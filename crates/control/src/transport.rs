@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use playdqmj1_audio::{AudioCommand, AudioQuality, MasterVolume, PreparedSequence};
-use playdqmj1_song::live::PREVIEWS;
-use playdqmj1_song::wire::{Message, StudioReport};
+use playdqmj1_song::live::{FIRST_PREVIEW_PLAYER, PREVIEWS};
+use playdqmj1_song::wire::{FRAMES_TO_SILENCE, Message, StudioReport};
 use playdqmj1_song::{FrameClock, Pace, Song};
 
 const SWAPS_PER_SECOND: u32 = 10;
@@ -35,6 +35,7 @@ struct Run {
 pub struct Held {
     pub track: u32,
     pub key: u8,
+    pub sounds: bool,
     order: u32,
 }
 
@@ -189,11 +190,16 @@ impl Transport {
         let slot = slot.or_else(|| self.held.iter().position(Option::is_none));
         let oldest = || {
             let held = self.held.iter().enumerate();
-            let oldest = held.min_by_key(|(_, held)| held.map_or(0, |held| held.order));
+            let oldest = held.min_by_key(|(_, held)| held.map(|held| (held.sounds, held.order)));
             oldest.map_or(0, |(slot, _)| slot)
         };
         let slot = slot.unwrap_or_else(oldest);
-        self.held[slot] = Some(Held { track, key, order });
+        self.held[slot] = Some(Held {
+            track,
+            key,
+            sounds: true,
+            order,
+        });
         slot as u8
     }
 
@@ -203,6 +209,19 @@ impl Transport {
         let (slot, held) = held.find(|(_, held)| is_it(held))?;
         *held = None;
         Some(slot as u8)
+    }
+
+    pub fn silence(&mut self, goes: impl Fn(&Held) -> bool) -> Vec<Message> {
+        let players = (FIRST_PREVIEW_PLAYER..).zip(&mut self.held);
+        let stops = players.filter_map(|(player, held)| {
+            let held = held.as_mut().filter(|held| held.sounds && goes(held))?;
+            held.sounds = false;
+            Some(Message::Audio(AudioCommand::Stop {
+                player,
+                frames: FRAMES_TO_SILENCE,
+            }))
+        });
+        stops.collect()
     }
 
     pub fn settings(&self) -> [Message; 2] {

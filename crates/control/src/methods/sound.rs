@@ -51,7 +51,7 @@ pub fn pause(session: &mut Session, params: Value) -> Result<Value, Fault> {
 
 pub fn stop(session: &mut Session, params: Value) -> Result<Value, Fault> {
     let Nothing {} = read(params)?;
-    session.stop_song();
+    session.stop_all();
     session.transport_changed();
     view(session)
 }
@@ -96,14 +96,18 @@ pub fn preview(session: &mut Session, params: Value) -> Result<Value, Fault> {
     let track = identifier(track);
     let key = within("key", key, (0, i64::from(HIGHEST_KEY)))?;
     let velocity: u8 = within("velocity", velocity, (0, 127))?;
-    track_of(&session.editor.song, track)?;
-    if velocity > 0 {
-        session.preview(track, key, velocity)?;
-    } else if let Some(slot) = session.transport.release(track, key) {
+    if velocity == 0
+        && let Some(slot) = session.transport.release(track, key)
+    {
         session.send([Message::Audio(AudioCommand::Stop {
             player: FIRST_PREVIEW_PLAYER + slot,
             frames: 0,
         })]);
+        return Ok(json!({}));
+    }
+    track_of(&session.editor.song, track)?;
+    if velocity > 0 {
+        session.preview(track, key, velocity)?;
     }
     Ok(json!({}))
 }

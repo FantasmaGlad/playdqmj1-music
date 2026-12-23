@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use playdqmj1_audio::{AudioCommand, AudioPlayer, OutputReport, PreparedSequence};
-use playdqmj1_song::wire::{Message, SONG_PLAYER, StudioReport, voices_of};
+use playdqmj1_song::wire::{FRAMES_TO_SILENCE, Message, SONG_PLAYER, StudioReport, voices_of};
 
 #[derive(Debug)]
 struct Pending {
@@ -61,7 +61,7 @@ impl SongPlayer {
                 self.end();
                 self.command(AudioCommand::Stop {
                     player: SONG_PLAYER,
-                    frames: 0,
+                    frames: FRAMES_TO_SILENCE,
                 });
             }
             Message::Audio(command) => self.command(command),

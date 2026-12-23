@@ -100,7 +100,7 @@ impl Naming<'_> {
         for track in tracks.filter(|track| self.song.is_heard(track)) {
             self.sounding(track, &mut found);
         }
-        for held in self.held.iter().flatten() {
+        for held in self.held.iter().flatten().filter(|held| held.sounds) {
             let Some((name, chase, program)) = self.held_name(*held) else {
                 continue;
             };
@@ -115,7 +115,7 @@ impl Naming<'_> {
             return match self.names.voice(wave)? {
                 Voice::Named(name) => self.song.track(name.track).map(|_| name),
                 Voice::Preview(slot) => {
-                    let held = (*self.held.get(usize::from(slot))?)?;
+                    let held = (*self.held.get(usize::from(slot))?).filter(|held| held.sounds)?;
                     self.held_name(held).map(|(name, _, _)| name)
                 }
             };

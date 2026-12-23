@@ -13,6 +13,7 @@ const VOICES_AT: usize = ENDED_AT + 2;
 const VOICE_WORDS: usize = 3;
 pub const STUDIO_REPORT_WORDS: usize = VOICES_AT + CHANNELS * VOICE_WORDS;
 pub const SONG_PLAYER: u8 = 0;
+pub const FRAMES_TO_SILENCE: u16 = 1;
 const NEVER: u64 = u64::MAX;
 const NO_WAVE: u32 = 0xFFFF;
 const BUSY: u32 = 1;
