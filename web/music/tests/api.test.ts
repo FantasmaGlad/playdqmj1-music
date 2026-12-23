@@ -40,6 +40,14 @@ test("the view refuses an unknown field and a value out of range", async () => {
   assert.equal(model.view, before);
 });
 
+test("a command of the page refuses a parameter that its contract does not name", async () => {
+  const { api } = await bench();
+  for (const method of Object.keys(pageMethods({} as never))) {
+    await assert.rejects(api.request({ method, params: { nonsense: 1 } }), refused("unsupported"), method);
+    await assert.rejects(api.request({ method, params: { toString: 1 } }), refused("unsupported"), method);
+  }
+});
+
 test("a program holds copies: what it changes in them changes nothing in the page", async () => {
   const { api, model } = await gameBench();
   const notes = model.notesOf(model.track?.id ?? -1);

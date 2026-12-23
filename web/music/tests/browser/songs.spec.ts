@@ -156,6 +156,7 @@ const REFUSALS: readonly (readonly [name: string, refuse: () => void, cause: str
     };
     IDBTransaction.prototype.commit = () => undefined;
   }, "gave up a change"],
+  ["never answers", () => { IDBFactory.prototype.open = () => new EventTarget() as IDBOpenDBRequest; }, "the browser storage does not answer"],
   ["does not open", () => { IDBFactory.prototype.open = () => { throw new DOMException("not allowed", "SecurityError"); }; }, "SecurityError: not allowed"],
 ];
 
@@ -165,7 +166,7 @@ for (const [name, refuse, cause] of REFUSALS) {
     await studio.open();
     await studio.page.locator("#title").fill("AT RISK");
     await studio.page.keyboard.press("Enter");
-    await expect(studio.kept).toContainText("This browser cannot keep your song");
+    await expect(studio.kept).toContainText("This browser cannot keep your song", { timeout: 10_000 });
     await expect(studio.kept).toContainText(cause);
     const asked = studio.page.waitForEvent("dialog");
     await studio.page.close({ runBeforeUnload: true });

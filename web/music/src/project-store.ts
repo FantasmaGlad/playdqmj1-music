@@ -2,6 +2,7 @@ import type { StoredProject } from "./autosave.ts";
 
 const DATABASE = "playdqmj1-music";
 const STORE = "projects";
+const ANSWER_WITHIN_MS = 5_000;
 
 export type StoredEntry = { readonly id: string; readonly value: unknown };
 
@@ -17,6 +18,16 @@ function completed(transaction: IDBTransaction): Promise<void> {
     transaction.addEventListener("complete", () => resolve());
     transaction.addEventListener("abort", () => reject(transaction.error ?? new Error("the browser storage gave up a change")));
   });
+}
+
+async function inTime<T>(work: Promise<T>): Promise<T> {
+  const { promise, reject } = Promise.withResolvers<never>();
+  const timer = setTimeout(() => reject(new Error("the browser storage does not answer")), ANSWER_WITHIN_MS);
+  try {
+    return await Promise.race([work, promise]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export class ProjectStore {
@@ -44,7 +55,11 @@ export class ProjectStore {
     await this.ask("readwrite", (store) => store.delete(id));
   }
 
-  private async ask<T>(mode: IDBTransactionMode, make: (store: IDBObjectStore) => T): Promise<T> {
+  private ask<T>(mode: IDBTransactionMode, make: (store: IDBObjectStore) => T): Promise<T> {
+    return inTime(this.answer(mode, make));
+  }
+
+  private async answer<T>(mode: IDBTransactionMode, make: (store: IDBObjectStore) => T): Promise<T> {
     this.database ??= this.open();
     const transaction = (await this.database).transaction(STORE, mode);
     const done = completed(transaction);

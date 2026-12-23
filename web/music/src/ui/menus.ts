@@ -37,6 +37,10 @@ export class Menus {
     root.addEventListener("keydown", (event) => this.pressed(event));
   }
 
+  hideOld(): void {
+    if (this.open && this.panels.get(this.shown()) !== this.open.panel) this.hide(this.open);
+  }
+
   refresh(): void {
     const panel = this.panels.get(this.shown()) ?? null;
     const opener = this.root.querySelector<HTMLElement>('.opener[aria-expanded="true"]');

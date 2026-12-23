@@ -171,6 +171,7 @@ test("a stored song that cannot be read is left whole, offered as a file, and do
     (project) => ({ ...project, file: "later format" }),
     (project) => ({ ...project, opening: { from: "later", lost: 0 } }),
     ({ title, file }) => ({ title, song: file }),
+    () => null,
   ];
   for (const damage of damages) {
     const browser = new FakeBrowser();
@@ -189,6 +190,60 @@ test("a stored song that cannot be read is left whole, offered as a file, and do
     assert.ok((await made.downloads[0]?.blob.text())?.length);
     assert.equal(made.model.song?.title, "Good");
   }
+});
+
+test("a reading that fails holds no song back, here or in another tab", async (context) => {
+  quiet(context);
+  const browser = new FakeBrowser();
+  await closed(browser, "Mine");
+  const tab = browser.tab();
+  let left = 1;
+  const read = async (id: string): Promise<unknown> => {
+    if (left > 0) throw new Error(`refused ${left--}`);
+    return tab.store.read(id);
+  };
+  const made = await bench({ ...tab, store: { ...tab.store, read } });
+  await made.autosave.resume();
+  assert.deepEqual([made.model.keeping.failure, kept(made)], ["refused 1", ["Mine ready"]]);
+  const other = await visit(browser);
+  assert.equal(other.model.song?.title, "Mine");
+  for (const method of ["project.open", "project.delete"]) {
+    const third = new FakeBrowser();
+    await closed(third, "Mine");
+    const holder = third.tab();
+    const fail = async (): Promise<never> => { throw new Error("refused"); };
+    const failing = await bench({ ...holder, store: { ...holder.store, ...(method === "project.open" ? { read: fail } : { remove: fail }) } });
+    await rename(failing, "Next");
+    await failing.autosave.resume();
+    await assert.rejects(failing.api.request({ method, params: { id: failing.model.keeping.songs[0]?.id } }), /refused/);
+    assert.equal((await visit(third)).model.song?.title, "Mine");
+  }
+});
+
+test("a list that could not be read is read again once the storage works", async (context) => {
+  const pause = quiet(context);
+  const browser = new FakeBrowser();
+  await closed(browser, "Mine");
+  const made = await bench(browser.tab());
+  browser.refusal = new Error("refused");
+  await made.autosave.resume();
+  assert.deepEqual([made.model.keeping.failure, kept(made)], ["refused", []]);
+  browser.refusal = null;
+  await rename(made, "Next");
+  await pause();
+  assert.deepEqual([made.model.keeping.failure, kept(made)], [null, ["Mine ready"]]);
+});
+
+test("a program that changes the list it was given changes nothing in the page", async () => {
+  const browser = new FakeBrowser();
+  await closed(browser, "Mine");
+  const made = await bench(browser.tab());
+  await rename(made, "Next");
+  const songs = await made.api.request<{ id: string; title: string }[]>({ method: "project.list" });
+  Object.assign(songs[0] ?? {}, { id: "other", title: "evil" });
+  songs.length = 0;
+  assert.deepEqual(kept(made), ["Mine ready"]);
+  assert.ok(browser.records.has(made.model.keeping.songs[0]?.id ?? ""));
 });
 
 test("a song that needs the ROM waits for it", async (context) => {

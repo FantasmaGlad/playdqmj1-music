@@ -4,7 +4,7 @@ import type { Session } from "./engine/session.ts";
 
 export type PageMethod = {
   readonly help: string;
-  readonly params: object;
+  readonly params: { readonly type: string; readonly properties: object; readonly required?: readonly string[]; readonly additionalProperties?: boolean };
   readonly result: object;
   readonly example: Record<string, unknown>;
   run(params: Record<string, unknown>): unknown;
@@ -28,11 +28,16 @@ function checkedCall(value: unknown): Required<Call> {
   return { method, params };
 }
 
+function onlyKnown(name: string, { params: { properties } }: PageMethod, given: Record<string, unknown>): void {
+  for (const each of Object.keys(given)) if (!Object.hasOwn(properties, each)) throw new RequestError(-32602, `${name} takes no ${each}`, "unsupported");
+}
+
 export function pageApi(session: Session, methods: PageMethods, events: ApiEvents): Api {
   const request = async <T>(value: Call): Promise<T> => {
     const { method, params } = checkedCall(value);
     events.before(method);
     const page = Object.hasOwn(methods, method) ? methods[method] : undefined;
+    if (page) onlyKnown(method, page, params);
     const result = page ? await page.run(params) : session.request(Object.keys(params).length === 0 ? { method } : { method, params });
     events.after(method);
     return result as T;

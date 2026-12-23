@@ -57,6 +57,7 @@ export class Autosave {
   private untouched: number | null = null;
   private left: StoredProject | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private unlisted = false;
 
   constructor(session: Session, model: Model, parts: AutosaveParts) {
     this.session = session;
@@ -96,13 +97,14 @@ export class Autosave {
 
   async resume(): Promise<void> {
     try {
-      const entries = await this.entries();
-      for (const { id } of entries.sort(byInterest(this.last))) {
-        if (this.touched() || (await this.resumed(id, id === this.last ? OWN_LOCK_WAIT_MS : 0))) break;
-      }
-      for (const { id, project } of entries) if (project?.unsaved === false && !this.refused.has(id)) await this.tidy(id);
+      await this.takeBack(await this.entries());
+    } catch (error) {
+      this.fail(error);
+    }
+    try {
       await this.refresh();
     } catch (error) {
+      this.unlisted = true;
       this.fail(error);
     }
   }
@@ -122,6 +124,7 @@ export class Autosave {
       return project?.unsaved === false && state === "ready" ? [] : [{ id, title: project?.title ?? "", state }];
     });
     const known = new Set(this.model.keeping.songs.map(({ id }) => id));
+    this.unlisted = false;
     this.model.setKeeping({ songs }, songs.some(({ id }) => !known.has(id)));
     return songs;
   }
@@ -148,7 +151,7 @@ export class Autosave {
   async file(id: string): Promise<{ title: string; file: string }> {
     const value = await this.read(id);
     if (value === undefined) throw absent();
-    const { title, file } = value as Partial<StoredProject>;
+    const { title, file } = (value ?? {}) as Partial<StoredProject>;
     return { title: typeof title === "string" ? title : "", file: typeof file === "string" ? file : JSON.stringify(value) };
   }
 
@@ -210,30 +213,43 @@ export class Autosave {
 
   private async drop(id: string): Promise<void> {
     this.unwritten.delete(id);
-    await this.parts.store.remove(id);
-    await this.parts.locks.release(id);
+    try {
+      await this.parts.store.remove(id);
+    } finally {
+      await this.giveBack(id);
+    }
+  }
+
+  private async takeBack(entries: Entry[]): Promise<void> {
+    for (const { id } of entries.sort(byInterest(this.last))) {
+      if (this.touched() || (await this.resumed(id, id === this.last ? OWN_LOCK_WAIT_MS : 0))) break;
+    }
+    for (const { id, project } of entries) if (project?.unsaved === false && !this.refused.has(id)) await this.tidy(id);
   }
 
   private async resumed(id: string, patience: number): Promise<boolean> {
     if (!(await this.parts.locks.claim(id, patience))) return false;
-    const project = projectOf(await this.read(id));
-    if (project && !this.touched()) {
-      try {
-        this.show(id, project);
-        return true;
-      } catch (error) {
-        if (!(error instanceof RequestError)) throw error;
-        console.warn(describe(error));
-      }
+    try {
+      const project = projectOf(await this.read(id));
+      if (!project || this.touched()) return false;
+      this.show(id, project);
+      return true;
+    } catch (error) {
+      if (!(error instanceof RequestError)) throw error;
+      console.warn(describe(error));
+      return error.reason === "no_rom";
+    } finally {
+      await this.giveBack(id);
     }
-    await this.giveBack(id);
-    return this.refused.get(id) === "no_rom";
   }
 
   private async tidy(id: string): Promise<void> {
     if (id === this.id || !(await this.parts.locks.claim(id, 0))) return;
-    if (projectOf(await this.read(id))?.unsaved === false) await this.parts.store.remove(id);
-    await this.giveBack(id);
+    try {
+      if (projectOf(await this.read(id))?.unsaved === false) await this.parts.store.remove(id);
+    } finally {
+      await this.giveBack(id);
+    }
   }
 
   private async take(id: string): Promise<void> {
@@ -258,7 +274,9 @@ export class Autosave {
   private async flush(): Promise<void> {
     try {
       await Promise.all([...this.unwritten].map(([id, project]) => this.write(id, project)));
-      if (this.unwritten.size === 0) this.model.setKeeping({ failure: null });
+      if (this.unwritten.size > 0) return;
+      this.model.setKeeping({ failure: null });
+      if (this.unlisted) await this.refresh();
     } catch (error) {
       this.fail(error);
     }

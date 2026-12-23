@@ -4,7 +4,7 @@ import type { RomStatus } from "../src/engine/contract.ts";
 import { RequestError } from "../src/engine/contract.ts";
 import { Session } from "../src/engine/session.ts";
 import { readRom } from "../src/rom/bytes.ts";
-import { RomLoader } from "../src/rom/loader.ts";
+import { RomLoader, Superseded } from "../src/rom/loader.ts";
 import { isRomRequest, MAX_ROM_BYTES } from "../src/rom/protocol.ts";
 import { Studio } from "./engine/studio.ts";
 
@@ -44,6 +44,17 @@ test("of two ROMs chosen in a row, the last one stays whichever is read first", 
   assert.deepEqual(said, ["reading", "reading", "opened EUR", "read"]);
 });
 
+test("a ROM forgotten while another one is read leaves neither", async () => {
+  const { promise, resolve } = Promise.withResolvers<ArrayBuffer>();
+  const kept: Blob[] = [];
+  const { loader, attached, said } = loaded({ keep: async (file) => void kept.push(file) });
+  const opening = loader.open(blobOf(8, promise));
+  await loader.forget();
+  resolve(bytesOf("FAKE ONE"));
+  await assert.rejects(opening, Superseded);
+  assert.deepEqual([attached, kept, said], [[], [], ["reading", "read", "forgotten"]]);
+});
+
 test("the copy of the last visit does not replace the ROM chosen meanwhile", async () => {
   const { promise, resolve } = Promise.withResolvers<Uint8Array>();
   const { loader, attached } = loaded({ openCached: () => promise });
@@ -61,10 +72,10 @@ test("a ROM that the browser cannot keep, or give back, or forget, is told", asy
   await loader.open(new Blob(["FAKE ROM"]));
   await Promise.resolve();
   await assert.rejects(loader.forget(), /no space/);
-  assert.deepEqual(said, ["reading", "stored failed: Error: no space", "read", "reading", "opened EUR", "read", "not kept: Error: no space"]);
+  assert.deepEqual(said, ["reading", "stored failed: Error: no space", "read", "reading", "opened EUR", "read", "not kept: Error: no space", "read"]);
   const working = loaded({});
   await working.loader.forget();
-  assert.deepEqual(working.said, ["forgotten"]);
+  assert.deepEqual(working.said, ["read", "forgotten"]);
 });
 
 test("a file larger than any ROM is refused before it is read", async () => {

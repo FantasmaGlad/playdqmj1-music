@@ -146,7 +146,7 @@ const projectMethods = (projects: Projects, files: Files): PageMethods => ({
     params: NOTHING,
     result: { type: "array", items: KEPT },
     example: {},
-    run: () => projects.refresh(),
+    run: async () => (await projects.refresh()).map((song) => ({ ...song })),
   },
   "project.open": {
     help: "Open a kept song in this tab. A song with changes that it replaces is kept.",

@@ -12,6 +12,12 @@ export type RomEvents = {
   forgotten(): void;
 };
 
+export class Superseded extends RequestError {
+  constructor() {
+    super(-32000, "another choice was made since", "busy");
+  }
+}
+
 export class RomLoader {
   private readonly session: Session;
   private readonly store: Pick<RomClient, "openCached" | "keep" | "discard">;
@@ -42,7 +48,7 @@ export class RomLoader {
     this.events.reading(true);
     try {
       const bytes = await readRom(file);
-      if (turn !== this.turn) throw new RequestError(-32000, "another ROM was chosen since", "busy");
+      if (turn !== this.turn) throw new Superseded();
       const rom = this.session.attachRom(bytes);
       this.events.opened(rom);
       void this.store.keep(file).catch((error: unknown) => this.events.notKept(error));
@@ -53,6 +59,8 @@ export class RomLoader {
   }
 
   async forget(): Promise<void> {
+    this.turn += 1;
+    this.events.reading(false);
     await this.store.discard();
     this.events.forgotten();
   }

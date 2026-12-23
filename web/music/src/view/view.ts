@@ -141,7 +141,6 @@ function accepts(rule: Rule, value: unknown): boolean {
 
 export function checkedView(params: Record<string, unknown>): Partial<View> {
   for (const [name, value] of Object.entries(params)) {
-    if (!Object.hasOwn(VIEW_RULES, name)) throw new RequestError(-32602, `${name} is not a field of the view`, "unsupported");
     if (!accepts(VIEW_RULES[name as keyof View], value)) throw new RequestError(-32602, `${name} is out of range`, "out_of_range");
   }
   const view = params as Partial<View>;

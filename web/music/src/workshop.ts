@@ -19,7 +19,7 @@ import { pageMethods } from "./page-methods.ts";
 import { ProjectLocks, tabMemory } from "./project-locks.ts";
 import { ProjectStore } from "./project-store.ts";
 import { RomClient } from "./rom/client.ts";
-import { RomLoader } from "./rom/loader.ts";
+import { RomLoader, Superseded } from "./rom/loader.ts";
 import { describe } from "./rom/protocol.ts";
 import { Stage } from "./stage.ts";
 import { Controls } from "./ui/controls.ts";
@@ -152,7 +152,7 @@ export class Workshop {
 
   run(work: Promise<unknown>): void {
     work.catch((error: unknown) => {
-      this.say(errorText(this.text, error));
+      if (!(error instanceof Superseded)) this.say(errorText(this.text, error));
       this.frame.mark("song", "view");
     });
   }
@@ -201,6 +201,8 @@ export class Workshop {
     const { frame, model, text } = this;
     const run = (work: Promise<unknown>): void => this.run(work);
     const controls = new Controls(root, this.context, run);
+    const menus = new Menus(root, () => model.view.menu, () => run(setView(this.context, { menu: "none" })));
+    frame.on(["view"], () => menus.hideOld());
     const songs = new SongList(root, model, text);
     const tracks = new TrackList(root, model, text, (renaming) => run(setView(this.context, { renaming })));
     const player = new PlayerPanel(root, model, text);
@@ -232,7 +234,6 @@ export class Workshop {
       dialogs.refresh(model.view.dialog);
     });
     frame.on(["rom", "song", "view", "transport", "export", "songs", "kept"], () => controls.refresh());
-    const menus = new Menus(root, () => model.view.menu, () => run(setView(this.context, { menu: "none" })));
     frame.on(["view"], () => menus.refresh());
     this.stage.watch(frame, this.context, run);
   }
