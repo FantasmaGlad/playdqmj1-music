@@ -16,7 +16,7 @@ license = "MIT"
 repository = "https://github.com/FantasmaGlad/playdqmj1-studio"
 
 [workspace.dependencies]
-playdqmj1-audio = { version = "0.1.0", git = "https://github.com/FantasmaGlad/playdqmj1-client", rev = "8c894903df972f9f9de9f55cf99a8531f6798ad5" }
+playdqmj1-audio = { version = "0.1.0", git = "https://github.com/FantasmaGlad/playdqmj1-client", rev = "2b2ff3de512f76699510e3009039090b18a4a926" }
 playdqmj1-core = { version = "0.1.0", git = "https://github.com/FantasmaGlad/playdqmj1-core", rev = "1610bcfd31432609b3d6c1875f5a714d583d2c1c" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
