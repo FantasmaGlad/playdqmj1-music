@@ -28,6 +28,14 @@ fn a_request_that_is_not_json_rpc_is_answered_with_an_error() -> Result<(), Stri
             r#"{"jsonrpc":"2.0","id":1,"method":"track.add","params":{"name":"a"}}"#,
             -32_602,
         ),
+        (
+            r#"{"jsonrpc":"2.0","id":1,"method":"song.loop","params":{}}"#,
+            -32_602,
+        ),
+        (
+            r#"{"jsonrpc":"2.0","id":1,"method":"song.loop","params":{"steps":96}}"#,
+            -32_602,
+        ),
         (r#"{"jsonrpc":"2.0","id":1,"method":"song.get"}"#, 0),
     ] {
         assert_eq!(code(&desk.session.request(request)), expected, "{request}");
@@ -107,6 +115,21 @@ fn a_refusal_names_its_reason_and_changes_nothing() -> Result<(), String> {
         );
     }
     assert_eq!(desk.call("song.get", &json!({}))?, before);
+    Ok(())
+}
+
+#[test]
+fn a_loop_without_a_start_is_refused_and_a_null_one_is_removed() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    desk.song_with(&json!([{"at": 0, "key": 60, "velocity": 1, "length": 96}]))?;
+    let looped = desk.call("song.loop", &json!({"start": 48}))?;
+    assert_eq!(looped["tracks"][0]["loop_start"], 48);
+    for params in [json!({}), json!({"steps": 96})] {
+        assert_eq!(desk.ask("song.loop", &params)["error"]["code"], -32_602);
+        assert_eq!(desk.call("song.get", &json!({}))?, looped);
+    }
+    let straight = desk.call("song.loop", &json!({"start": null}))?;
+    assert_eq!(straight["tracks"][0]["loop_start"], Value::Null);
     Ok(())
 }
 

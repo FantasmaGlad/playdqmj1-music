@@ -3,7 +3,7 @@ use playdqmj1_song::{Editor, LoopStart, Player, Song};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::parameters::{Given, Nothing, STEPS, read, some_within, within};
+use super::parameters::{Nothing, STEPS, read, required, some_within, within};
 use super::rom::BankChoice;
 use super::to_value;
 use crate::fault::{Fault, Reason};
@@ -84,15 +84,16 @@ pub fn rename(session: &mut Session, params: Value) -> Result<Value, Fault> {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Loop {
-    start: Given<i64>,
+    #[serde(deserialize_with = "required")]
+    start: Option<i64>,
     steps: Option<i64>,
 }
 
 pub fn repeat(session: &mut Session, params: Value) -> Result<Value, Fault> {
     let Loop { start, steps } = read(params)?;
     let start = match start {
-        Given::Value(start) => LoopStart::At(within("start", start, STEPS)?),
-        Given::Null | Given::Missing => LoopStart::Never,
+        Some(start) => LoopStart::At(within("start", start, STEPS)?),
+        None => LoopStart::Never,
     };
     let steps = some_within("steps", steps, STEPS)?;
     session.editor.repeat(start, steps)?;
