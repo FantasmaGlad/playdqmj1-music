@@ -2,9 +2,13 @@
 
 The rules are those of PlayDQMJ1: [FantasmaGlad/playdqmj1-client, CONTRIBUTING.md](https://github.com/FantasmaGlad/playdqmj1-client/blob/main/docs/CONTRIBUTING.md). Contributions are accepted under the [MIT license](../LICENSE). Vulnerabilities: [SECURITY.md](SECURITY.md).
 
-The checks a pull request must pass here need Node.js 24 and pnpm:
+The checks a pull request must pass here need [rustup](https://rustup.rs), `cargo-deny`, Node.js 24 and pnpm:
 
 ```bash
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo deny check
 pnpm install --frozen-lockfile
 pnpm run typecheck
 pnpm run test

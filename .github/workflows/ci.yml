@@ -37,6 +37,74 @@ jobs:
       - run: pnpm run test
       - run: pnpm run build
 
+  fmt:
+    name: fmt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo fmt --all --check
+
+  clippy:
+    name: clippy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo test --workspace --locked
+
+  deny:
+    name: deny
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Audit locked dependencies
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          package=cargo-deny-0.22.2-x86_64-unknown-linux-musl
+          curl --fail --silent --show-error --location --proto '=https' --retry 3 \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.2/$package.tar.gz" -o "$tmp/deny.tgz"
+          digest=9f831cfb5d03a5093c0810091a7bd3b5e4724a1288cbe5718d8ce8cef2590adf
+          printf '%s  %s\n' "$digest" "$tmp/deny.tgz" | sha256sum --check -
+          tar -xzf "$tmp/deny.tgz" -C "$tmp" "$package/cargo-deny"
+          "$tmp/$package/cargo-deny" --all-features --locked check
+
   workflow-lint:
     name: workflow-lint
     runs-on: ubuntu-24.04
@@ -80,7 +148,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions, javascript-typescript]
+        language: [actions, javascript-typescript, rust]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -110,7 +178,7 @@ jobs:
     name: ci result
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    needs: [verify, workflow-lint, codeql]
+    needs: [verify, fmt, clippy, test, deny, workflow-lint, codeql]
     if: always()
     steps:
       - name: Require every job to succeed
@@ -119,6 +187,6 @@ jobs:
         run: |
           set -euo pipefail
           jq -e '
-            keys == ["codeql", "verify", "workflow-lint"] and
+            keys == ["clippy", "codeql", "deny", "fmt", "test", "verify", "workflow-lint"] and
             all(.[]; .result == "success")
           ' <<< "$RESULTS"
