@@ -161,6 +161,7 @@ export class Workshop {
         this.run(this.autosave.romOpened());
       },
       notKept: (error) => this.say(fill(this.text.rom.not_kept, { cause: describe(error) })),
+      forgotten: () => this.say(this.text.rom.forgotten),
       storedFailed: (error) => this.say(fill(this.text.rom.stored_failed, { cause: describe(error) })),
     };
   }

@@ -63,7 +63,9 @@ export class RomCache {
 
   async discard(): Promise<void> {
     const root = await this.storage.getDirectory();
+    await remove(root, PART_FILE);
     for (const { name } of await storedFiles(root)) await remove(root, name);
+    if ((await storedFiles(root)).length > 0) throw new Error("the browser still holds the copy of the ROM");
   }
 
   private async write(root: FileSystemDirectoryHandle, name: string, bytes: Uint8Array): Promise<void> {

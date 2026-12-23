@@ -50,6 +50,7 @@ export const ja: Text = {
     none: "ROM なし：本体の音源で作曲します。", loaded: "ROM {region}、{songs} 曲", reading: "ROM を読み込んでいます",
     not_kept: "ROM は開きましたが、このブラウザに保存できませんでした：{cause}",
     stored_failed: "このブラウザに保存した ROM を開けませんでした：{cause}",
+    forgotten: "このブラウザに保存した ROM を削除しました。ページを閉じるまでは開いたままです。",
   },
   song_stopped: "曲が止まりました：{cause}",
   song: { untitled: "新しい曲", track: "トラック {number}", details: "{tracks} トラック、音符 {notes} 個", loops: "ループ", none: "該当する曲がありません。" },

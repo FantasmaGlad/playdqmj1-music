@@ -123,6 +123,15 @@ export class StudioPage {
     }));
   }
 
+  write(name: string, bytes: Buffer): Promise<void> {
+    return this.page.evaluate(async ([target, base64]) => {
+      const root = await navigator.storage.getDirectory();
+      const file = await (await root.getFileHandle(target, { create: true })).createWritable();
+      await file.write(Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)));
+      await file.close();
+    }, [name, bytes.toString("base64")] as const);
+  }
+
   files(): Promise<string[]> {
     return this.page.evaluate(async () => {
       const names: string[] = [];
@@ -132,7 +141,7 @@ export class StudioPage {
   }
 }
 
-type Fixtures = { studio: StudioPage; tab: () => Promise<StudioPage>; context: BrowserContext };
+type Fixtures = { studio: StudioPage; tab: () => Promise<StudioPage>; remove: (pattern: RegExp) => void; context: BrowserContext };
 
 export const test = base.extend<Fixtures, { site: Site }>({
   site: [async ({}, use) => {
@@ -142,6 +151,10 @@ export const test = base.extend<Fixtures, { site: Site }>({
   }, { scope: "worker" }],
   tab: async ({ context, site }, use) => {
     await use(async () => new StudioPage(await context.newPage(), site));
+  },
+  remove: async ({ site }, use) => {
+    await use((pattern) => void site.gone.add(pattern));
+    site.gone.clear();
   },
   studio: async ({ tab }, use) => {
     await use(await tab());

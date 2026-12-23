@@ -1,4 +1,5 @@
 import type { RomStatus } from "../engine/contract.ts";
+import { RequestError } from "../engine/contract.ts";
 import type { Session } from "../engine/session.ts";
 import { readRom } from "./bytes.ts";
 import type { RomClient } from "./client.ts";
@@ -8,6 +9,7 @@ export type RomEvents = {
   opened(rom: RomStatus): void;
   notKept(error: unknown): void;
   storedFailed(error: unknown): void;
+  forgotten(): void;
 };
 
 export class RomLoader {
@@ -39,7 +41,9 @@ export class RomLoader {
     const turn = ++this.turn;
     this.events.reading(true);
     try {
-      const rom = this.session.attachRom(await readRom(file));
+      const bytes = await readRom(file);
+      if (turn !== this.turn) throw new RequestError(-32000, "another ROM was chosen since", "busy");
+      const rom = this.session.attachRom(bytes);
       this.events.opened(rom);
       void this.store.keep(file).catch((error: unknown) => this.events.notKept(error));
       return rom;
@@ -48,7 +52,8 @@ export class RomLoader {
     }
   }
 
-  forget(): Promise<void> {
-    return this.store.discard();
+  async forget(): Promise<void> {
+    await this.store.discard();
+    this.events.forgotten();
   }
 }

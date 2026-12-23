@@ -46,6 +46,7 @@ export async function bench(tab = new FakeBrowser().tab()): Promise<Bench> {
     opened: (rom) => model.setRom(rom),
     notKept: () => undefined,
     storedFailed: () => undefined,
+    forgotten: () => undefined,
   });
   const autosave = new Autosave(session, model, {
     ...tab,

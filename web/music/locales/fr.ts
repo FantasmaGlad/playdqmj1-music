@@ -54,6 +54,7 @@ export const fr: Text = {
     none: "Sans ROM : le morceau emploie les générateurs de son de la console.", loaded: "ROM {region}, {songs} musiques", reading: "Lecture de la ROM",
     not_kept: "La ROM est ouverte, mais ce navigateur n’a pas pu la garder : {cause}",
     stored_failed: "La ROM gardée dans ce navigateur n’a pas pu être ouverte : {cause}",
+    forgotten: "Ce navigateur ne garde plus la ROM. Elle reste ouverte jusqu’à la fermeture de la page.",
   },
   song_stopped: "Le morceau s’est arrêté : {cause}",
   song: { untitled: "Nouveau morceau", track: "Piste {number}", details: "{tracks} pistes, {notes} notes", loops: "en boucle", none: "Aucune musique ne correspond." },

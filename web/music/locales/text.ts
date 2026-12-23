@@ -24,7 +24,7 @@ export type Text = {
   instrument: { name: string; range: string };
   settings: Record<SettingName, string>;
   canvas: { overview: string; keys: string; ruler: string; grid: string; velocity: string; setting: string };
-  rom: { invite: string; none: string; loaded: string; reading: string; not_kept: string; stored_failed: string };
+  rom: { invite: string; none: string; loaded: string; reading: string; not_kept: string; stored_failed: string; forgotten: string };
   song_stopped: string;
   song: { untitled: string; track: string; details: string; loops: string; none: string };
   budget: { voices: string; lost_new: string; lost_game: string; lost_file: string; size: string; truncated: string; fits: string };

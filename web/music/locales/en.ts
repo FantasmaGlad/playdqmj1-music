@@ -53,6 +53,7 @@ export const en: Text = {
     none: "No ROM: the song uses the sound generators of the console.", loaded: "ROM {region}, {songs} songs", reading: "Reading the ROM",
     not_kept: "The ROM is open, but this browser could not keep it: {cause}",
     stored_failed: "The ROM kept in this browser could not be opened: {cause}",
+    forgotten: "This browser no longer keeps the ROM. It stays open until you close the page.",
   },
   song_stopped: "The song stopped: {cause}",
   song: { untitled: "New song", track: "Track {number}", details: "{tracks} tracks, {notes} notes", loops: "loops", none: "No song matches." },
