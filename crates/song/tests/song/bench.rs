@@ -56,6 +56,10 @@ impl Bench {
         self
     }
 
+    pub const fn missed_notes(&self) -> u32 {
+        self.driver.tally().missed_notes
+    }
+
     pub fn digest(&self) -> String {
         let mut bytes = Vec::with_capacity(self.writes.len() * 12);
         for write in &self.writes {

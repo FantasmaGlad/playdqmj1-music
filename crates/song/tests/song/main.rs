@@ -1,7 +1,10 @@
 mod bench;
+mod edits;
+mod files;
 mod game;
 mod opening;
 mod places;
+mod voices;
 
 use playdqmj1_audio::PreparedSequence;
 use playdqmj1_audio::prepared::Summary;

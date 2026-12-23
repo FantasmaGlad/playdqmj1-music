@@ -1,0 +1,104 @@
+use playdqmj1_core::nds::Region;
+use playdqmj1_song::file::{FileError, MAX_FILE, load, save};
+use playdqmj1_song::song::Bank;
+use playdqmj1_song::{Event, Song};
+
+use crate::opened;
+
+const PIECE: &[u8] = &[
+    0xC7, 0, 0x81, 2, 0xE1, 150, 0, 60, 127, 30, 0xA0, 0xC4, 0xCE, 0xFF, 50, 0, 0x80, 48, 0xC4, 0,
+    0x94, 7, 0, 0,
+];
+
+fn without_ids(song: &Song) -> Song {
+    let mut song = song.clone();
+    for track in &mut song.tracks {
+        for event in &mut track.events {
+            *event = Event { id: 0, ..*event };
+        }
+    }
+    song
+}
+
+fn saved() -> Result<(Song, String), String> {
+    let mut song = opened(PIECE).map_err(|err| err.to_string())?;
+    song.bank = Bank::Rom {
+        region: Region::Eur,
+        id: 7,
+    };
+    let file = save(&song).map_err(|err| err.to_string())?;
+    Ok((song, file))
+}
+
+#[test]
+fn a_saved_song_opens_as_it_was() -> Result<(), String> {
+    let (song, file) = saved()?;
+    let again = load(&file).map_err(|err| err.to_string())?;
+    assert_eq!(without_ids(&again).tracks, without_ids(&song).tracks);
+    assert_eq!((&again.title, again.bank), (&song.title, song.bank));
+    assert_eq!(again.player, song.player);
+    assert_eq!(save(&again).map_err(|err| err.to_string())?, file);
+    let mut ids: Vec<u32> = again.tracks.iter().map(|track| track.id).collect();
+    let events = again.tracks.iter().flat_map(|track| &track.events);
+    ids.extend(events.map(|event| event.id));
+    let count = ids.len();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), count);
+    Ok(())
+}
+
+#[test]
+fn a_file_that_is_not_a_song_is_refused() -> Result<(), String> {
+    let (_, file) = saved()?;
+    let changed = |from: &str, to: &str| {
+        assert!(file.contains(from), "{from}");
+        load(&file.replacen(from, to, 1)).err()
+    };
+    let invalid = |what| Some(FileError::Invalid(what));
+    assert_eq!(
+        changed("playdqmj1-song", "other"),
+        Some(FileError::OtherFormat)
+    );
+    assert_eq!(
+        changed("\"version\":1", "\"version\":2"),
+        Some(FileError::OtherVersion(2))
+    );
+    assert_eq!(
+        changed("EUR", "XYZ"),
+        invalid("a region that does not exist")
+    );
+    assert_eq!(
+        changed("\"key\":60", "\"key\":128"),
+        invalid("a note out of range")
+    );
+    assert_eq!(
+        changed("tempo", "tempi"),
+        invalid("a setting that does not exist")
+    );
+    assert_eq!(
+        changed("\"at\":48", "\"at\":49"),
+        invalid("events out of order")
+    );
+    assert_eq!(
+        changed("\"voices\":65535", "\"voices\":0"),
+        invalid("no voice")
+    );
+    assert_eq!(
+        changed("\"repeats\":true", "\"repeats\":false"),
+        invalid("a loop that does not repeat")
+    );
+    assert_eq!(
+        changed("\"steps\":48", "\"steps\":2000000"),
+        invalid("a track that is too long or never moves")
+    );
+    assert!(matches!(
+        changed("\"muted\"", "\"unknown\""),
+        Some(FileError::Unreadable(_))
+    ));
+    for len in 0..file.len() {
+        assert!(load(&file[..len]).is_err());
+    }
+    assert_eq!(load(&" ".repeat(MAX_FILE + 1)), Err(FileError::TooLarge));
+    Ok(())
+}

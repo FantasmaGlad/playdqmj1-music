@@ -1,0 +1,198 @@
+use std::sync::Arc;
+
+use playdqmj1_audio::AudioCommand;
+use playdqmj1_audio::prepared::{SequenceParts, Summary, Wave, WaveFormat};
+use playdqmj1_audio::{PreparedSequence, prepared::Region};
+use playdqmj1_core::formats::audio::sbnk::NotePatch;
+use playdqmj1_core::formats::audio::wave::PcmWave;
+use playdqmj1_song::live::{Voice, VoiceName, VoiceNames, prepare, preview};
+use playdqmj1_song::song::Bank;
+use playdqmj1_song::wire::Message;
+use playdqmj1_song::{
+    Editor, InstrumentKind, Instruments, Name, Note, Placed, Player, Song, Value, budget,
+};
+
+fn wave_bank() -> Result<Instruments, String> {
+    let wave = |timer| Wave {
+        start: 0,
+        address: u32::from(timer),
+        length_words: 4,
+        loop_words: 0,
+        timer,
+        format: WaveFormat::Pcm16,
+        loops: true,
+    };
+    let region = |low_key, high_key, wave| Region {
+        low_key,
+        high_key,
+        patch: NotePatch {
+            kind: 1,
+            wave,
+            wave_archive: 0,
+            base_key: 60,
+            attack: 127,
+            decay: 127,
+            sustain: 127,
+            release: 127,
+            pan: 64,
+        },
+    };
+    let mut parts = SequenceParts {
+        programs: vec![vec![region(0, 59, 0), region(60, 127, 1)], Vec::new()],
+        bytecode: &[0xFF],
+        ..SequenceParts::default()
+    };
+    for timer in [500, 900] {
+        let pcm = PcmWave {
+            samples: vec![1_000; 8],
+            loop_start: 0,
+            loops: true,
+            sample_rate: 32_000,
+        };
+        parts.push_wave(wave(timer), &pcm).ok_or("a refused wave")?;
+    }
+    let sequence = PreparedSequence::encode(&parts).ok_or("a refused bank")?;
+    Ok(Instruments::of(&sequence, 2))
+}
+
+fn song(keys: &[u8], voices: u16) -> Result<(Song, u32), String> {
+    let player = Player {
+        voices,
+        ..Player::default()
+    };
+    let mut editor = Editor::new(Song::new(String::new(), Bank::Console, player));
+    let track = editor
+        .add_track(String::new(), 0)
+        .map_err(|e| e.to_string())?;
+    let notes: Vec<Placed> = keys
+        .iter()
+        .map(|&key| Placed {
+            at: 24,
+            note: Note {
+                key,
+                velocity: 100,
+                length: 24,
+            },
+        })
+        .collect();
+    editor.add_notes(track, &notes).map_err(|e| e.to_string())?;
+    Ok((editor.song, track))
+}
+
+#[test]
+fn a_wave_names_its_track_and_its_key() -> Result<(), String> {
+    let (mut song, track) = song(&[40, 64], u16::MAX)?;
+    let instruments = wave_bank()?;
+    let mut names = VoiceNames::default();
+    let prepared = |song: &Song, names: &mut VoiceNames| {
+        let sequence = prepare(song, 0, &instruments, names).map_err(|e| e.to_string())?;
+        sequence.ok_or_else(|| String::from("a refused song"))
+    };
+    let first = prepared(&song, &mut names)?;
+    let voice_of = |sequence: &PreparedSequence, key| {
+        let patch = sequence.resolve(0, key)?;
+        let timer = sequence.wave(patch.wave)?.timer;
+        Some((names.voice(patch.wave)?, timer))
+    };
+    let voice = |key| Voice::Named(VoiceName { track, key });
+    assert_eq!(voice_of(&first, 40), Some((voice(40), 500)));
+    assert_eq!(voice_of(&first, 64), Some((voice(64), 900)));
+    assert_eq!(voice_of(&first, 41), None);
+    let index = first.resolve(0, 64).map(|patch| patch.wave);
+    song.tracks[0]
+        .events
+        .retain(|e| e.note().is_none_or(|n| n.key != 40));
+    let second = prepared(&song, &mut names)?;
+    assert_eq!(second.resolve(0, 64).map(|patch| patch.wave), index);
+    let index = index.ok_or("no wave")?;
+    names.retire();
+    assert_eq!(names.voice(index), None);
+    prepared(&song, &mut names)?;
+    assert_eq!(names.voice(index), None);
+    Ok(())
+}
+
+#[test]
+fn a_preview_plays_the_instrument_and_the_settings_of_its_track() -> Result<(), String> {
+    let (mut song, _) = song(&[40], 0x0FFF)?;
+    let mut editor = Editor::new(song.clone());
+    let track = song.tracks[0].id;
+    editor
+        .set(track, 0, Name::Transpose, Value::Fixed(12))
+        .map_err(|e| e.to_string())?;
+    song = editor.song;
+    let instruments = wave_bank()?;
+    let sequence = preview(&song, &song.tracks[0], 0, (3, 50, 90), &instruments);
+    let sequence = sequence
+        .map_err(|e| e.to_string())?
+        .ok_or("a refused key")?;
+    let summary = sequence.summary();
+    assert_eq!((summary.player, summary.voices), (19, 0x0FFF));
+    let patch = sequence.resolve(0, 62).ok_or("no instrument")?;
+    assert_eq!(patch.wave, 3);
+    assert_eq!(sequence.wave(3).map(|wave| wave.timer), Some(900));
+    let names = VoiceNames::default();
+    assert_eq!(names.voice(3), Some(Voice::Preview(3)));
+    Ok(())
+}
+
+#[test]
+fn the_notes_that_find_no_voice_are_named() -> Result<(), String> {
+    let console = Instruments::console();
+    let (six, _) = song(&[60, 61, 62, 63, 64, 65], u16::MAX)?;
+    let found = budget(&six, &console).map_err(|e| e.to_string())?;
+    assert_eq!((found.voices_peak, found.voices_limit), (6, 16));
+    assert!(found.lost.is_empty() && !found.truncated);
+    let (four, track) = song(&[60, 61, 62, 63, 64, 65], 0x0FFF)?;
+    let found = budget(&four, &console).map_err(|e| e.to_string())?;
+    assert_eq!((found.voices_peak, found.voices_limit), (4, 12));
+    assert_eq!(found.lost.len(), 2);
+    assert!(found.lost.iter().all(|lost| lost.track == track));
+    let mut muted = four;
+    muted.tracks[0].head.muted = true;
+    let found = budget(&muted, &console).map_err(|e| e.to_string())?;
+    assert_eq!((found.voices_peak, found.lost.len()), (0, 0));
+    Ok(())
+}
+
+#[test]
+fn the_console_offers_its_generators() {
+    let list: Vec<_> = Instruments::console().list().collect();
+    let kinds: Vec<InstrumentKind> = list.iter().map(|instrument| instrument.kind).collect();
+    assert_eq!(kinds[..8], [InstrumentKind::Square; 8]);
+    assert_eq!(kinds[8..], [InstrumentKind::Noise]);
+}
+
+#[test]
+fn a_message_crosses_as_bytes_and_a_bad_one_is_refused() -> Result<(), String> {
+    let sequence = |player| {
+        let summary = Summary {
+            player,
+            ..Summary::default()
+        };
+        let sequence = Instruments::console().whole(summary, &[0xFF]);
+        sequence.map(Arc::new).ok_or("a refused sequence")
+    };
+    let play = |sequence| Message::PlayAt {
+        serial: 7,
+        frame: 1 << 40,
+        sequence,
+    };
+    for message in [
+        play(sequence(0)?),
+        Message::StopSong,
+        Message::Audio(AudioCommand::StopAll),
+    ] {
+        let (tag, payload) = message.clone().into_parts();
+        assert_eq!(Message::from_parts(tag, payload), Some(message));
+    }
+    let (tag, payload) = play(sequence(3)?).into_parts();
+    assert_eq!(Message::from_parts(tag, payload), None);
+    let (tag, payload) = play(sequence(0)?).into_parts();
+    for len in 0..payload.len() {
+        assert_eq!(Message::from_parts(tag, payload[..len].to_vec()), None);
+    }
+    assert_eq!(Message::from_parts(65, vec![0]), None);
+    assert_eq!(Message::from_parts(200, Vec::new()), None);
+    Ok(())
+}

@@ -1,14 +1,22 @@
 pub mod bank;
+pub mod budget;
 pub mod chase;
 pub mod compile;
+pub mod edit;
+pub mod file;
+pub mod history;
+pub mod live;
 pub mod open;
 pub mod pace;
 pub mod repeat;
 pub mod setting;
 pub mod song;
+pub mod wire;
 
 pub use bank::{Instrument, InstrumentKind, Instruments};
+pub use budget::{Budget, Lost, budget};
 pub use compile::{CompileError, OwnPrograms, Programs, compile};
+pub use edit::{EditError, Editor, LoopStart, NoteUpdate, Placed, TrackUpdate};
 pub use open::{OpenError, open};
 pub use pace::{FrameClock, Pace};
 pub use setting::{Name, Value};

@@ -1,0 +1,22 @@
+[workspace]
+
+[package]
+name = "playdqmj1-studio-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+playdqmj1-song = { path = "../crates/song" }
+
+[[bin]]
+name = "song_file"
+path = "fuzz_targets/song_file.rs"
+test = false
+doc = false
+bench = false
