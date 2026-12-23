@@ -1,0 +1,38 @@
+import { readFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { createServer } from "node:http";
+import { extname, join, normalize } from "node:path";
+
+const ROOT = join(import.meta.dirname, "../../../..");
+const TYPES: Record<string, string> = { ".css": "text/css", ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".wasm": "application/wasm" };
+const POLICY = /POLICY="([^"]+)"/.exec(readFileSync(join(ROOT, "scripts/check-published.sh"), "utf8"))?.[1] ?? "default-src 'none'";
+
+export type Site = { readonly url: string; readonly close: () => Promise<void> };
+
+function fileOf(folder: string, path: string): Buffer | null {
+  try {
+    return readFileSync(join(folder, normalize(path)));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+export async function startSite(folder = process.env["STUDIO_SITE"] ?? join(ROOT, "dist/music")): Promise<Site> {
+  const server = createServer(({ url = "/" }, response) => {
+    const { pathname } = new URL(url, "http://127.0.0.1");
+    const path = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
+    const body = fileOf(folder, path);
+    response.writeHead(body ? 200 : 404, { "Content-Type": TYPES[extname(path)] ?? "text/plain", "Content-Security-Policy": POLICY, "Cache-Control": "no-cache" });
+    response.end(body);
+  });
+  await new Promise<void>((resolve) => { server.listen(0, "127.0.0.1", resolve); });
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}/`,
+    close: () => new Promise((resolve) => {
+      server.close(() => resolve());
+      server.closeAllConnections();
+    }),
+  };
+}

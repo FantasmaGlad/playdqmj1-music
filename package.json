@@ -11,10 +11,12 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test web/tests/*.test.ts web/music/tests/*.test.ts",
+    "test:browser": "playwright test --config web/playwright.config.ts",
     "build": "node web/shared/build.ts",
     "dev": "node --watch web/shared/dev.ts"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@types/node": "^24.0.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"

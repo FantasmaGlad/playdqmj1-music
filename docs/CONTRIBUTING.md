@@ -19,6 +19,8 @@ pnpm install --frozen-lockfile
 pnpm run typecheck
 pnpm run test
 pnpm run build
+pnpm exec playwright install chromium firefox
+pnpm run test:browser
 ```
 
 ## Game data

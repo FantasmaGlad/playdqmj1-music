@@ -41,6 +41,41 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run test
       - run: pnpm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  browser:
+    name: browser (${{ matrix.browser }})
+    needs: verify
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: dist
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:browser --project="$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
 
   fmt:
     name: fmt
@@ -187,7 +222,7 @@ jobs:
     name: ci result
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    needs: [verify, fmt, clippy, test, deny, workflow-lint, codeql]
+    needs: [verify, browser, fmt, clippy, test, deny, workflow-lint, codeql]
     if: always()
     steps:
       - name: Require every job to succeed
@@ -196,6 +231,6 @@ jobs:
         run: |
           set -euo pipefail
           jq -e '
-            keys == ["clippy", "codeql", "deny", "fmt", "test", "verify", "workflow-lint"] and
+            keys == ["browser", "clippy", "codeql", "deny", "fmt", "test", "verify", "workflow-lint"] and
             all(.[]; .result == "success")
           ' <<< "$RESULTS"
