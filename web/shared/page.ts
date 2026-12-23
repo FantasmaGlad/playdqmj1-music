@@ -1,3 +1,4 @@
+import { siteName } from "./crawlers.ts";
 import { escape } from "./escape.ts";
 import type { Language } from "./languages.ts";
 import { DEFAULT_LANGUAGE, LANGUAGES, pathOf } from "./languages.ts";
@@ -16,7 +17,6 @@ function head(title: string, extra: readonly string[], assets: readonly string[]
     "<head>",
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    '<meta name="robots" content="noindex">',
     `<title>${escape(title)}</title>`,
     ...extra,
     ...assets.map(asset),
@@ -32,6 +32,20 @@ function addresses(site: Site, language: Language): string[] {
       ([code, href]) => `<link rel="alternate" hreflang="${code}" href="${href}">`,
     ),
   ];
+}
+
+function shared(site: Site, language: Language): string[] {
+  const { title, description } = site.texts[language.code];
+  const facts: [string, string][] = [
+    ["og:type", "website"],
+    ["og:site_name", site.name],
+    ["og:title", title],
+    ["og:description", description],
+    ["og:url", urlOf(site, language)],
+    ["og:locale", language.territory],
+    ...LANGUAGES.filter((other) => other !== language).map((other): [string, string] => ["og:locale:alternate", other.territory]),
+  ];
+  return facts.map(([property, content]) => `<meta property="${property}" content="${escape(content)}">`);
 }
 
 function column(title: string, items: readonly string[]): string {
@@ -62,7 +76,7 @@ ${column(languages, others)}
 
 export function renderPage(site: Site, language: Language, assets: readonly string[]): string {
   const { title, description } = site.texts[language.code];
-  const extra = [`<meta name="description" content="${escape(description)}">`, ...addresses(site, language)];
+  const extra = [`<meta name="description" content="${escape(description)}">`, ...addresses(site, language), ...shared(site, language), siteName(site)];
   return `<!doctype html>
 <html lang="${language.code}">
 ${head(title, extra, assets)}
@@ -83,7 +97,7 @@ export function renderMissing(site: Site, styles: readonly string[]): string {
   );
   return `<!doctype html>
 <html lang="${DEFAULT_LANGUAGE.code}">
-${head(`404 | ${site.name}`, [], styles)}
+${head(`404 | ${site.name}`, ['<meta name="robots" content="noindex">'], styles)}
 <body>
 <main>
 <h1>404</h1>

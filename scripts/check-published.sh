@@ -24,10 +24,16 @@ require_headers() {
   local address=$1 file=$2 header
   tr -d '\r' < "$work/headers" > "$work/lines"
   for header in "strict-transport-security: max-age=31536000; includeSubDomains" "x-content-type-options: nosniff" \
-    "content-security-policy: $POLICY" "referrer-policy: no-referrer" "x-robots-tag: noindex"; do
+    "content-security-policy: $POLICY" "referrer-policy: no-referrer"; do
     grep --quiet --ignore-case --line-regexp --fixed-strings "$header" "$work/lines" \
       || { echo "$address has no header $header" >&2 && exit 1; }
   done
+  if [[ "$file" == licenses/* ]]; then
+    grep --quiet --ignore-case --line-regexp "x-robots-tag: noindex" "$work/lines" || { echo "$address may be indexed" >&2 && exit 1; }
+  elif grep --quiet --ignore-case "^x-robots-tag:" "$work/lines"; then
+    echo "$address is kept out of the search engines" >&2
+    exit 1
+  fi
   grep --quiet --ignore-case --extended-regexp "^content-type: $(media_type "$file")(;.*)?$" "$work/lines" \
     || { echo "$address has the wrong media type" >&2 && exit 1; }
 }

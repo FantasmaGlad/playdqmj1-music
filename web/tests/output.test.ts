@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { MUSIC } from "../music/site.ts";
+import { robots, sitemap } from "../shared/crawlers.ts";
 import { testedSite } from "../music/tests/site.ts";
 import { writeSite } from "../shared/output.ts";
 
@@ -40,9 +41,10 @@ test("the published folder holds the site and nothing else", async () => {
   const built = [...MUSIC.entries, ...Object.values(MUSIC.workers ?? {}), "module.wasm"];
   const assets = built.map((entry) => `/assets/${entry.replace(/^.*\//, "").replace(/\.ts$/, ".js").replace(".", "-HASH.")}`);
   const unchanged = filesIn(join(MUSIC.folder, "public"));
-  assert.deepEqual(filesIn(output), [...pages, ...assets, ...unchanged, "/CNAME", "/robots.txt"].sort());
+  assert.deepEqual(filesIn(output), [...pages, ...assets, ...unchanged, "/CNAME", "/robots.txt", "/sitemap.xml"].sort());
   assert.equal(readFileSync(join(output, "CNAME"), "utf8"), "music.dqmj1.wiki\n");
-  assert.equal(readFileSync(join(output, "robots.txt"), "utf8"), "User-agent: *\nAllow: /\n");
+  assert.equal(readFileSync(join(output, "robots.txt"), "utf8"), robots(MUSIC));
+  assert.equal(readFileSync(join(output, "sitemap.xml"), "utf8"), sitemap(MUSIC));
 });
 
 test("a script and a module of WebAssembly are published under the hash of their content", async () => {

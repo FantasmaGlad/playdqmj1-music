@@ -1,6 +1,7 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { bundle } from "./bundle.ts";
+import { robots, sitemap } from "./crawlers.ts";
 import { LANGUAGES, pathOf } from "./languages.ts";
 import { renderMissing, renderPage } from "./page.ts";
 import type { Site } from "./site.ts";
@@ -17,5 +18,6 @@ export async function writeSite(site: Site, output: string): Promise<void> {
   const styles = assets.filter((url) => url.endsWith(".css"));
   writeFileSync(join(output, "404.html"), renderMissing(site, styles));
   writeFileSync(join(output, "CNAME"), `${site.host}\n`);
-  writeFileSync(join(output, "robots.txt"), "User-agent: *\nAllow: /\n");
+  writeFileSync(join(output, "robots.txt"), robots(site));
+  writeFileSync(join(output, "sitemap.xml"), sitemap(site));
 }

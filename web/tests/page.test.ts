@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { MUSIC } from "../music/site.ts";
+import { robots, siteName, sitemap } from "../shared/crawlers.ts";
+import { escape } from "../shared/escape.ts";
 import { LANGUAGES, pathOf } from "../shared/languages.ts";
 import { COPY, SOURCE } from "../shared/links.ts";
 import { renderMissing, renderPage } from "../shared/page.ts";
@@ -14,8 +16,50 @@ const SITES = [MUSIC];
 const PAGES = SITES.flatMap((site) => LANGUAGES.map((language) => ({ site, language, html: renderPage(site, language, ASSETS) })));
 const EVERY = [...PAGES.map(({ html }) => html), ...SITES.map((site) => renderMissing(site, ASSETS.slice(0, 1)))];
 
-test("no page may be indexed", () => {
-  for (const html of EVERY) assert.equal(html.match(/<meta name="robots" content="noindex">/g)?.length, 1);
+test("each page may be indexed, and the one of an absent address may not", () => {
+  for (const { html } of PAGES) assert.doesNotMatch(html, /noindex/i);
+  for (const site of SITES) assert.equal(renderMissing(site, []).match(/<meta name="robots" content="noindex">/g)?.length, 1);
+});
+
+test("the sitemap gives each address once, and robots.txt names it", () => {
+  for (const site of SITES) {
+    const listed = [...sitemap(site).matchAll(/<url><loc>([^<]+)<\/loc><\/url>/g)].map(([, url]) => url);
+    assert.deepEqual(listed, LANGUAGES.map((language) => urlOf(site, language)));
+    assert.equal(robots(site), `User-agent: *\nAllow: /\n\nSitemap: https://${site.host}/sitemap.xml\n`);
+  }
+});
+
+test("a shared link shows the title and the description of its language", () => {
+  for (const { site, language, html } of PAGES) {
+    const facts = new Map([...html.matchAll(/<meta property="([^"]+)" content="([^"]*)">/g)].map(([, name, content]) => [name, content]));
+    const { title, description } = site.texts[language.code];
+    assert.equal(facts.get("og:title"), escape(title));
+    assert.equal(facts.get("og:description"), escape(description));
+    assert.equal(facts.get("og:url"), urlOf(site, language));
+    assert.equal(facts.get("og:locale"), language.territory);
+    const others = [...html.matchAll(/<meta property="og:locale:alternate" content="([^"]+)">/g)].map(([, territory]) => territory);
+    assert.deepEqual(others, LANGUAGES.filter((other) => other !== language).map(({ territory }) => territory));
+  }
+});
+
+test("a page gives the name of its site to the search engines", () => {
+  for (const { site, html } of PAGES) {
+    const [, json] = /<script type="application\/ld\+json">([^<]+)<\/script>/.exec(html) ?? [];
+    assert.deepEqual(JSON.parse(json ?? ""), {
+      "@context": "https://schema.org", "@type": "WebSite", name: site.name, alternateName: site.host, url: `https://${site.host}/`,
+    });
+    assert.ok(siteName({ ...site, name: "</script>" }).includes("\\u003c/script>"));
+  }
+});
+
+test("one key, named after its content, proves the site to IndexNow", () => {
+  for (const { folder } of SITES) {
+    const keys = readdirSync(join(folder, "public")).filter((name) => /^[0-9a-f]+\.txt$/.test(name));
+    assert.equal(keys.length, 1);
+    const [key = ""] = keys;
+    assert.match(key, /^[0-9a-f]{32}\.txt$/);
+    assert.equal(`${readFileSync(join(folder, "public", key), "utf8")}.txt`, key);
+  }
 });
 
 test("a page has its own address in each language and names the others", () => {
@@ -55,7 +99,7 @@ test("a page says whom the rights belong to and where to report a flaw", () => {
 
 test("a page holds no inline script or style, which its policy refuses", () => {
   for (const html of EVERY) {
-    assert.doesNotMatch(html, /<style|\sstyle=|\son\w+=|<script(?! type="module" src="\/assets\/)/);
+    assert.doesNotMatch(html, /<style|\sstyle=|\son\w+=|<script(?! type="(?:module" src="\/assets\/|application\/ld\+json">\{))/);
     assert.doesNotMatch(html, /(?:src|<link rel="stylesheet" href)="(?!\/assets\/)/);
   }
 });
