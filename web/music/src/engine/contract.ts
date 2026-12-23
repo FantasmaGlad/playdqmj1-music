@@ -48,6 +48,7 @@ export type Budget = {
   lost: { track: number; id: number }[];
   bytecode_bytes: number;
   truncated: boolean;
+  halted: boolean;
 };
 export type ExportStatus = { state: "idle" | "running" | "done" | "failed"; progress: number; bytes: number; reason?: string };
 export type MethodHelp = { name: string; help: string; params: unknown; result: unknown; example: unknown };

@@ -358,7 +358,7 @@ export class Studio {
       },
       "budget.get": (): Budget => {
         const high = this.song.tracks.flatMap(({ id, list }) => list.filter(({ key }) => key > 100).map((note) => ({ track: id, id: note.id })));
-        return { voices_peak: this.song.tracks.length, voices_limit: 16, lost: high, bytecode_bytes: 100 * this.song.tracks.length, truncated: false };
+        return { voices_peak: this.song.tracks.length, voices_limit: 16, lost: high, bytecode_bytes: 100 * this.song.tracks.length, truncated: false, halted: false };
       },
     };
   }
