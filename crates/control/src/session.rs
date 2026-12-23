@@ -23,6 +23,7 @@ const EXPORT_FRAMES: usize = 4_096;
 struct Loaded {
     bank: Bank,
     instruments: Instruments,
+    is_current: bool,
 }
 
 #[derive(Debug)]
@@ -96,7 +97,10 @@ impl Session {
         let read = GameSounds::read(source);
         let status = read.and_then(|rom| {
             self.rom = Some(rom);
-            self.loaded = None;
+            self.budget = None;
+            if let Some(loaded) = &mut self.loaded {
+                loaded.is_current = false;
+            }
             methods::to_value(&RomStatus::of(self.rom.as_ref()))
         });
         rpc::answer(&Value::Null, status)
@@ -183,16 +187,16 @@ impl Session {
         }
     }
 
-    fn load(&mut self, bank: Bank) -> Result<&Instruments, Fault> {
-        let known = self.loaded.take().filter(|loaded| loaded.bank == bank);
-        let loaded = match known {
-            Some(loaded) => loaded,
-            None => Loaded {
+    fn load(&mut self, bank: Bank) -> Result<(), Fault> {
+        let is_known = |loaded: &Loaded| loaded.is_current && loaded.bank == bank;
+        if !self.loaded.as_ref().is_some_and(is_known) {
+            self.loaded = Some(Loaded {
                 bank,
                 instruments: self.instruments_of(bank)?,
-            },
-        };
-        Ok(&self.loaded.insert(loaded).instruments)
+                is_current: true,
+            });
+        }
+        Ok(())
     }
 
     pub(crate) fn play_from(&mut self, start: Start) -> Result<(), Fault> {

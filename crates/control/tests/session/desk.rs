@@ -82,3 +82,14 @@ impl Desk {
         self.send();
     }
 }
+
+pub fn with_the_rom() -> Result<(Desk, Vec<u8>), String> {
+    let path = std::env::var_os("PLAYDQMJ1_ROM_EUR").ok_or("PLAYDQMJ1_ROM_EUR is not set")?;
+    let bytes = std::fs::read(&path).map_err(|err| format!("{}: {err}", path.display()))?;
+    let mut desk = Desk::new()?;
+    let answer: Value =
+        serde_json::from_str(&desk.session.attach_rom(&bytes)).map_err(|err| err.to_string())?;
+    let expected = json!({"loaded": true, "region": "EUR", "game_code": "AJRP", "songs": 180});
+    assert_eq!(answer["result"], expected);
+    Ok((desk, bytes))
+}

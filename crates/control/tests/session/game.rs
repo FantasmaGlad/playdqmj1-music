@@ -1,17 +1,6 @@
 use serde_json::{Value, json};
 
-use crate::desk::Desk;
-
-fn with_the_rom() -> Result<Desk, String> {
-    let path = std::env::var_os("PLAYDQMJ1_ROM_EUR").ok_or("PLAYDQMJ1_ROM_EUR is not set")?;
-    let bytes = std::fs::read(&path).map_err(|err| format!("{}: {err}", path.display()))?;
-    let mut desk = Desk::new()?;
-    let answer: Value =
-        serde_json::from_str(&desk.session.attach_rom(&bytes)).map_err(|err| err.to_string())?;
-    let expected = json!({"loaded": true, "region": "EUR", "game_code": "AJRP", "songs": 180});
-    assert_eq!(answer["result"], expected);
-    Ok(desk)
-}
+use crate::desk::{Desk, with_the_rom};
 
 #[test]
 fn a_file_that_is_not_a_rom_is_refused() -> Result<(), String> {
@@ -29,7 +18,7 @@ fn a_file_that_is_not_a_rom_is_refused() -> Result<(), String> {
 #[test]
 #[ignore = "requires a EUR ROM in PLAYDQMJ1_ROM_EUR"]
 fn every_song_of_the_game_opens_plays_and_is_saved() -> Result<(), String> {
-    let mut desk = with_the_rom()?;
+    let (mut desk, _) = with_the_rom()?;
     let count = |desk: &mut Desk, kind: &str| {
         let songs = desk.call("rom.songs", &json!({"kind": kind}))?;
         Ok::<_, String>(songs.as_array().map_or(0, Vec::len))
@@ -53,7 +42,7 @@ fn every_song_of_the_game_opens_plays_and_is_saved() -> Result<(), String> {
 #[test]
 #[ignore = "requires a EUR ROM in PLAYDQMJ1_ROM_EUR"]
 fn the_voices_of_a_music_name_their_track_and_their_key() -> Result<(), String> {
-    let mut desk = with_the_rom()?;
+    let (mut desk, _) = with_the_rom()?;
     let songs = desk.call("rom.songs", &json!({"kind": "music"}))?;
     let mut voices = 0;
     for listed in songs.as_array().into_iter().flatten() {

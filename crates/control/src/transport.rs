@@ -135,7 +135,8 @@ impl Transport {
             from: start.step,
             pace: Pace::new(song, start.step),
         };
-        self.before = self.run.replace(run);
+        let before = self.run.replace(run);
+        self.before = before.filter(|_| start.frame != 0);
         self.state = State::Playing;
         self.waits_at = start.step;
         self.is_stale = false;
