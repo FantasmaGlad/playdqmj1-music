@@ -5,6 +5,7 @@ import { basename, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { LANGUAGES } from "../../shared/languages.ts";
+import { ENGINE_COMMANDS, ERRORS, EVENTS, PAGE_COMMANDS, REASONS, SHAPES, VERSION } from "../docs/commands.ts";
 import { MUSIC } from "../site.ts";
 import type { ActionName } from "../src/actions.ts";
 import { ACTIONS } from "../src/actions.ts";
@@ -74,6 +75,84 @@ test("the engine describes the methods of its contract, and no other", async () 
   const session = new Session(await realEngine(), () => undefined);
   const described = session.request<MethodHelp[]>({ method: "describe" });
   assert.deepEqual(described.map(({ name }) => name).sort(), [...METHOD_NAMES].sort());
+});
+
+function expanded(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(expanded);
+  if (typeof value !== "object" || value === null) return value;
+  const { $ref } = value as { $ref?: string };
+  if ($ref !== undefined) return expanded(SHAPES[$ref]);
+  return Object.fromEntries(Object.entries(value).map(([name, each]) => [name, expanded(each)]));
+}
+
+test("the published reference is the contract of the engine and of the page", async () => {
+  const session = new Session(await realEngine(), () => undefined);
+  assert.deepEqual(session.request({ method: "describe" }), expanded(ENGINE_COMMANDS));
+  assert.deepEqual(session.request({ method: "contract" }), { version: VERSION, events: EVENTS, errors: ERRORS, reasons: REASONS });
+  const { api } = await bench();
+  assert.deepEqual((await api.describe()).slice(-PAGE_COMMANDS.length), PAGE_COMMANDS);
+});
+
+const stored = (file: string) => ({ title: "Kept", file, unsaved: true, opening: { from: "new", lost: 0 }, changed: 1 });
+const FROM_THE_ROM = JSON.stringify({ format: "playdqmj1-song", version: 1, title: "Kept", bank: { source: "rom", region: "EUR", id: 0 }, player: { volume: 127, voice_priority: 64, voices: 65_535 }, tracks: [] });
+
+async function pageBench(): Promise<Bench> {
+  const browser = new FakeBrowser();
+  const other = await bench(browser.tab(), await realEngine());
+  await other.api.request({ method: "song.rename", params: { title: "Held" } });
+  other.autosave.now();
+  browser.records.set("damaged", { ...stored("{}"), file: 1 });
+  browser.records.set("of-the-rom", stored(FROM_THE_ROM));
+  const made = await bench(browser.tab(), await realEngine());
+  const { file } = await made.api.request<{ file: string }>({ method: "song.save" });
+  browser.records.set("ready", stored(file));
+  return made;
+}
+
+const REFUSED: Readonly<Record<string, readonly (readonly [reason: string, params: Record<string, unknown>])[]>> = {
+  "view.set": [["out_of_range", { left: -1 }]],
+  "clipboard.paste": [["out_of_range", { at: -1 }]],
+  "rom.load": [["out_of_range", { file: 1 }], ["invalid_file", { file: new Blob(["zz"]) }]],
+  "project.open": [["out_of_range", { id: 1 }], ["unknown_song", { id: "absent" }], ["invalid_file", { id: "damaged" }], ["no_rom", { id: "of-the-rom" }], ["in_use", { id: "song-1" }]],
+  "project.save": [["out_of_range", { id: 1 }], ["unknown_song", { id: "absent" }]],
+  "project.delete": [["out_of_range", { id: 1 }], ["in_use", { id: "song-1" }]],
+  "file.choose": [["out_of_range", { kind: "other" }]],
+  "file.save": [["out_of_range", { kind: "other" }]],
+};
+
+test("a command of the page is refused for the reasons that the reference gives, and no other", async () => {
+  for (const { name, reasons } of PAGE_COMMANDS) {
+    const provoked = [];
+    for (const [reason, params] of REFUSED[name] ?? []) {
+      const { api } = await pageBench();
+      await assert.rejects(api.request({ method: name, params }), (error: unknown) => error instanceof RequestError && error.reason === reason, `${name}: ${reason}`);
+      provoked.push(reason);
+    }
+    if (name === "rom.load") {
+      const { api } = await pageBench();
+      const [first] = await Promise.allSettled([1, 2].map(() => api.loadRom(new Blob([syntheticRom(64) as Uint8Array<ArrayBuffer>]))));
+      if (first?.status === "rejected" && first.reason instanceof RequestError) provoked.push(first.reason.reason);
+    }
+    assert.deepEqual(provoked.sort(), [...reasons].sort(), name);
+  }
+});
+
+const TAKEN: Readonly<Record<string, Record<string, unknown>>> = {
+  "rom.load": { file: new Blob([syntheticRom(64) as Uint8Array<ArrayBuffer>]) }, "project.open": { id: "ready" }, "project.save": { id: "ready" }, "project.delete": { id: "ready" },
+};
+
+test("a command of the page causes the events that the reference gives, and no other", async () => {
+  for (const { name, events, example } of PAGE_COMMANDS) {
+    const { api, model } = await pageBench();
+    const track = model.track?.id ?? -1;
+    const [note] = await api.request<{ id: number }[]>({ method: "note.add", params: { track, notes: [{ at: 0, key: 60, velocity: 90, length: 24 }] } });
+    await api.request({ method: "view.set", params: { selection: [note?.id ?? -1] } });
+    await api.request({ method: "clipboard.copy" });
+    const heard = new Set<string>();
+    for (const { name: event } of EVENTS) api.on(event, () => heard.add(event));
+    await api.request({ method: name, params: TAKEN[name] ?? { ...example } });
+    assert.deepEqual([...heard].sort(), [...events], name);
+  }
 });
 
 test("the licenses of what the modules link are listed, and each one is there", () => {

@@ -51,7 +51,7 @@ export type Budget = {
   halted: boolean;
 };
 export type ExportStatus = { state: "idle" | "running" | "done" | "failed"; progress: number; bytes: number; reason?: string };
-export type MethodHelp = { name: string; help: string; params: unknown; result: unknown; example: unknown };
+export type MethodHelp = { name: string; help: string; params: unknown; result: unknown; example: unknown; reasons: readonly string[]; events: readonly string[] };
 
 export type Call = { method: string; params?: Record<string, unknown> };
 export type EventName = "song.changed" | "transport.changed" | "export.changed";

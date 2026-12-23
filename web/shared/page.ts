@@ -4,7 +4,7 @@ import { renderFooter } from "./footer.ts";
 import type { Language } from "./languages.ts";
 import { DEFAULT_LANGUAGE, LANGUAGES, pathOf } from "./languages.ts";
 import { shareImage } from "./share.ts";
-import type { Site } from "./site.ts";
+import type { Document, Site } from "./site.ts";
 import { urlOf } from "./site.ts";
 
 function asset(url: string): string {
@@ -33,34 +33,51 @@ function addresses(site: Site, language: Language): string[] {
   ];
 }
 
-function shared(site: Site, language: Language): string[] {
-  const { title, description } = site.texts[language.code];
+type Facts = { readonly title: string; readonly description: string; readonly url: string; readonly language: Language; readonly others: readonly Language[] };
+
+function shared(site: Site, { title, description, url, language, others }: Facts): string[] {
   const facts: [string, string][] = [
     ["og:type", "website"],
     ["og:site_name", site.name],
     ["og:title", title],
     ["og:description", description],
-    ["og:url", urlOf(site, language)],
+    ["og:url", url],
     ["og:locale", language.territory],
-    ...LANGUAGES.filter((other) => other !== language).map((other): [string, string] => ["og:locale:alternate", other.territory]),
+    ...others.map((other): [string, string] => ["og:locale:alternate", other.territory]),
   ];
-  return facts.map(([property, content]) => `<meta property="${property}" content="${escape(content)}">`);
+  const properties = facts.map(([property, content]) => `<meta property="${property}" content="${escape(content)}">`);
+  return [`<meta name="description" content="${escape(description)}">`, ...properties, ...shareImage(site, language)];
+}
+
+const services = ({ relations }: Site): string[] => relations.map(({ rel, type, href }) => `<link rel="${rel}" type="${escape(type)}" href="${href}">`);
+
+function page(language: Language, head: string, content: string, footer: string): string {
+  return `<!doctype html>
+<html lang="${language.code}">
+${head}
+<body>
+<main>
+${content}
+</main>
+${footer}
+</body>
+</html>
+`;
 }
 
 export function renderPage(site: Site, language: Language, assets: readonly string[]): string {
   const { title, description } = site.texts[language.code];
-  const extra = [`<meta name="description" content="${escape(description)}">`, ...addresses(site, language), ...shared(site, language), ...shareImage(site, language), siteName(site)];
-  return `<!doctype html>
-<html lang="${language.code}">
-${head(title, extra, assets)}
-<body>
-<main>
-${site.content(language)}
-</main>
-${renderFooter(site, language)}
-</body>
-</html>
-`;
+  const others = LANGUAGES.filter((other) => other !== language);
+  const facts = shared(site, { title, description, url: urlOf(site, language), language, others });
+  const extra = [...facts, ...addresses(site, language), ...services(site), siteName(site)];
+  return page(language, head(title, extra, assets), site.content(language), renderFooter(site, language, pathOf(language)));
+}
+
+export function renderDocument(site: Site, { path, title, description, content }: Document, styles: readonly string[]): string {
+  const url = `https://${site.host}${path}`;
+  const facts = shared(site, { title, description, url, language: DEFAULT_LANGUAGE, others: [] });
+  const extra = [...facts, `<link rel="canonical" href="${url}">`, ...services(site)];
+  return page(DEFAULT_LANGUAGE, head(title, extra, styles), content(), renderFooter(site, DEFAULT_LANGUAGE, path));
 }
 
 export function renderMissing(site: Site, styles: readonly string[]): string {

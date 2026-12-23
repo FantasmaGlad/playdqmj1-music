@@ -85,7 +85,7 @@ export class Workshop {
   private exporting = false;
   private budgetTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(root: HTMLElement, engine: Engine, assets: WorkshopAssets, language: string) {
+  constructor(root: HTMLElement, engine: Engine, assets: WorkshopAssets, language: string, opened: Promise<void>) {
     this.text = textOf(language);
     this.notice = new Notice(root);
     const audio: AudioOutput = new AudioOutput(
@@ -117,7 +117,7 @@ export class Workshop {
         if (method === "export.start") files.forgetExport();
         this.autosave.after(method);
       },
-    });
+    }, opened);
     this.stage = new Stage(root, this.model, readPalette(getComputedStyle(document.documentElement)), this.text);
     this.context = { api: this.api, model: this.model, text: this.text, gridSize: () => this.stage.gridSize() };
     this.watch(root, language);
@@ -132,6 +132,15 @@ export class Workshop {
   }
 
   async start(): Promise<void> {
+    try {
+      await this.begin();
+    } catch (error) {
+      this.say(fill(this.text.engine_failed, { cause: describe(error) }));
+      throw error;
+    }
+  }
+
+  private async begin(): Promise<void> {
     this.session.request({ method: "song.new", params: { title: this.text.song.untitled, bank: { source: "console" } } });
     for (const call of newSong(this.context).slice(1)) this.session.request(call);
     this.model.savedRevision = this.model.song?.revision ?? null;

@@ -29,7 +29,7 @@ function invented(name: string, files: Record<string, string>, entries: readonly
     mkdirSync(join(folder, path, ".."), { recursive: true });
     writeFileSync(join(folder, path), text);
   }
-  return { ...MUSIC, folder, entries, workers: {}, modules: {} };
+  return { ...MUSIC, folder, entries, workers: {}, modules: {}, documents: { styles: [], pages: [] } };
 }
 
 test("the published folder holds the site and nothing else", async () => {
@@ -37,8 +37,8 @@ test("the published folder holds the site and nothing else", async () => {
   mkdirSync(output);
   writeFileSync(join(output, "old.html"), "");
   await writeSite(tested, output);
-  const pages = ["/404.html", "/fr/index.html", "/index.html", "/ja/index.html"];
-  const built = [...MUSIC.entries, ...Object.values(MUSIC.workers ?? {}), "module.wasm"];
+  const pages = ["/.well-known/api-catalog", "/404.html", "/api/index.html", "/cli/index.html", "/fr/index.html", "/index.html", "/ja/index.html", "/openrpc.json", "/schema/music-v1.json"];
+  const built = [...MUSIC.entries, ...MUSIC.documents.styles, ...Object.values(MUSIC.workers ?? {}), "module.wasm"];
   const assets = built.map((entry) => `/assets/${entry.replace(/^.*\//, "").replace(/\.ts$/, ".js").replace(".", "-HASH.")}`);
   const unchanged = filesIn(join(MUSIC.folder, "public"));
   assert.deepEqual(filesIn(output), [...pages, ...assets, ...unchanged, "/CNAME", "/robots.txt", "/sitemap.xml"].sort());

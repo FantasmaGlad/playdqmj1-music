@@ -1,0 +1,77 @@
+import { EXAMPLE } from "../../docs/api-page.ts";
+import { PATHS } from "../../docs/standards.ts";
+import type { Song } from "../../src/engine/contract.ts";
+import { expect, test } from "./studio.ts";
+
+const program = `(async () => { ${EXAMPLE}; return { bytes: sound.size, type: sound.type }; })()`;
+
+test("the documented script runs as it is written, before the page is ready and after", async ({ studio }) => {
+  await studio.page.addInitScript(`window.early = new Promise((resolve) => { window.addEventListener("DOMContentLoaded", () => resolve(${program})); });`);
+  await studio.page.goto(studio.address);
+  const early = await studio.page.evaluate<{ bytes: number; type: string }>("window.early");
+  expect(early.type).toBe("audio/wav");
+  expect(early.bytes).toBeGreaterThan(48_000 * 4);
+  const song = await studio.request<Song>("song.get");
+  expect([song.title, song.tracks.map(({ notes }) => notes)]).toEqual(["Two notes", [2]]);
+  await studio.ready();
+  expect(await studio.page.evaluate(program)).toEqual(early);
+});
+
+test("a page that cannot start tells a script why", async ({ studio }) => {
+  await studio.page.addInitScript(() => {
+    Crypto.prototype.randomUUID = () => { throw new Error("no name for the song"); };
+    window.addEventListener("playdqmj1music", () => Object.assign(window, { outcome: window.playdqmj1Music?.ready.then(() => "ready", String) }));
+  });
+  await studio.page.goto(studio.address);
+  await expect.poll(() => studio.page.evaluate("window.outcome")).toBe("Error: no name for the song");
+  await expect(studio.notice).toContainText("The page could not start: no name for the song");
+  await expect(studio.page.locator("#studio")).not.toHaveAttribute("data-ready");
+});
+
+for (const path of [PATHS.api, PATHS.cli]) {
+  test(`${path} is read without a script, at any width, and shows no scroll bar`, async ({ browser, studio }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    for (const width of [2_560, 1_440, 768, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const answer = await page.goto(new URL(path, studio.address).href);
+      expect(answer?.status()).toBe(200);
+      const heading = page.getByRole("heading", { level: 1 });
+      await expect(heading).toBeVisible();
+      const widest = await page.locator("html").evaluate((html) => [html.scrollWidth, ...[...html.querySelectorAll("pre, table, section")].filter((each) => each.scrollWidth > each.clientWidth + 1).map((each) => `${each.localName} ${each.textContent.slice(0, 60)}`)]);
+      expect(widest).toEqual([width]);
+      expect(await page.locator("html").evaluate((html) => getComputedStyle(html).scrollbarWidth)).toBe("none");
+    }
+    await context.close();
+  });
+}
+
+test("the foot of each page leads to the documents, and a document leads back", async ({ studio }) => {
+  for (const [home, names] of [["", ["API", "Command line"]], ["fr/", ["API", "Ligne de commande"]], ["ja/", ["API", "コマンドライン"]]] as const) {
+    for (const [index, path] of [PATHS.api, PATHS.cli].entries()) {
+      await studio.open(home);
+      await studio.page.locator("footer").getByRole("link", { name: names[index] ?? "", exact: true }).click();
+      await expect(studio.page).toHaveURL(new URL(path, studio.address).href);
+      await expect(studio.page.locator("html")).toHaveAttribute("lang", "en");
+    }
+  }
+  await studio.page.locator("footer").getByRole("link", { name: "Music workshop" }).click();
+  await studio.ready();
+});
+
+test("the descriptions of the commands are served as JSON of their kind", async ({ studio }) => {
+  for (const [path, type] of [[PATHS.openrpc, "application/json"], [PATHS.schema, "application/json"], [PATHS.catalog, "application/linkset+json"]] as const) {
+    const answer = await studio.page.request.get(new URL(path, studio.address).href);
+    expect(answer.headers()["content-type"]).toContain(type);
+    expect(Object.keys((await answer.json()) as object).length).toBeGreaterThan(0);
+  }
+});
+
+test("a program finds each control of the workshop by its role, its name and its state", async ({ studio }) => {
+  await studio.open();
+  const tree = await studio.page.locator("#studio").ariaSnapshot();
+  const controls = tree.split("\n").filter((line) => /^\s*- '?(?:button|slider|spinbutton|combobox|textbox|searchbox|separator|application|toolbar|region)\b/.test(line));
+  expect(controls.length).toBeGreaterThan(35);
+  expect(controls.filter((line) => !/^\s*- '?\w+ "/.test(line))).toEqual([]);
+  for (const line of ['button "Songs of the game" [expanded]', 'button "Draw" [pressed]', 'button "Undo"', 'button "Redo" [disabled]', 'slider "Scroll in time"', 'heading "PlayDQMJ1 Music" [level=1]']) expect(tree).toContain(line);
+});
