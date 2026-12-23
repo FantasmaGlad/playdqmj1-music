@@ -44,7 +44,7 @@ pub fn play(session: &mut Session, params: Value) -> Result<Value, Fault> {
 pub fn pause(session: &mut Session, params: Value) -> Result<Value, Fault> {
     let Nothing {} = read(params)?;
     if session.transport.pause() {
-        session.send([Message::StopSong]);
+        session.silence();
         session.transport_changed();
     }
     view(session)

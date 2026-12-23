@@ -254,7 +254,7 @@ impl Session {
         self.silence();
     }
 
-    fn silence(&mut self) {
+    pub(crate) fn silence(&mut self) {
         drop(self.transport.silence(|_| true));
         if self.is_awake {
             self.send([Message::Audio(AudioCommand::StopAll)]);
