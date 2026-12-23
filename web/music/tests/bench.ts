@@ -2,6 +2,7 @@ import type { Context } from "../src/actions.ts";
 import { newSong } from "../src/actions.ts";
 import type { Api } from "../src/api.ts";
 import { pageApi } from "../src/api.ts";
+import { Autosave, OPENINGS } from "../src/autosave.ts";
 import type { Call } from "../src/engine/contract.ts";
 import { Session } from "../src/engine/session.ts";
 import type { FileSystem } from "../src/files.ts";
@@ -11,6 +12,7 @@ import { RomLoader } from "../src/rom/loader.ts";
 import { TEXTS } from "../locales/index.ts";
 import { Frame } from "../src/view/frame.ts";
 import { Model } from "../src/view/model.ts";
+import { FakeBrowser } from "./storage.ts";
 import { Studio } from "./engine/studio.ts";
 
 export const ROM = Uint8Array.from("FAKE ROM", (char) => char.charCodeAt(0));
@@ -25,9 +27,10 @@ export type Bench = {
   readonly chosen: string[];
   readonly downloads: { name: string; blob: Blob }[];
   readonly kept: Blob[];
+  readonly autosave: Autosave;
 };
 
-export async function bench(): Promise<Bench> {
+export async function bench(tab = new FakeBrowser().tab()): Promise<Bench> {
   const calls: Call[] = [];
   const chosen: string[] = [];
   const downloads: Bench["downloads"] = [];
@@ -44,18 +47,32 @@ export async function bench(): Promise<Bench> {
     notKept: () => undefined,
     storedFailed: () => undefined,
   });
-  const api = pageApi(session, pageMethods({ model, session, files, roms }), { before: () => undefined, after: () => undefined });
+  const autosave = new Autosave(session, model, {
+    ...tab,
+    open: ({ file, unsaved, opening }) => {
+      session.request({ method: "song.open", params: { file } });
+      model.opening = opening;
+      model.savedRevision = unsaved ? null : (model.song?.revision ?? null);
+    },
+  });
+  const api = pageApi(session, pageMethods({ model, session, files, roms, projects: autosave }), {
+    before: (method) => autosave.before(method),
+    after: (method) => {
+      if (method in OPENINGS) model.savedRevision = model.song?.revision ?? null;
+      autosave.after(method);
+    },
+  });
   const recorded = { request: <T>(call: Call): Promise<T> => { calls.push(call); return api.request<T>(call); } };
   const context: Context = { api: recorded, model, text: TEXTS.en, gridSize: () => ({ width: 960, height: 420 }) };
-  for (const call of newSong(context)) await api.request(call);
+  for (const call of newSong(context)) session.request(call);
   model.savedRevision = model.song?.revision ?? null;
-  return { studio, session, model, api, context, calls, chosen, downloads, kept };
+  autosave.begin();
+  return { studio, session, model, api, context, calls, chosen, downloads, kept, autosave };
 }
 
 export async function gameBench(song = 1): Promise<Bench> {
   const made = await bench();
   await made.api.loadRom(ROM.buffer);
   await made.api.request({ method: "song.open_game", params: { id: song } });
-  made.model.savedRevision = made.model.song?.revision ?? null;
   return made;
 }

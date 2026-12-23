@@ -40,8 +40,9 @@ function onTrack(run: (context: Context, track: Track) => Promise<unknown>) {
 }
 
 async function openSong({ api, model }: Context, calls: readonly Call[]): Promise<void> {
+  if (calls.length === 0) return;
   for (const each of calls) await api.request(each);
-  if (model.savedRevision !== null) model.savedRevision = model.song?.revision ?? null;
+  model.savedRevision = model.song?.revision ?? null;
 }
 
 export async function replaceSong(context: Context, calls: readonly Call[]): Promise<unknown> {
@@ -156,10 +157,15 @@ const removeSetting = onTrack(({ api, model: { view } }, { id, settings }) => {
   return ids.length === 0 ? nothing() : api.request({ method: "setting.remove", params: { track: id, ids } });
 });
 
-async function answerReplace(context: Context, calls: readonly Call[]): Promise<unknown> {
+async function answerReplace(context: Context, calls: readonly Call[]): Promise<void> {
   context.model.replacement = [];
   await setView(context, { dialog: "none" });
-  return openSong(context, calls);
+  context.model.abandoned = true;
+  try {
+    await openSong(context, calls);
+  } finally {
+    context.model.abandoned = false;
+  }
 }
 
 const exportSong = ({ api, model: { view } }: Context): Promise<unknown> =>
@@ -168,10 +174,24 @@ const exportSong = ({ api, model: { view } }: Context): Promise<unknown> =>
     params: { format: "wav", sample_rate: view.export_rate, loops: view.export_loops, fade_seconds: view.export_fade },
   });
 
-async function openWaiting(context: Context): Promise<unknown> {
-  const { waiting } = context.model;
-  return waiting === null ? nothing() : replaceSong(context, [{ method: "song.open", params: { file: waiting.file } }]);
+const onKept = (method: string) => ({ api, model }: Context): Promise<unknown> => {
+  const [first] = model.keeping.songs;
+  return first ? api.request({ method, params: { id: first.id } }) : nothing();
+};
+async function askDelete(context: Context): Promise<unknown> {
+  context.model.deleting = context.model.keeping.songs[0] ?? null;
+  return setView(context, { dialog: "delete" });
 }
+async function deleteKept(context: Context): Promise<unknown> {
+  const { deleting } = context.model;
+  await setView(context, { dialog: "none" });
+  return deleting ? context.api.request({ method: "project.delete", params: { id: deleting.id } }) : nothing();
+}
+const canOpenKept = ({ keeping, rom }: Model): boolean => {
+  const state = keeping.songs[0]?.state;
+  return state === "ready" || (state === "no_rom" && rom.loaded);
+};
+const hasKept = ({ keeping }: Model): boolean => keeping.songs.length > 0;
 
 const tool = (name: Tool): Action => ({ run: call("view.set", { tool: name }), pressed: ({ view }) => view.tool === name });
 const VOLUME_STEP = 10;
@@ -283,7 +303,12 @@ export const ACTIONS = {
     },
     expanded: ({ view, track }, target) => view.menu === "track" && track?.id === target,
   },
-  open_waiting: { run: openWaiting, enabled: ({ waiting }) => waiting !== null },
+  close_notice: { run: call("view.set", { notice: false }) },
+  open_kept: { run: onKept("project.open"), enabled: canOpenKept },
+  save_kept: { run: onKept("project.save"), enabled: hasKept },
+  delete_kept: { run: askDelete, enabled: hasKept },
+  confirm_delete: { run: deleteKept },
+  close_kept: { run: call("view.set", { kept: false }) },
 } as const satisfies Record<string, Action>;
 
 export type ActionName = keyof typeof ACTIONS;

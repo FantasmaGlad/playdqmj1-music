@@ -1,4 +1,5 @@
 import type { PageMethod, PageMethods } from "./api.ts";
+import type { Autosave } from "./autosave.ts";
 import type { NewNote, Note } from "./engine/contract.ts";
 import { RequestError } from "./engine/contract.ts";
 import type { Session } from "./engine/session.ts";
@@ -15,11 +16,15 @@ const NOTE = {
 const NOTES = { type: "array", items: NOTE };
 const VIEW = { type: "object", properties: VIEW_RULES, additionalProperties: false };
 const ROM = { type: "object", properties: { loaded: { type: "boolean" }, region: {}, game_code: {}, songs: { type: "integer" } } };
+const SAVED = { type: "object", properties: { name: { type: "string" }, bytes: { type: "integer" } } };
+const KEPT = { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, state: { enum: ["ready", "no_rom", "unreadable"] } } };
+const KEPT_ID = { type: "object", properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false };
 const CHOICE = { type: "object", properties: { kind: { enum: ["rom", "project"] } }, required: ["kind"], additionalProperties: false };
 
 const invalid = (message: string): RequestError => new RequestError(-32602, message, "out_of_range");
 
-export type PageParts = { model: Model; session: Session; files: Files; roms: RomLoader };
+type Projects = Pick<Autosave, "refresh" | "open" | "file" | "remove">;
+export type PageParts = { model: Model; session: Session; files: Files; roms: RomLoader; projects: Projects };
 
 const viewMethods = (model: Model): PageMethods => ({
   "view.get": {
@@ -111,7 +116,7 @@ const fileMethods = (files: Files): PageMethods => ({
   "file.save": {
     help: "Download the project or the last export as a file.",
     params: { ...CHOICE, properties: { kind: { enum: ["project", "export"] } } },
-    result: { type: "object", properties: { name: { type: "string" }, bytes: { type: "integer" } } },
+    result: SAVED,
     example: { kind: "project" },
     run: (params) => files.save(kindOf(params, ["project", "export"])),
   },
@@ -124,9 +129,52 @@ const fileMethods = (files: Files): PageMethods => ({
   } satisfies PageMethod,
 });
 
-export const pageMethods = ({ model, session, files, roms }: PageParts): PageMethods => ({
+function idOf({ id }: Record<string, unknown>): string {
+  if (typeof id !== "string") throw invalid("id is the name of a kept song");
+  return id;
+}
+
+const projectMethods = (projects: Projects, files: Files): PageMethods => ({
+  "project.list": {
+    help: "The songs kept in this browser that no tab shows and no file holds.",
+    params: NOTHING,
+    result: { type: "array", items: KEPT },
+    example: {},
+    run: () => projects.refresh(),
+  },
+  "project.open": {
+    help: "Open a kept song in this tab. A song with changes that it replaces is kept.",
+    params: KEPT_ID,
+    result: NOTHING,
+    example: { id: "4d3c1f0e-8a52-4c1b-9f6e-0b7a2d5c9e31" },
+    run: async (params) => {
+      await projects.open(idOf(params));
+      return {};
+    },
+  },
+  "project.save": {
+    help: "Download a kept song as a file, readable or not.",
+    params: KEPT_ID,
+    result: SAVED,
+    example: { id: "4d3c1f0e-8a52-4c1b-9f6e-0b7a2d5c9e31" },
+    run: async (params) => files.saveProject(await projects.file(idOf(params))),
+  },
+  "project.delete": {
+    help: "Delete a kept song for good.",
+    params: KEPT_ID,
+    result: NOTHING,
+    example: { id: "4d3c1f0e-8a52-4c1b-9f6e-0b7a2d5c9e31" },
+    run: async (params) => {
+      await projects.remove(idOf(params));
+      return {};
+    },
+  },
+});
+
+export const pageMethods = ({ model, session, files, roms, projects }: PageParts): PageMethods => ({
   ...viewMethods(model),
   ...clipboardMethods(model, session),
   ...romMethods(roms),
+  ...projectMethods(projects, files),
   ...fileMethods(files),
 });

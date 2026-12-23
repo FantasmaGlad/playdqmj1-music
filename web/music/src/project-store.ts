@@ -1,10 +1,9 @@
-import type { Opening } from "./view/model.ts";
+import type { StoredProject } from "./autosave.ts";
 
 const DATABASE = "playdqmj1-music";
 const STORE = "projects";
-export type Slot = "current" | "waiting";
 
-export type StoredProject = { readonly file: string; readonly unsaved: boolean; readonly opening: Opening };
+export type StoredEntry = { readonly id: string; readonly value: unknown };
 
 function settled<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -13,41 +12,62 @@ function settled<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-function isStored(value: unknown): value is StoredProject {
-  if (typeof value !== "object" || value === null) return false;
-  const { file, unsaved, opening } = value as Partial<StoredProject>;
-  return typeof file === "string" && typeof unsaved === "boolean" && Number.isSafeInteger(opening?.lost);
+function completed(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.addEventListener("complete", () => resolve());
+    transaction.addEventListener("abort", () => reject(transaction.error ?? new Error("the browser storage gave up a change")));
+  });
 }
 
 export class ProjectStore {
-  private readonly factory: IDBFactory;
+  private readonly factory: () => IDBFactory;
   private database: Promise<IDBDatabase> | null = null;
 
-  constructor(factory: IDBFactory) {
+  constructor(factory: () => IDBFactory) {
     this.factory = factory;
   }
 
-  async read(slot: Slot): Promise<StoredProject | null> {
-    const value = await settled<unknown>((await this.store("readonly")).get(slot));
-    return isStored(value) ? value : null;
+  async all(): Promise<readonly StoredEntry[]> {
+    const [ids, values] = await this.ask("readonly", (store) => [store.getAllKeys(), store.getAll()] as const);
+    return ids.result.map((id, index) => ({ id: String(id), value: values.result[index] as unknown }));
   }
 
-  async write(slot: Slot, project: StoredProject): Promise<void> {
-    await settled((await this.store("readwrite")).put(project, slot));
+  async read(id: string): Promise<unknown> {
+    return (await this.ask("readonly", (store) => store.get(id))).result;
   }
 
-  async remove(slot: Slot): Promise<void> {
-    await settled((await this.store("readwrite")).delete(slot));
+  async write(id: string, project: StoredProject): Promise<void> {
+    await this.ask("readwrite", (store) => store.put(project, id));
   }
 
-  private async store(mode: IDBTransactionMode): Promise<IDBObjectStore> {
+  async remove(id: string): Promise<void> {
+    await this.ask("readwrite", (store) => store.delete(id));
+  }
+
+  private async ask<T>(mode: IDBTransactionMode, make: (store: IDBObjectStore) => T): Promise<T> {
     this.database ??= this.open();
-    return (await this.database).transaction(STORE, mode).objectStore(STORE);
+    const transaction = (await this.database).transaction(STORE, mode);
+    const done = completed(transaction);
+    const asked = make(transaction.objectStore(STORE));
+    transaction.commit();
+    await done;
+    return asked;
   }
 
-  private open(): Promise<IDBDatabase> {
-    const request = this.factory.open(DATABASE, 1);
-    request.addEventListener("upgradeneeded", () => request.result.createObjectStore(STORE));
-    return settled(request);
+  private async open(): Promise<IDBDatabase> {
+    try {
+      const request = this.factory().open(DATABASE, 1);
+      request.addEventListener("upgradeneeded", () => request.result.createObjectStore(STORE));
+      const database = await settled(request);
+      database.addEventListener("close", () => { this.database = null; });
+      database.addEventListener("versionchange", () => {
+        database.close();
+        this.database = null;
+      });
+      return database;
+    } catch (error) {
+      this.database = null;
+      throw error;
+    }
   }
 }

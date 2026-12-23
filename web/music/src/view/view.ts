@@ -4,7 +4,7 @@ import { SETTING_NAMES } from "../engine/settings.ts";
 
 export const TOOLS = ["select", "draw", "erase"] as const;
 export const MENUS = ["none", "project", "sound", "keyboard", "more", "track"] as const;
-export const DIALOGS = ["none", "new", "export", "help", "replace"] as const;
+export const DIALOGS = ["none", "new", "export", "help", "replace", "delete"] as const;
 export type Tool = (typeof TOOLS)[number];
 export type Menu = (typeof MENUS)[number];
 export type Dialog = (typeof DIALOGS)[number];
@@ -35,6 +35,8 @@ export type View = {
   tracks_height: number;
   songs_kind: "music" | "effect" | "all";
   songs_search: string;
+  notice: boolean;
+  kept: boolean;
   dialog: Dialog;
   menu: Menu;
   renaming: number | null;
@@ -67,6 +69,8 @@ export const FIRST_VIEW: View = {
   tracks_height: 0,
   songs_kind: "music",
   songs_search: "",
+  notice: false,
+  kept: true,
   dialog: "none",
   menu: "none",
   renaming: null,
@@ -108,6 +112,8 @@ export const VIEW_RULES: { readonly [Field in keyof View]: Rule } = {
   tracks_height: { type: "integer", minimum: 0, maximum: 2_000 },
   songs_kind: { type: "string", enum: ["music", "effect", "all"] },
   songs_search: { type: "string", maxLength: 64 },
+  notice: { type: "boolean" },
+  kept: { type: "boolean" },
   dialog: { type: "string", enum: DIALOGS },
   menu: { type: "string", enum: MENUS },
   renaming: { type: ["integer", "null"], minimum: 0 },

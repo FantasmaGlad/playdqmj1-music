@@ -112,6 +112,12 @@ ${input(text, "volume", 'type="range" min="0" max="100" step="5"', "slider")}
 ${iconButton(text, "show_help", "question")}`;
 }
 
+const keptAnswers = (text: Text): string =>
+  [
+    button(text, "open_kept", { look: "tool main" }), button(text, "save_kept"), button(text, "delete_kept"),
+    button(text, "save_project", { id: "kept-save-project", look: "tool main" }), button(text, "close_kept"),
+  ].join("");
+
 function songs(text: Text): string {
   return `<section class="songs" id="songs" aria-labelledby="songs-title">
 <h2 id="songs-title">${escape(text.regions.songs)}</h2>
@@ -228,6 +234,7 @@ ${helpTable(text.help.mouse, gestures)}
     dialog("new", text.create.title, `${banks}\n<p>${escape(text.create.text)}</p>`, `${main(text, "create_song")}${closing(text, "new")}`),
     dialog("export", text.export.title, exporting(text), `${saving}${closing(text, "export")}`),
     dialog("replace", text.replace.title, '<p id="replace-text"></p>', `${main(text, "keep")}${button(text, "replace")}`),
+    dialog("delete", text.remove.title, '<p id="delete-text"></p>', `${button(text, "keep", { id: "keep-song", look: "tool main" })}${button(text, "confirm_delete")}`),
     dialog("help", text.help.title, help, closing(text, "help")),
   ].join("\n");
 }
@@ -257,7 +264,10 @@ ${toolbar(text.regions.project, "left", projectBar(text))}
 ${toolbar(text.regions.player, "center", playerBar(text))}
 ${toolbar(text.regions.sound, "right", soundBar(text))}
 </div>
-<div class="notice" id="notice" hidden><p id="notice-text" role="status"></p>${button(text, "open_waiting", { look: "tool main", extra: " hidden" })}</div>
+<div class="notices">
+<div class="notice" id="notice" hidden><p id="notice-text" role="status"></p>${button(text, "close_notice")}</div>
+<div class="notice" id="kept" hidden><p id="kept-text" role="status"></p>${keptAnswers(text)}</div>
+</div>
 ${songs(text)}
 ${tracks(text)}
 ${editor(text)}

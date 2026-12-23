@@ -12,7 +12,7 @@ import { SHORTCUTS } from "../src/shortcuts.ts";
 import type { Bench } from "./bench.ts";
 import { gameBench } from "./bench.ts";
 
-type Needs = "selection" | "copied" | "edited" | "waiting";
+type Needs = "selection" | "copied" | "edited" | "kept" | "deleting";
 type Commands = readonly [names: string, needs?: Needs];
 
 const BUTTONS: Readonly<Record<ActionName, Commands>> = {
@@ -76,7 +76,12 @@ const BUTTONS: Readonly<Record<ActionName, Commands>> = {
   menu_keyboard: ["view.set"],
   menu_more: ["view.set"],
   menu_track: ["view.set"],
-  open_waiting: ["song.open", "waiting"],
+  close_notice: ["view.set"],
+  open_kept: ["project.open", "kept"],
+  save_kept: ["project.save", "kept"],
+  delete_kept: ["view.set", "kept"],
+  confirm_delete: ["view.set project.delete", "deleting"],
+  close_kept: ["view.set"],
 };
 
 const INPUTS: Readonly<Record<FieldName, readonly [value: string | boolean, names: string]>> = {
@@ -114,7 +119,12 @@ async function prepared(needs?: Needs): Promise<Bench> {
   if (needs === "selection" || needs === "copied") await api.request({ method: "view.set", params: { selection: [note.id] } });
   if (needs === "copied") await api.request({ method: "clipboard.copy" });
   if (needs === "edited") model.replacement = [{ method: "song.open_game", params: { id: 2 } }];
-  if (needs === "waiting") model.waiting = { ...(await api.request<{ file: string }>({ method: "song.save" })), opening: model.opening };
+  if (needs === "kept" || needs === "deleting") {
+    await api.request({ method: "song.rename", params: { title: "Kept" } });
+    await api.request({ method: "song.new", params: { title: "Next", bank: { source: "console" } } });
+    await api.request({ method: "project.list" });
+  }
+  if (needs === "deleting") [model.deleting = null] = model.keeping.songs;
   return made;
 }
 

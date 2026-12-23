@@ -19,7 +19,7 @@ export type Api = {
   takeExport(): Promise<Blob | null>;
 };
 
-type ApiEvents = { before(method: string): void; after(method: string, params: Record<string, unknown>): void };
+type ApiEvents = { before(method: string): void; after(method: string): void };
 
 function checkedCall(value: unknown): Required<Call> {
   const { method, params = {} } = (typeof value === "object" && value !== null ? value : {}) as Partial<Call>;
@@ -34,7 +34,7 @@ export function pageApi(session: Session, methods: PageMethods, events: ApiEvent
     events.before(method);
     const page = Object.hasOwn(methods, method) ? methods[method] : undefined;
     const result = page ? await page.run(params) : session.request(Object.keys(params).length === 0 ? { method } : { method, params });
-    events.after(method, params);
+    events.after(method);
     return result as T;
   };
   return Object.freeze({

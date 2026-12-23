@@ -41,10 +41,13 @@ export class Files {
   save(kind: "project" | "export"): SavedFile {
     const title = fileName(this.model.song?.title ?? "");
     if (kind === "export") return this.download(`${title}.wav`, this.exported());
-    const { file } = this.session.request<{ file: string }>({ method: "song.save" });
-    const saved = this.download(`${title}.dqmj1-song.json`, new Blob([file], { type: "application/json" }));
+    const saved = this.saveProject({ title, ...this.session.request<{ file: string }>({ method: "song.save" }) });
     this.model.savedRevision = this.model.song?.revision ?? null;
     return saved;
+  }
+
+  saveProject({ title, file }: { title: string; file: string }): SavedFile {
+    return this.download(`${fileName(title)}.dqmj1-song.json`, new Blob([file], { type: "application/json" }));
   }
 
   private download(name: string, blob: Blob | null): SavedFile {

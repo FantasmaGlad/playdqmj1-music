@@ -13,7 +13,8 @@ export type Draft = {
 export const NO_DRAFT: Draft = { added: [], hidden: new Set(), frame: null };
 
 export type Opening = { readonly from: "new" | "game" | "file"; readonly lost: number };
-export type Waiting = { readonly file: string; readonly opening: Opening };
+export type KeptSong = { readonly id: string; readonly title: string; readonly state: "ready" | "no_rom" | "unreadable" };
+export type Keeping = { readonly songs: readonly KeptSong[]; readonly failure: string | null };
 const NEW_SONG: Opening = { from: "new", lost: 0 };
 
 const NO_ROM: RomStatus = { loaded: false, region: null, game_code: null, songs: 0 };
@@ -29,7 +30,9 @@ export class Model {
   opening: Opening = NEW_SONG;
   clipboard: readonly Note[] = [];
   savedRevision: number | null = null;
-  waiting: Waiting | null = null;
+  abandoned = false;
+  deleting: KeptSong | null = null;
+  keeping: Keeping = { songs: [], failure: null };
   replacement: readonly Call[] = [];
   private readonly session: Session;
   private readonly frame: Frame;
@@ -113,6 +116,12 @@ export class Model {
     this.view = { ...this.view, ...(moved && { selection: [] }), ...change };
     this.frame.mark("view");
     return this.view;
+  }
+
+  setKeeping(change: Partial<Keeping>, shown = false): void {
+    this.keeping = { ...this.keeping, ...change };
+    this.frame.mark("kept");
+    if (shown) this.setView({ kept: true });
   }
 
   setDraft(draft: Draft): void {

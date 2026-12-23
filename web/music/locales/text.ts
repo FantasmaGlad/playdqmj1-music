@@ -2,6 +2,7 @@ import type { ActionName } from "../src/actions.ts";
 import type { Instrument, Reason } from "../src/engine/contract.ts";
 import type { SettingName } from "../src/engine/settings.ts";
 import type { FieldName } from "../src/fields.ts";
+import type { KeptSong } from "../src/view/model.ts";
 
 export type Shortcut = { keys: string; text: string };
 
@@ -30,11 +31,11 @@ export type Text = {
   export: { title: string; rights: string; running: string; done: string; failed: string };
   replace: { title: string; text: string };
   create: { title: string; text: string; console: string; bank: string };
-  waiting: string;
-  waiting_ready: string;
+  remove: { title: string; text: string };
+  kept: Record<KeptSong["state"] | "failed", string>;
   sound_failed: string;
   engine_failed: string;
-  errors: Record<Reason | "other", string>;
+  errors: Record<Reason | "in_use" | "other", string>;
   cursor: { empty: string; note: string; selected: string };
   coming: string;
   icons: string;

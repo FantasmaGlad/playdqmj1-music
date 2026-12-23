@@ -5,7 +5,8 @@ import type { Context } from "./actions.ts";
 import { newSong, replaceSong, setView } from "./actions.ts";
 import type { Api } from "./api.ts";
 import { pageApi } from "./api.ts";
-import { Autosave } from "./autosave.ts";
+import type { StoredProject } from "./autosave.ts";
+import { Autosave, OPENINGS } from "./autosave.ts";
 import { readPalette } from "./draw/palette.ts";
 import type { AudioAssets } from "./engine/audio.ts";
 import { AudioOutput } from "./engine/audio.ts";
@@ -15,7 +16,7 @@ import { Session } from "./engine/session.ts";
 import { browserFiles, Files } from "./files.ts";
 import { listenHands } from "./hands.ts";
 import { pageMethods } from "./page-methods.ts";
-import type { Slot, StoredProject } from "./project-store.ts";
+import { ProjectLocks, tabMemory } from "./project-locks.ts";
 import { ProjectStore } from "./project-store.ts";
 import { RomClient } from "./rom/client.ts";
 import { RomLoader } from "./rom/loader.ts";
@@ -29,34 +30,29 @@ import { Menus } from "./ui/menus.ts";
 import { Split } from "./ui/split.ts";
 import { Tips } from "./ui/tips.ts";
 import { listenToolbars } from "./ui/toolbars.ts";
-import { Dialogs, PlayerPanel, SongPanels } from "./ui/panels.ts";
+import { Dialogs, KeptPanel, PlayerPanel, SongPanels } from "./ui/panels.ts";
 import { Frame } from "./view/frame.ts";
 import { centeredTop } from "./view/geometry.ts";
-import type { Opening, Waiting } from "./view/model.ts";
 import { Model } from "./view/model.ts";
 
 const BUDGET_DELAY_MS = 300;
 const EXPORT_TURN_MS = 8;
 const MAX_PROJECT_BYTES = 16 << 20;
-const OPENINGS: Readonly<Record<string, Opening["from"]>> = { "song.new": "new", "song.open": "file", "song.open_game": "game" };
 
 export type WorkshopAssets = { readonly audio: AudioAssets; readonly romWorkerUrl: string };
 
 export class Notice {
   private readonly panel: HTMLElement;
   private readonly message: HTMLElement;
-  private readonly waiting: HTMLElement;
 
   constructor(root: HTMLElement) {
     this.panel = find(root, "notice", HTMLElement);
     this.message = find(root, "notice-text", HTMLElement);
-    this.waiting = find(root, "open-waiting", HTMLElement);
   }
 
-  say(text: string, waiting = false): void {
+  say(text: string): void {
     setText(this.message, text);
     this.panel.hidden = text === "";
-    this.waiting.hidden = !waiting;
   }
 }
 
@@ -72,7 +68,6 @@ export class Workshop {
   private readonly session: Session;
   private readonly model: Model;
   private readonly roms: RomLoader;
-  private readonly store = new ProjectStore(indexedDB);
   private readonly autosave: Autosave;
   private readonly stage: Stage;
   private readonly context: Context;
@@ -86,23 +81,34 @@ export class Workshop {
     this.notice = new Notice(root);
     const audio: AudioOutput = new AudioOutput(
       assets.audio,
-      { report: (words) => this.heard(words), failed: (error) => this.notice.say(fill(this.text.sound_failed, { cause: describe(error) })) },
+      { report: (words) => this.heard(words), failed: (error) => this.say(fill(this.text.sound_failed, { cause: describe(error) })) },
     );
     this.session = new Session(engine, (message) => audio.send(message));
     this.model = new Model(this.session, this.frame);
     const inputs = { rom: find(root, "rom-input", HTMLInputElement), project: find(root, "project-input", HTMLInputElement) };
     const files = new Files(this.session, this.model, browserFiles(document, inputs));
     this.roms = new RomLoader(this.session, new RomClient(assets.romWorkerUrl), this.romEvents());
-    this.api = pageApi(this.session, pageMethods({ model: this.model, session: this.session, files, roms: this.roms }), {
+    this.autosave = new Autosave(this.session, this.model, {
+      store: new ProjectStore(() => indexedDB),
+      locks: new ProjectLocks(),
+      tab: tabMemory,
+      newId: () => crypto.randomUUID(),
+      now: () => Date.now(),
+      open: (project) => this.openKept(project),
+    });
+    this.api = pageApi(this.session, pageMethods({ model: this.model, session: this.session, files, roms: this.roms, projects: this.autosave }), {
       before: (method) => {
+        this.autosave.before(method);
         if (method === "transport.play" || method === "transport.preview") audio.resume();
         if (method === "export.start") files.forgetExport();
       },
-      after: (method, params) => this.requested(method, params),
+      after: (method) => {
+        this.requested(method);
+        this.autosave.after(method);
+      },
     });
     this.stage = new Stage(root, this.model, readPalette(getComputedStyle(document.documentElement)), this.text.notes);
     this.context = { api: this.api, model: this.model, text: this.text, gridSize: () => this.stage.gridSize() };
-    this.autosave = new Autosave(this.session, this.model, this.store, (error) => console.warn(describe(error)));
     this.watch(root, language);
     this.follow();
     const drags = this.listen(inputs);
@@ -119,45 +125,26 @@ export class Workshop {
     this.model.savedRevision = this.model.song?.revision ?? null;
     this.model.refreshTransport();
     this.model.refreshExport();
-    const [current, waiting] = await Promise.all([this.stored("current"), this.stored("waiting")]);
+    this.autosave.begin();
     await this.roms.restore();
-    if (current && !this.model.unsaved) await this.restore(current);
-    if (waiting && this.model.waiting === null) this.wait(waiting);
+    await this.autosave.resume();
   }
 
-  private stored(slot: Slot): Promise<StoredProject | null> {
-    return this.store.read(slot).catch((error: unknown) => {
-      console.warn(describe(error));
-      return null;
-    });
+  private openKept({ file, unsaved, opening }: StoredProject): void {
+    this.session.request({ method: "song.open", params: { file } });
+    this.requested("song.open");
+    this.model.opening = opening;
+    if (unsaved) this.model.savedRevision = null;
   }
 
-  private async restore({ file, unsaved, opening }: StoredProject): Promise<void> {
-    try {
-      this.session.request({ method: "song.open", params: { file } });
-      this.requested("song.open", {});
-      this.model.opening = opening;
-      if (unsaved) this.model.savedRevision = null;
-    } catch (error) {
-      if (!(error instanceof RequestError)) throw error;
-      if (error.reason !== "no_rom") {
-        this.notice.say(errorText(this.text, error));
-        return;
-      }
-      await this.store.write("waiting", { file, unsaved, opening });
-      this.wait({ file, opening });
-    }
-  }
-
-  private wait(waiting: Waiting): void {
-    this.model.waiting = waiting;
-    if (this.model.rom.loaded) this.offerWaiting(waiting);
-    else this.notice.say(this.text.waiting);
+  private say(text: string): void {
+    this.notice.say(text);
+    this.model.setView({ notice: text !== "" });
   }
 
   run(work: Promise<unknown>): void {
     work.catch((error: unknown) => {
-      this.notice.say(errorText(this.text, error));
+      this.say(errorText(this.text, error));
       this.frame.mark("song", "view");
     });
   }
@@ -170,37 +157,20 @@ export class Workshop {
       },
       opened: (rom) => {
         this.model.setRom(rom);
-        this.notice.say("");
-        if (this.model.waiting !== null) this.offerWaiting(this.model.waiting);
+        this.say("");
+        this.run(this.autosave.romOpened());
       },
-      notKept: (error) => this.notice.say(fill(this.text.rom.not_kept, { cause: describe(error) })),
-      storedFailed: (error) => this.notice.say(fill(this.text.rom.stored_failed, { cause: describe(error) })),
+      notKept: (error) => this.say(fill(this.text.rom.not_kept, { cause: describe(error) })),
+      storedFailed: (error) => this.say(fill(this.text.rom.stored_failed, { cause: describe(error) })),
     };
   }
 
-  private offerWaiting({ file }: Waiting): void {
-    if (this.model.unsaved) {
-      this.notice.say(this.text.waiting_ready, true);
-      return;
-    }
-    this.run(this.api.request({ method: "song.open", params: { file } }));
-  }
-
-  private waitingOpened({ opening }: Waiting): void {
-    this.model.opening = opening;
-    this.model.waiting = null;
-    this.model.savedRevision = null;
-    this.store.remove("waiting").catch((error: unknown) => console.warn(describe(error)));
-  }
-
-  private requested(method: string, params: Record<string, unknown>): void {
+  private requested(method: string): void {
     const from = OPENINGS[method];
     if (from === undefined) return;
     this.model.opened(from);
     this.model.savedRevision = this.model.song?.revision ?? null;
-    this.notice.say("");
-    const { waiting } = this.model;
-    if (method === "song.open" && waiting !== null && params["file"] === waiting.file) this.waitingOpened(waiting);
+    this.say("");
     const { track } = this.model;
     const top = centeredTop(track ? this.model.notesOf(track.id) : [], this.model.view, this.stage.gridSize().height);
     this.model.setView({ track: null, left: 0, top, cursor_at: 0, selection: [] });
@@ -219,9 +189,12 @@ export class Workshop {
     const tracks = new TrackList(root, model, text, (renaming) => run(setView(this.context, { renaming })));
     const player = new PlayerPanel(root, model, text);
     const panels = new SongPanels(root, model, text, language);
+    const kept = new KeptPanel(root, model, text);
     const dialogs = new Dialogs(root, () => run(setView(this.context, { dialog: "none" })));
     const [settingBar, settingLane] = [find(root, "setting-bar", HTMLElement), this.stage.surfaces["setting-lane"].canvas];
+    frame.on(["view", "kept"], () => kept.refresh());
     frame.on(["view"], () => {
+      if (!model.view.notice) this.notice.say("");
       tracks.refresh();
       settingBar.hidden = !model.view.settings;
       settingLane.hidden = !model.view.settings;
@@ -242,7 +215,7 @@ export class Workshop {
       setText(find(root, "replace-text", HTMLElement), fill(text.replace.text, { title: model.song?.title ?? "" }));
       dialogs.refresh(model.view.dialog);
     });
-    frame.on(["rom", "song", "view", "transport", "export", "songs"], () => controls.refresh());
+    frame.on(["rom", "song", "view", "transport", "export", "songs", "kept"], () => controls.refresh());
     const menus = new Menus(root, () => model.view.menu, () => run(setView(this.context, { menu: "none" })));
     frame.on(["view"], () => menus.refresh());
     this.stage.watch(frame, this.context, run);
@@ -251,7 +224,6 @@ export class Workshop {
   private changed(): void {
     clearTimeout(this.budgetTimer);
     this.budgetTimer = setTimeout(() => this.model.refreshBudget(), BUDGET_DELAY_MS);
-    this.autosave.later();
   }
 
   private advanceExport(): void {
@@ -270,7 +242,7 @@ export class Workshop {
     });
     this.session.on("transport.changed", (params) => {
       const { reason } = (params ?? {}) as { reason?: unknown };
-      if (typeof reason === "string") this.notice.say(fill(this.text.song_stopped, { cause: reason }));
+      if (typeof reason === "string") this.say(fill(this.text.song_stopped, { cause: reason }));
     });
   }
 
@@ -290,7 +262,11 @@ export class Workshop {
       if (file) this.run(this.open(file, file.name.toLowerCase().endsWith(".json")));
     });
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden" && this.autosave.pending()) this.autosave.now();
+      if (document.visibilityState === "hidden") this.autosave.leaving();
+    });
+    window.addEventListener("pagehide", () => this.autosave.leaving());
+    window.addEventListener("beforeunload", (event) => {
+      if (!this.autosave.leaving()) event.preventDefault();
     });
     return drags;
   }
