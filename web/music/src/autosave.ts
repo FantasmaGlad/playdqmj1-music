@@ -1,6 +1,7 @@
 import { RequestError } from "./engine/contract.ts";
 import type { Session } from "./engine/session.ts";
 import type { StoredEntry } from "./project-store.ts";
+import { SlowStorage } from "./project-store.ts";
 import { describe } from "./rom/protocol.ts";
 import type { KeptSong, Model, Opening } from "./view/model.ts";
 
@@ -129,7 +130,8 @@ export class Autosave {
   }
 
   async refresh(): Promise<readonly KeptSong[]> {
-    const [entries, taken] = await Promise.all([this.entries(), this.parts.locks.taken()]);
+    const entries = await this.entries();
+    const taken = await this.parts.locks.taken();
     const free = entries.filter(({ id }) => id !== this.id && (!taken.has(id) || this.unwritten.has(id)));
     const songs = free.sort(byInterest(null)).flatMap(({ id, label }): KeptSong[] => {
       const state = label === null ? "unreadable" : (this.refused.get(id) ?? "ready");
@@ -298,6 +300,7 @@ export class Autosave {
       if (this.unlisted) await this.refresh();
     } catch (error) {
       this.fail(error);
+      if (error instanceof SlowStorage) error.work.then(() => this.flush(), (late: unknown) => this.fail(late));
     }
   }
 

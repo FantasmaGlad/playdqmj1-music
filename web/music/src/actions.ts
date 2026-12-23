@@ -105,10 +105,20 @@ export async function addNotes({ api, model }: Context, notes: readonly NewNote[
   return setView({ api }, { selection: added.map(({ id }) => id) });
 }
 
+async function moveNotes(context: Context, steps: number, keys: number): Promise<unknown> {
+  const { model } = context;
+  await updateNotes(context, (notes) => moved(notes, steps, keys));
+  const { left, top } = model.view;
+  const leading = model.selectedNotes().toSorted((a, b) => (b.at - a.at) * steps + (b.key - a.key) * keys);
+  const places = leading.map(({ at, key }) => revealed(model.view, context.gridSize(), at, key));
+  const [first] = places;
+  return !first || places.some((place) => place.left === left && place.top === top) ? nothing() : setView(context, first);
+}
+
 export async function movePoint(context: Context, steps: number, keys: number): Promise<unknown> {
   const { model } = context;
   const { cursor_at: at, cursor_key: key, grid } = model.view;
-  if (model.view.selection.length > 0) return updateNotes(context, (notes) => moved(notes, steps * grid, keys));
+  if (model.view.selection.length > 0) return moveNotes(context, steps * grid, keys);
   return moveCursor(context, {
     cursor_at: clampField("cursor_at", snapDown(at, grid) + steps * grid),
     cursor_key: clampField("cursor_key", key + keys),
@@ -213,6 +223,8 @@ const changeOctave = (change: number) => (context: Context): Promise<unknown> =>
 const looping = (model: Model): readonly Track[] => model.song?.tracks.filter(({ steps }) => steps > 0) ?? [];
 const isLooped = (model: Model): boolean => looping(model).some(({ loop_start }) => loop_start !== null);
 
+const canPlayHere = (model: Model): boolean => isLooped(model) || model.view.cursor_at < (model.song?.steps ?? 0);
+
 const toggleLoop = ({ api, model }: Context): Promise<unknown> =>
   api.request({ method: "song.loop", params: { start: isLooped(model) ? null : 0 } });
 
@@ -230,7 +242,10 @@ export const ACTIONS = {
     pressed: playing,
     label: (model) => (playing(model) ? "pause" : "play"),
   },
-  play_here: { run: (context) => call("transport.play", { from: context.model.view.cursor_at })(context), enabled: hasTrack },
+  play_here: {
+    run: (context) => (canPlayHere(context.model) ? call("transport.play", { from: context.model.view.cursor_at })(context) : nothing()),
+    enabled: canPlayHere,
+  },
   to_start: { run: call("transport.seek", { at: 0 }) },
   stop: { run: call("transport.stop") },
   loop: { run: toggleLoop, enabled: (model) => looping(model).length > 0, pressed: isLooped },
