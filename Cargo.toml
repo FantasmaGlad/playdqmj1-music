@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/song",
     "crates/export",
+    "crates/music-worklet",
 ]
 
 [workspace.package]
