@@ -9,6 +9,7 @@ use playdqmj1_song::{Instruments, OwnPrograms, Pace, Player, Song, Track, budget
 
 use crate::bench::Bench;
 use crate::random::edit_at_random;
+use crate::with;
 
 const EUR_TRACES: &str = include_str!("eur_traces.txt");
 const EUR_TICKS: u32 = 11_518;
@@ -60,7 +61,7 @@ impl<'a> Game<'a> {
         open(&mut song, original.bytecode()).map_err(|err| err.to_string())?;
         let bytecode = compile(&song, 0, &mut OwnPrograms).map_err(|err| err.to_string())?;
         let instruments = Instruments::of(original, self.programs(summary.bank_id)?);
-        let compiled = instruments.whole(summary, &bytecode);
+        let compiled = with(&instruments, summary, &bytecode);
         compiled.ok_or_else(|| String::from("the song is refused"))
     }
 }

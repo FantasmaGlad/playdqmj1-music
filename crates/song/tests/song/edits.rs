@@ -116,6 +116,31 @@ fn notes_asked_in_any_order_are_kept_in_the_order_of_the_song() -> Result<(), Ed
 }
 
 #[test]
+fn what_is_done_again_can_be_undone() -> Result<(), EditError> {
+    let (mut editor, track) = editor()?;
+    editor.add_notes(track, &[note(0, 60, 10)])?;
+    for _ in 0..3 {
+        assert!(editor.undo() && editor.redo());
+        assert!(editor.can_undo() && !editor.can_redo());
+        assert_eq!(keys(&editor), [(0, 60)]);
+    }
+    Ok(())
+}
+
+#[test]
+fn the_changes_that_can_be_undone_hold_a_million_events_at_most() -> Result<(), EditError> {
+    let (mut editor, track) = editor()?;
+    let notes = vec![note(0, 60, 1); 60_000];
+    for _ in 0..15 {
+        let ids = editor.add_notes(track, &notes)?;
+        editor.remove_events(track, &ids, |_| true)?;
+    }
+    let undone = core::iter::from_fn(|| editor.undo().then_some(())).count();
+    assert_eq!(undone, (1 << 20) / 60_001);
+    Ok(())
+}
+
+#[test]
 fn a_change_after_an_undo_drops_what_was_undone() -> Result<(), EditError> {
     let (mut editor, track) = editor()?;
     editor.add_notes(track, &[note(0, 60, 10)])?;
@@ -182,6 +207,39 @@ fn a_track_grows_with_its_notes_unless_it_repeats() -> Result<(), EditError> {
     let second = editor.add_track(String::new(), 0)?;
     let second = editor.song.track(second);
     assert_eq!(second.and_then(Track::loop_start), Some(0));
+    Ok(())
+}
+
+#[test]
+fn a_track_that_repeats_takes_nothing_after_its_end() -> Result<(), EditError> {
+    let (mut editor, track) = editor()?;
+    let ids = editor.add_notes(track, &[note(700, 60, 10)])?;
+    let to = |at| {
+        [NoteUpdate {
+            id: ids[0],
+            at: Some(at),
+            ..NoteUpdate::default()
+        }]
+    };
+    editor.update_notes(track, &to(800))?;
+    assert_eq!(editor.song.steps(), 810);
+    let shorter = |steps| TrackUpdate {
+        steps: Some(steps),
+        ..TrackUpdate::default()
+    };
+    assert!(editor.update_track(track, shorter(799)).is_err());
+    editor.update_track(track, shorter(800))?;
+    editor.update_notes(track, &to(700))?;
+    editor.update_track(track, shorter(750))?;
+    editor.repeat(LoopStart::At(0), None)?;
+    for at in [750, 751] {
+        assert!(editor.set(track, at, Name::Pan, Value::Fixed(1)).is_err());
+        assert!(editor.add_notes(track, &[note(at, 60, 1)]).is_err());
+        assert!(editor.update_notes(track, &to(at)).is_err());
+    }
+    editor.set(track, 749, Name::Pan, Value::Fixed(1))?;
+    editor.update_notes(track, &to(749))?;
+    assert_eq!(editor.song.steps(), 750);
     Ok(())
 }
 
@@ -326,6 +384,7 @@ fn a_full_song_takes_every_change_that_adds_nothing() -> Result<(), EditError> {
     full(editor.add_track(String::new(), 0).map(drop));
     editor.repeat(LoopStart::Never, None)?;
     editor.add_track(String::new(), 0)?;
+    full(editor.repeat(LoopStart::At(0), None));
     assert_eq!(editor.song.events(), MAX_EVENTS - 1);
     Ok(())
 }

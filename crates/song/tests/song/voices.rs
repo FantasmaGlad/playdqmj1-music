@@ -13,7 +13,21 @@ use playdqmj1_song::{
     budget,
 };
 
-use crate::opened;
+use crate::{opened, with};
+
+const fn square() -> NotePatch {
+    NotePatch {
+        kind: 2,
+        wave: 0,
+        wave_archive: 0,
+        base_key: 60,
+        attack: 127,
+        decay: 127,
+        sustain: 127,
+        release: 127,
+        pan: 64,
+    }
+}
 
 fn wave_bank() -> Result<Instruments, String> {
     let wave = |timer| Wave {
@@ -196,6 +210,51 @@ fn the_notes_that_find_no_voice_are_named() -> Result<(), String> {
 }
 
 #[test]
+fn a_transposed_note_keeps_its_wave() -> Result<(), String> {
+    let (song, _) = song(&[50], u16::MAX)?;
+    let mut editor = Editor::new(song);
+    let track = editor.song.tracks[0].id;
+    let up = editor.set(track, 0, Name::Transpose, Value::Fixed(12));
+    up.map_err(|err| err.to_string())?;
+    let mut names = VoiceNames::default();
+    let sequence = prepare(&editor.song, 0, &wave_bank()?, &mut names);
+    let sequence = sequence
+        .map_err(|e| e.to_string())?
+        .ok_or("a refused song")?;
+    let patch = sequence.resolve(0, 62).ok_or("no instrument")?;
+    assert_eq!(sequence.wave(patch.wave).map(|wave| wave.timer), Some(900));
+    let name = VoiceName { track, key: 62 };
+    assert_eq!(names.voice(patch.wave), Some(Voice::Named(name)));
+    Ok(())
+}
+
+#[test]
+fn a_bank_is_a_kit_when_each_key_has_its_own_sound() -> Result<(), String> {
+    let kinds = |keys: [(u8, u8); 2]| {
+        let regions = keys.map(|(low_key, high_key)| Region {
+            low_key,
+            high_key,
+            patch: NotePatch {
+                wave: low_key.into(),
+                ..square()
+            },
+        });
+        let parts = SequenceParts {
+            programs: vec![regions.to_vec()],
+            bytecode: &[0xFF],
+            ..SequenceParts::default()
+        };
+        let bank = PreparedSequence::encode(&parts).ok_or("a refused bank")?;
+        let list = Instruments::of(&bank, 1);
+        let kinds = list.list().map(|its| (its.kind, its.low_key, its.high_key));
+        Ok::<Vec<_>, String>(kinds.collect())
+    };
+    assert_eq!(kinds([(3, 3), (4, 4)])?, [(InstrumentKind::Drums, 3, 4)]);
+    assert_eq!(kinds([(3, 3), (4, 9)])?, [(InstrumentKind::Split, 3, 9)]);
+    Ok(())
+}
+
+#[test]
 fn the_console_offers_its_generators() {
     let list: Vec<_> = Instruments::console().list().collect();
     let kinds: Vec<InstrumentKind> = list.iter().map(|instrument| instrument.kind).collect();
@@ -210,7 +269,7 @@ fn a_message_crosses_as_bytes_and_a_bad_one_is_refused() -> Result<(), String> {
             player,
             ..Summary::default()
         };
-        let sequence = Instruments::console().whole(summary, &[0xFF]);
+        let sequence = with(&Instruments::console(), summary, &[0xFF]);
         sequence.map(Arc::new).ok_or("a refused sequence")
     };
     let play = |sequence| Message::PlayAt {

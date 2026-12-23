@@ -1,7 +1,5 @@
 use playdqmj1_audio::PreparedSequence;
-use playdqmj1_audio::prepared::{
-    LEAD, NO_WAVE, NOISE_KIND, PSG_KIND, Region, SequenceParts, Summary, Wave,
-};
+use playdqmj1_audio::prepared::{LEAD, NO_WAVE, NOISE_KIND, PSG_KIND, Region, Wave};
 use playdqmj1_core::formats::audio::sbnk::NotePatch;
 
 use crate::song::HIGHEST_KEY;
@@ -109,16 +107,6 @@ impl Instruments {
 
     pub fn wave(&self, index: u16) -> Option<&Wave> {
         self.waves.get(usize::from(index))
-    }
-
-    pub fn whole(&self, summary: Summary, bytecode: &[u8]) -> Option<PreparedSequence> {
-        PreparedSequence::encode(&SequenceParts {
-            summary,
-            programs: self.programs.clone(),
-            waves: self.waves.clone(),
-            samples: self.samples.clone(),
-            bytecode,
-        })
     }
 
     pub fn guarded(&self, wave: &Wave) -> Option<&[i16]> {

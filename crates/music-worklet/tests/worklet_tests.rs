@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use playdqmj1_audio::prepared::Summary;
+use playdqmj1_audio::PreparedSequence;
+use playdqmj1_audio::prepared::{Region, SequenceParts, Summary};
 use playdqmj1_music_worklet::{MAX_FRAMES, WorkletPlayer};
 use playdqmj1_song::Instruments;
 use playdqmj1_song::wire::{Message, StudioReport};
@@ -13,7 +14,20 @@ fn play(serial: u32, frame: u64, bytecode: &[u8]) -> Result<(u8, Vec<u8>), Strin
         voice_priority: 64,
         ..Summary::default()
     };
-    let sequence = Instruments::console().whole(summary, bytecode);
+    let patch = Instruments::console()
+        .resolve(0, 60)
+        .ok_or("no generator")?;
+    let region = Region {
+        low_key: 0,
+        high_key: 127,
+        patch,
+    };
+    let sequence = PreparedSequence::encode(&SequenceParts {
+        summary,
+        programs: vec![vec![region]],
+        bytecode,
+        ..SequenceParts::default()
+    });
     let sequence = Arc::new(sequence.ok_or("a refused sequence")?);
     let message = Message::PlayAt {
         serial,

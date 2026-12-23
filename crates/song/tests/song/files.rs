@@ -48,6 +48,54 @@ fn a_saved_song_opens_as_it_was() -> Result<(), String> {
     Ok(())
 }
 
+fn file_of(volume: u32, tracks: &[String]) -> String {
+    let tracks = tracks.join(",");
+    format!(
+        r#"{{"format":"playdqmj1-song","version":1,"title":"","bank":{{"source":"console"}},
+        "player":{{"volume":{volume},"voice_priority":64,"voices":1}},"tracks":[{tracks}]}}"#
+    )
+}
+
+fn track_of(id: usize, events: &str) -> String {
+    format!(r#"{{"id":{id},"name":"","muted":false,"solo":false,"steps":9,"events":[{events}]}}"#)
+}
+
+#[test]
+fn a_file_is_bounded_as_a_song_is() {
+    let refused = |volume, tracks: &[String]| load(&file_of(volume, tracks)).err();
+    let invalid = |what| Some(FileError::Invalid(what));
+    let tracks: Vec<String> = (1..=17).map(|id| track_of(id, "")).collect();
+    assert_eq!(refused(127, &tracks[..16]), None);
+    assert_eq!(refused(127, &tracks), invalid("more than 16 tracks"));
+    assert_eq!(refused(128, &tracks[..1]), invalid("a player out of range"));
+    let twin = [tracks[0].clone(), tracks[0].clone()];
+    assert_eq!(
+        refused(127, &twin),
+        invalid("two tracks with the same identifier")
+    );
+    for (id, expected) in [
+        (0, invalid("a track identifier out of range")),
+        (1 << 31, invalid("a track identifier out of range")),
+        (
+            u32::MAX as usize,
+            invalid("a track identifier out of range"),
+        ),
+        ((1 << 31) - 1, None),
+    ] {
+        assert_eq!(refused(127, &[track_of(id, "")]), expected, "{id}");
+    }
+    let repeat = r#"{"at":1,"repeats":true}"#;
+    let once = [track_of(1, repeat)];
+    assert_eq!(refused(127, &once), None);
+    let twice = [track_of(1, &format!("{repeat},{repeat}"))];
+    assert_eq!(refused(127, &twice), invalid("a track with two loops"));
+    let full = vec![r#"{"at":1,"name":"pan","value":3}"#; 65_537];
+    let most = [track_of(1, &full[1..].join(","))];
+    assert_eq!(refused(127, &most), None);
+    let more = [track_of(1, &full.join(","))];
+    assert_eq!(refused(127, &more), invalid("more than 65536 events"));
+}
+
 #[test]
 fn a_file_that_is_not_a_song_is_refused() -> Result<(), String> {
     let (_, file) = saved()?;
