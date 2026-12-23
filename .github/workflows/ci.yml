@@ -19,35 +19,38 @@ jobs:
   verify:
     name: verify
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Read the pinned Node.js
+        id: pins
+        run: .github/scripts/read-pins.sh >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
-          cache: pnpm
+          node-version: ${{ steps.pins.outputs.node }}
+          package-manager-cache: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Build the engine modules
-        run: scripts/build-wasm.sh
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit
+      - run: pnpm run package
       - run: pnpm run typecheck
       - run: pnpm run test
-      - run: pnpm run build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site
-          path: dist
+          path: dist/music
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+      - name: Compare packages from two directories
+        run: .github/scripts/build-twice.sh "$RUNNER_TEMP/package" dist/release
 
   browser:
     name: browser (${{ matrix.browser }})
@@ -71,14 +74,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: site
-          path: dist
+          path: dist/music
       - run: pnpm install --frozen-lockfile
       - name: Install a silent sound server
-        run: |
-          set -euo pipefail
-          snapshot=20261220T000000Z
-          apt-get update -qq --snapshot "$snapshot"
-          apt-get install -y -qq --no-install-recommends --snapshot "$snapshot" pulseaudio
+        run: .github/scripts/install-browser-tools.sh
       - run: web/music/tests/browser/speakers.sh pnpm run test:browser --project="$BROWSER"
         env:
           BROWSER: ${{ matrix.browser }}
