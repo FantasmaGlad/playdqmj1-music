@@ -12,11 +12,19 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+playdqmj1-music-control = { path = "../crates/control" }
 playdqmj1-song = { path = "../crates/song" }
 
 [[bin]]
 name = "song_file"
 path = "fuzz_targets/song_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "requests"
+path = "fuzz_targets/requests.rs"
 test = false
 doc = false
 bench = false

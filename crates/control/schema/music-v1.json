@@ -1,0 +1,915 @@
+{
+  "version": 1,
+  "shapes": {
+    "Bank": {
+      "oneOf": [
+        {"type": "object", "properties": {"source": {"type": "string", "enum": ["console"]}}, "required": ["source"], "additionalProperties": false},
+        {
+          "type": "object",
+          "properties": {"source": {"type": "string", "enum": ["rom"]}, "id": {"type": "integer", "minimum": 0, "maximum": 65535}},
+          "required": ["source", "id"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "RomStatus": {
+      "type": "object",
+      "properties": {
+        "loaded": {"type": "boolean"},
+        "region": {"type": ["string", "null"]},
+        "game_code": {"type": ["string", "null"]},
+        "songs": {"type": "integer", "minimum": 0}
+      },
+      "required": ["loaded", "region", "game_code", "songs"],
+      "additionalProperties": false
+    },
+    "GameSong": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "integer", "minimum": 0, "maximum": 65535},
+        "name": {"type": "string"},
+        "bank": {"type": "integer", "minimum": 0, "maximum": 65535},
+        "kind": {"type": "string", "enum": ["music", "effect"]},
+        "tracks": {"type": "integer", "minimum": 0, "maximum": 16},
+        "notes": {"type": "integer", "minimum": 0},
+        "steps": {"type": "integer", "minimum": 0},
+        "loops": {"type": "boolean"}
+      },
+      "required": ["id", "name", "bank", "kind", "tracks", "notes", "steps", "loops"],
+      "additionalProperties": false
+    },
+    "Instrument": {
+      "type": "object",
+      "properties": {
+        "program": {"type": "integer", "minimum": 0, "maximum": 65535},
+        "kind": {"type": "string", "enum": ["wave", "square", "noise", "drums", "split"]},
+        "low_key": {"type": "integer", "minimum": 0, "maximum": 127},
+        "high_key": {"type": "integer", "minimum": 0, "maximum": 127}
+      },
+      "required": ["program", "kind", "low_key", "high_key"],
+      "additionalProperties": false
+    },
+    "Setting": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {"type": "integer", "minimum": 1},
+            "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+            "name": {
+              "type": "string",
+              "enum": [
+                "tie",
+                "portamento_key",
+                "portamento",
+                "portamento_time",
+                "program",
+                "tempo",
+                "player_volume",
+                "volume",
+                "expression",
+                "pan",
+                "transpose",
+                "bend",
+                "bend_range",
+                "priority",
+                "modulation_target",
+                "modulation_depth",
+                "modulation_speed",
+                "modulation_range",
+                "modulation_delay",
+                "sweep",
+                "attack",
+                "decay",
+                "sustain",
+                "release"
+              ]
+            },
+            "value": {"type": "integer"}
+          },
+          "required": ["id", "at", "name", "value"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {"type": "integer", "minimum": 1},
+            "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+            "name": {
+              "type": "string",
+              "enum": [
+                "tie",
+                "portamento_key",
+                "portamento",
+                "portamento_time",
+                "program",
+                "tempo",
+                "player_volume",
+                "volume",
+                "expression",
+                "pan",
+                "transpose",
+                "bend",
+                "bend_range",
+                "priority",
+                "modulation_target",
+                "modulation_depth",
+                "modulation_speed",
+                "modulation_range",
+                "modulation_delay",
+                "sweep",
+                "attack",
+                "decay",
+                "sustain",
+                "release"
+              ]
+            },
+            "min": {"type": "integer"},
+            "max": {"type": "integer"}
+          },
+          "required": ["id", "at", "name", "min", "max"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Track": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "integer", "minimum": 1},
+        "name": {"type": "string", "maxLength": 64},
+        "program": {"type": "integer", "minimum": 0, "maximum": 65535},
+        "muted": {"type": "boolean"},
+        "solo": {"type": "boolean"},
+        "steps": {"type": "integer", "minimum": 0, "maximum": 1048576},
+        "loop_start": {"type": ["integer", "null"], "minimum": 0, "maximum": 1048576},
+        "notes": {"type": "integer", "minimum": 0},
+        "settings": {"type": "array", "items": {"$ref": "Setting"}}
+      },
+      "required": ["id", "name", "program", "muted", "solo", "steps", "loop_start", "notes", "settings"],
+      "additionalProperties": false
+    },
+    "Song": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "maxLength": 64},
+        "bank": {"$ref": "Bank"},
+        "revision": {"type": "integer", "minimum": 1},
+        "can_undo": {"type": "boolean"},
+        "can_redo": {"type": "boolean"},
+        "steps": {"type": "integer", "minimum": 0, "maximum": 1048576},
+        "tempos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "bpm": {"type": "integer", "minimum": 1, "maximum": 999},
+              "written": {"type": "boolean"}
+            },
+            "required": ["at", "bpm", "written"],
+            "additionalProperties": false
+          }
+        },
+        "tracks": {"type": "array", "items": {"$ref": "Track"}, "maxItems": 16}
+      },
+      "required": ["title", "bank", "revision", "can_undo", "can_redo", "steps", "tempos", "tracks"],
+      "additionalProperties": false
+    },
+    "Note": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "integer", "minimum": 1},
+        "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+        "key": {"type": "integer", "minimum": 0, "maximum": 127},
+        "velocity": {"type": "integer", "minimum": 0, "maximum": 127},
+        "length": {"type": "integer", "minimum": 1, "maximum": 1048576}
+      },
+      "required": ["id", "at", "key", "velocity", "length"],
+      "additionalProperties": false
+    }
+  },
+  "methods": [
+    {
+      "name": "describe",
+      "help": "List every method with its help, its parameters, its result and an example.",
+      "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "result": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {"type": "string"},
+            "help": {"type": "string"},
+            "params": {"type": "object"},
+            "result": {"type": "object"},
+            "example": {"type": "object"}
+          },
+          "required": ["name", "help", "params", "result", "example"],
+          "additionalProperties": false
+        }
+      },
+      "example": {}
+    },
+    {
+      "name": "rom.status",
+      "help": "Tell whether a ROM is loaded, its region, its game code and its number of songs.",
+      "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "result": {"$ref": "RomStatus"},
+      "example": {}
+    },
+    {
+      "name": "rom.songs",
+      "help": "List the songs of the ROM: the music, the effects, or all of them.",
+      "params": {
+        "type": "object",
+        "properties": {"kind": {"type": "string", "enum": ["music", "effect", "all"]}},
+        "required": ["kind"],
+        "additionalProperties": false
+      },
+      "result": {"type": "array", "items": {"$ref": "GameSong"}},
+      "example": {"kind": "music"}
+    },
+    {
+      "name": "rom.instruments",
+      "help": "List the instruments of a bank, with the keys that they play.",
+      "params": {"type": "object", "properties": {"bank": {"$ref": "Bank"}}, "required": ["bank"], "additionalProperties": false},
+      "result": {"type": "array", "items": {"$ref": "Instrument"}},
+      "example": {"bank": {"source": "console"}}
+    },
+    {
+      "name": "song.new",
+      "help": "Start an empty song on the generators of the console or on a bank of the ROM.",
+      "params": {
+        "type": "object",
+        "properties": {"title": {"type": "string", "maxLength": 64}, "bank": {"$ref": "Bank"}},
+        "required": ["title", "bank"],
+        "additionalProperties": false
+      },
+      "result": {"$ref": "Song"},
+      "example": {"title": "First song", "bank": {"source": "console"}}
+    },
+    {
+      "name": "song.open_game",
+      "help": "Open a song of the ROM as a song that can be changed.",
+      "params": {"type": "object", "properties": {"id": {"type": "integer", "minimum": 0, "maximum": 65535}}, "required": ["id"], "additionalProperties": false},
+      "result": {"$ref": "Song"},
+      "example": {"id": 1}
+    },
+    {
+      "name": "song.open",
+      "help": "Open a song from the text that song.save returned.",
+      "params": {"type": "object", "properties": {"file": {"type": "string"}}, "required": ["file"], "additionalProperties": false},
+      "result": {"$ref": "Song"},
+      "example": {
+        "file": "{\"format\":\"playdqmj1-song\",\"version\":1,\"title\":\"Saved\",\"bank\":{\"source\":\"console\"},\"player\":{\"volume\":127,\"voice_priority\":64,\"voices\":65535},\"tracks\":[]}"
+      }
+    },
+    {
+      "name": "song.save",
+      "help": "Return the song as text, to keep in a file.",
+      "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "result": {"type": "object", "properties": {"file": {"type": "string"}}, "required": ["file"], "additionalProperties": false},
+      "example": {}
+    },
+    {
+      "name": "song.get",
+      "help": "Return the song and its tracks, without the notes.",
+      "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "result": {"$ref": "Song"},
+      "example": {}
+    },
+    {
+      "name": "song.rename",
+      "help": "Change the title of the song.",
+      "params": {"type": "object", "properties": {"title": {"type": "string", "maxLength": 64}}, "required": ["title"], "additionalProperties": false},
+      "result": {"$ref": "Song"},
+      "example": {"title": "Night march"}
+    },
+    {
+      "name": "song.loop",
+      "help": "Repeat every track from a step to the end of the song, or to the given step. A null start removes every loop. One call is one step of song.undo.",
+      "params": {
+        "type": "object",
+        "properties": {"start": {"type": ["integer", "null"], "minimum": 0, "maximum": 1048576}, "steps": {"type": "integer", "minimum": 0, "maximum": 1048576}},
+        "required": ["start"],
+        "additionalProperties": false
+      },
+      "result": {"$ref": "Song"},
+      "example": {"start": 0}
+    },
+    {
+      "name": "song.undo",
+      "help": "Undo the last change. Without a change to undo, the song stays as it is.",
+      "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "result": {
+        "type": "object",
+        "properties": {"revision": {"type": "integer", "minimum": 1}, "can_undo": {"type": "boolean"}, "can_redo": {"type": "boolean"}},
+        "required": ["revision", "can_undo", "can_redo"],
+        "additionalProperties": false
+      },
+      "example": {}
+    },
+    {
+      "name": "song.redo",
+      "help": "Apply the change that song.undo removed.",
+      "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "result": {
+        "type": "object",
+        "properties": {"revision": {"type": "integer", "minimum": 1}, "can_undo": {"type": "boolean"}, "can_redo": {"type": "boolean"}},
+        "required": ["revision", "can_undo", "can_redo"],
+        "additionalProperties": false
+      },
+      "example": {}
+    },
+    {
+      "name": "track.add",
+      "help": "Add a track that plays an instrument.",
+      "params": {
+        "type": "object",
+        "properties": {"name": {"type": "string", "maxLength": 64}, "program": {"type": "integer", "minimum": 0, "maximum": 65535}},
+        "required": ["name", "program"],
+        "additionalProperties": false
+      },
+      "result": {"$ref": "Track"},
+      "example": {"name": "Lead", "program": 2}
+    },
+    {
+      "name": "track.update",
+      "help": "Change the name, the instrument, the length or the loop of a track, or mute it. A null loop_start removes the loop.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "track": {"type": "integer", "minimum": 1},
+          "name": {"type": "string", "maxLength": 64},
+          "program": {"type": "integer", "minimum": 0, "maximum": 65535},
+          "muted": {"type": "boolean"},
+          "solo": {"type": "boolean"},
+          "loop_start": {"type": ["integer", "null"], "minimum": 0, "maximum": 1048576},
+          "steps": {"type": "integer", "minimum": 0, "maximum": 1048576}
+        },
+        "required": ["track"],
+        "additionalProperties": false
+      },
+      "result": {"$ref": "Track"},
+      "example": {"track": 1, "steps": 768, "loop_start": 0}
+    },
+    {
+      "name": "track.remove",
+      "help": "Remove a track and its notes.",
+      "params": {"type": "object", "properties": {"track": {"type": "integer", "minimum": 1}}, "required": ["track"], "additionalProperties": false},
+      "result": {"type": "object", "properties": {"revision": {"type": "integer", "minimum": 1}}, "required": ["revision"], "additionalProperties": false},
+      "example": {"track": 1}
+    },
+    {
+      "name": "note.list",
+      "help": "List the notes of a track, or those that start between two steps.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "track": {"type": "integer", "minimum": 1},
+          "from": {"type": "integer", "minimum": 0, "maximum": 1048576},
+          "to": {"type": "integer", "minimum": 0, "maximum": 1048576}
+        },
+        "required": ["track"],
+        "additionalProperties": false
+      },
+      "result": {"type": "array", "items": {"$ref": "Note"}},
+      "example": {"track": 1, "from": 0, "to": 192}
+    },
+    {
+      "name": "note.add",
+      "help": "Add notes. One call is one step of song.undo.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "track": {"type": "integer", "minimum": 1},
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+                "key": {"type": "integer", "minimum": 0, "maximum": 127},
+                "velocity": {"type": "integer", "minimum": 1, "maximum": 127},
+                "length": {"type": "integer", "minimum": 1, "maximum": 1048576}
+              },
+              "required": ["at", "key", "velocity", "length"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["track", "notes"],
+        "additionalProperties": false
+      },
+      "result": {"type": "array", "items": {"$ref": "Note"}},
+      "example": {"track": 1, "notes": [{"at": 0, "key": 60, "velocity": 100, "length": 48}, {"at": 48, "key": 64, "velocity": 100, "length": 48}]}
+    },
+    {
+      "name": "note.update",
+      "help": "Move, lengthen or change notes. One call is one step of song.undo.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "track": {"type": "integer", "minimum": 1},
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "integer", "minimum": 1},
+                "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+                "key": {"type": "integer", "minimum": 0, "maximum": 127},
+                "velocity": {"type": "integer", "minimum": 1, "maximum": 127},
+                "length": {"type": "integer", "minimum": 1, "maximum": 1048576}
+              },
+              "required": ["id"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["track", "notes"],
+        "additionalProperties": false
+      },
+      "result": {"type": "array", "items": {"$ref": "Note"}},
+      "example": {"track": 1, "notes": [{"id": 3, "key": 62}]}
+    },
+    {
+      "name": "note.remove",
+      "help": "Remove notes. One call is one step of song.undo.",
+      "params": {
+        "type": "object",
+        "properties": {"track": {"type": "integer", "minimum": 1}, "ids": {"type": "array", "items": {"type": "integer", "minimum": 1}}},
+        "required": ["track", "ids"],
+        "additionalProperties": false
+      },
+      "result": {"type": "object", "properties": {"revision": {"type": "integer", "minimum": 1}}, "required": ["revision"], "additionalProperties": false},
+      "example": {"track": 1, "ids": [3]}
+    },
+    {
+      "name": "setting.set",
+      "help": "Set a value of a track from a step on. The same setting at the same step is replaced. A min and a max draw a value each time.",
+      "params": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "tie"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 1}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "1 joins each note to the one before."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "portamento_key"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Key from which the next note slides."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "portamento"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 1}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "1 slides from one note to the next."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "portamento_time"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 255}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Duration of a slide; 0 lasts as long as the note."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "portamento_time"},
+              "min": {"type": "integer", "minimum": 0, "maximum": 255},
+              "max": {"type": "integer", "minimum": 0, "maximum": 255}
+            },
+            "required": ["track", "at", "name", "min", "max"],
+            "additionalProperties": false,
+            "description": "A value drawn between min and max each time."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "program"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 65535}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Instrument."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "tempo"},
+              "value": {"type": "integer", "minimum": 1, "maximum": 999}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Quarter notes per minute, for the whole song."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "player_volume"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Volume of the whole song."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "volume"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Volume of the track."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "volume"},
+              "min": {"type": "integer", "minimum": 0, "maximum": 127},
+              "max": {"type": "integer", "minimum": 0, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "min", "max"],
+            "additionalProperties": false,
+            "description": "A value drawn between min and max each time."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "expression"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Second volume of the track, for crescendos."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "expression"},
+              "min": {"type": "integer", "minimum": 0, "maximum": 127},
+              "max": {"type": "integer", "minimum": 0, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "min", "max"],
+            "additionalProperties": false,
+            "description": "A value drawn between min and max each time."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "pan"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "0 is left, 64 the centre, 127 right."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "pan"},
+              "min": {"type": "integer", "minimum": 0, "maximum": 127},
+              "max": {"type": "integer", "minimum": 0, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "min", "max"],
+            "additionalProperties": false,
+            "description": "A value drawn between min and max each time."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "transpose"},
+              "value": {"type": "integer", "minimum": -128, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Semitones added to the key of each note."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "bend"},
+              "value": {"type": "integer", "minimum": -128, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Bend of the pitch, within bend_range."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "bend"},
+              "min": {"type": "integer", "minimum": -128, "maximum": 127},
+              "max": {"type": "integer", "minimum": -128, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "min", "max"],
+            "additionalProperties": false,
+            "description": "A value drawn between min and max each time."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "bend_range"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Semitones that a full bend covers."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "bend_range"},
+              "min": {"type": "integer", "minimum": 0, "maximum": 127},
+              "max": {"type": "integer", "minimum": 0, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "min", "max"],
+            "additionalProperties": false,
+            "description": "A value drawn between min and max each time."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "priority"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "A note takes a voice from a note of lower priority."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "priority"},
+              "min": {"type": "integer", "minimum": 0, "maximum": 127},
+              "max": {"type": "integer", "minimum": 0, "maximum": 127}
+            },
+            "required": ["track", "at", "name", "min", "max"],
+            "additionalProperties": false,
+            "description": "A value drawn between min and max each time."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "modulation_target"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 2}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "0 bends the pitch, 1 the volume, 2 the pan."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "modulation_depth"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 255}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Depth of the modulation; 0 is none."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "modulation_depth"},
+              "min": {"type": "integer", "minimum": 0, "maximum": 255},
+              "max": {"type": "integer", "minimum": 0, "maximum": 255}
+            },
+            "required": ["track", "at", "name", "min", "max"],
+            "additionalProperties": false,
+            "description": "A value drawn between min and max each time."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "modulation_speed"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 255}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Speed of the modulation."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "modulation_speed"},
+              "min": {"type": "integer", "minimum": 0, "maximum": 255},
+              "max": {"type": "integer", "minimum": 0, "maximum": 255}
+            },
+            "required": ["track", "at", "name", "min", "max"],
+            "additionalProperties": false,
+            "description": "A value drawn between min and max each time."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "modulation_range"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 255}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Range that multiplies the depth."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "modulation_range"},
+              "min": {"type": "integer", "minimum": 0, "maximum": 255},
+              "max": {"type": "integer", "minimum": 0, "maximum": 255}
+            },
+            "required": ["track", "at", "name", "min", "max"],
+            "additionalProperties": false,
+            "description": "A value drawn between min and max each time."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "modulation_delay"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 65535}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Ticks of 5.2 ms before the modulation starts."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "modulation_delay"},
+              "min": {"type": "integer", "minimum": 0, "maximum": 32767},
+              "max": {"type": "integer", "minimum": 0, "maximum": 32767}
+            },
+            "required": ["track", "at", "name", "min", "max"],
+            "additionalProperties": false,
+            "description": "A value drawn between min and max each time."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "sweep"},
+              "value": {"type": "integer", "minimum": -32768, "maximum": 32767}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Pitch at the start of a note, in 64ths of a semitone, back to 0 along the note."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "sweep"},
+              "min": {"type": "integer", "minimum": -32768, "maximum": 32767},
+              "max": {"type": "integer", "minimum": -32768, "maximum": 32767}
+            },
+            "required": ["track", "at", "name", "min", "max"],
+            "additionalProperties": false,
+            "description": "A value drawn between min and max each time."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "attack"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 255}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Attack of the next notes; 255 returns to the instrument."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "decay"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 255}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Decay of the next notes; 255 returns to the instrument."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "sustain"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 255}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Sustain of the next notes; 255 returns to the instrument."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "track": {"type": "integer", "minimum": 1},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "name": {"const": "release"},
+              "value": {"type": "integer", "minimum": 0, "maximum": 255}
+            },
+            "required": ["track", "at", "name", "value"],
+            "additionalProperties": false,
+            "description": "Release of the next notes; 255 returns to the instrument."
+          }
+        ]
+      },
+      "result": {"$ref": "Setting"},
+      "example": {"track": 1, "at": 0, "name": "tempo", "value": 140}
+    },
+    {
+      "name": "setting.remove",
+      "help": "Remove settings.",
+      "params": {
+        "type": "object",
+        "properties": {"track": {"type": "integer", "minimum": 1}, "ids": {"type": "array", "items": {"type": "integer", "minimum": 1}}},
+        "required": ["track", "ids"],
+        "additionalProperties": false
+      },
+      "result": {"type": "object", "properties": {"revision": {"type": "integer", "minimum": 1}}, "required": ["revision"], "additionalProperties": false},
+      "example": {"track": 1, "ids": [2]}
+    }
+  ]
+}
