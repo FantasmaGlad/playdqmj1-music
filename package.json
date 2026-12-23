@@ -11,7 +11,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test web/tests/*.test.ts",
-    "build": "node web/shared/build.ts"
+    "build": "node web/shared/build.ts",
+    "dev": "node --watch web/shared/dev.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

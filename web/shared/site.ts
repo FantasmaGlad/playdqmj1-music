@@ -8,6 +8,8 @@ export type Site = {
   host: string;
   name: string;
   entries: readonly string[];
+  workers?: Readonly<Record<string, string>>;
+  modules?: Readonly<Record<string, string>>;
   texts: Record<Code, PageText>;
   content: (language: Language) => string;
 };

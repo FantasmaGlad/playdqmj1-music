@@ -8,7 +8,7 @@ import type { Site } from "./site.ts";
 export async function writeSite(site: Site, output: string): Promise<void> {
   rmSync(output, { recursive: true, force: true });
   cpSync(join(site.folder, "public"), output, { recursive: true });
-  const assets = await bundle(site.folder, site.entries, output);
+  const assets = await bundle(site.folder, site.entries, output, site);
   for (const language of LANGUAGES) {
     const folder = join(output, pathOf(language));
     mkdirSync(folder, { recursive: true });

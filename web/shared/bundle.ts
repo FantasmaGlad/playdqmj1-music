@@ -1,7 +1,14 @@
 import { join, relative } from "node:path";
 import { build } from "esbuild";
 
-export async function bundle(source: string, entries: readonly string[], output: string): Promise<string[]> {
+export type BundleOptions = {
+  workers?: Readonly<Record<string, string>>;
+  modules?: Readonly<Record<string, string>>;
+};
+
+type Job = { source: string; output: string; entries: readonly string[]; modules: Record<string, string>; define: Record<string, string> };
+
+async function compile({ source, output, entries, modules, define }: Job): Promise<string[]> {
   const { metafile } = await build({
     absWorkingDir: source,
     entryPoints: [...entries],
@@ -16,6 +23,8 @@ export async function bundle(source: string, entries: readonly string[], output:
     assetNames: "[name]-[hash]",
     publicPath: "/assets",
     loader: { ".wasm": "file" },
+    alias: modules,
+    define,
     metafile: true,
     logLevel: "silent",
   });
@@ -29,4 +38,18 @@ export async function bundle(source: string, entries: readonly string[], output:
     if (!url) throw new Error(`${entry} has no output`);
     return url;
   });
+}
+
+export async function bundle(
+  source: string,
+  entries: readonly string[],
+  output: string,
+  { workers = {}, modules = {} }: BundleOptions = {},
+): Promise<string[]> {
+  const aliases = Object.fromEntries(Object.entries(modules).map(([name, path]) => [name, join(source, path)]));
+  const names = Object.keys(workers);
+  const job = { source, output, modules: aliases };
+  const urls = names.length === 0 ? [] : await compile({ ...job, entries: Object.values(workers), define: {} });
+  const define = Object.fromEntries(names.map((name, index) => [name, JSON.stringify(urls[index])]));
+  return compile({ ...job, entries, define });
 }

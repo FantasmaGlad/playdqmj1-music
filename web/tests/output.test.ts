@@ -55,6 +55,18 @@ test("a script and a module of WebAssembly are published under the hash of their
   assert.notEqual(first[1], second[1]);
 });
 
+test("a page knows the address of its workers, and a module comes from the folder that the site names", async () => {
+  const files = { "main.ts": 'import { name } from "engine";\ndeclare const WORKER: string;\nconsole.log(WORKER, name);\n', "worker.ts": "postMessage(1);\n", "built/engine.ts": 'export const name = "built";\n' };
+  const site = { ...invented("workers", files, ["main.ts"]), workers: { WORKER: "worker.ts" }, modules: { engine: "built/engine.ts" } };
+  const output = join(work, "out-workers");
+  await writeSite(site, output);
+  const page = readFileSync(join(output, "index.html"), "utf8");
+  assert.doesNotMatch(page, /worker-/);
+  const main = readFileSync(join(output, /\/assets\/main-\w+\.js/.exec(page)?.[0] ?? ""), "utf8");
+  assert.match(main, /"built"/);
+  assert.match(readFileSync(join(output, /\/assets\/worker-\w+\.js/.exec(main)?.[0] ?? ""), "utf8"), /postMessage\(1\)/);
+});
+
 test("a package is not published without its license", async () => {
   const files = { "main.ts": 'import "packaged";\n', "node_modules/packaged/index.js": "console.log(1);\n" };
   await assert.rejects(writeSite(invented("packaged", files, ["main.ts"]), join(work, "refused")), /without its license/);
