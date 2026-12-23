@@ -12,12 +12,12 @@ use serde_json::Value;
 use crate::fault::{Fault, Reason};
 use crate::session::Session;
 
-pub type Run = fn(&mut Session, Value) -> Result<Value, Fault>;
+pub(crate) type Run = fn(&mut Session, Value) -> Result<Value, Fault>;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Method {
     pub name: &'static str,
-    pub run: Run,
+    pub(crate) run: Run,
 }
 
 const fn method(name: &'static str, run: Run) -> Method {
@@ -71,5 +71,5 @@ pub fn to_value(result: &impl Serialize) -> Result<Value, Fault> {
 
 fn track_of(song: &Song, id: u32) -> Result<&playdqmj1_song::Track, Fault> {
     let track = song.track(id);
-    track.ok_or_else(|| Fault::new(Reason::UnknownTrack, format!("the song has no track {id}")))
+    track.ok_or_else(|| Fault::unknown_track(id))
 }

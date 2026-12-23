@@ -2,7 +2,7 @@ use std::io::{BufRead, Read, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use playdqmj1_music_control::Session;
+use playdqmj1_music_control::{MAX_REQUEST, Session};
 use serde_json::Value;
 
 const USAGE: &str = "usage: playdqmj1-music [--rom <file>] [--export <file.wav>]
@@ -10,7 +10,7 @@ const USAGE: &str = "usage: playdqmj1-music [--rom <file>] [--export <file.wav>]
 Reads one JSON-RPC 2.0 request per line on the standard input and writes one
 response per line on the standard output. --export runs the export that the
 requests started and writes the sound to a file.";
-const LONGEST_LINE: u64 = 48 << 20;
+const LONGEST_LINE: u64 = MAX_REQUEST as u64 + 1;
 
 #[derive(Debug, Default)]
 struct Options {

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::desk::Desk;
 
-fn list(value: &Value) -> &[Value] {
+pub fn list(value: &Value) -> &[Value] {
     value.as_array().map_or(&[], Vec::as_slice)
 }
 
@@ -23,7 +23,9 @@ fn the_manual_describes_every_method_in_order() -> Result<(), String> {
     Ok(())
 }
 
-fn fits(schema: &Value, value: &Value) -> bool {
+const NO_CONTROL: &str = r"^[^\u0000-\u001f\u007f-\u009f]*$";
+
+pub fn fits(schema: &Value, value: &Value) -> bool {
     if let Some(options) = schema["oneOf"].as_array() {
         return options.iter().filter(|option| fits(option, value)).count() == 1;
     }
@@ -47,9 +49,24 @@ fn fits(schema: &Value, value: &Value) -> bool {
     let typed = kinds.map_or_else(|| is(&schema["type"]), |kinds| kinds.iter().any(is));
     let number = value.as_f64().unwrap_or_default();
     let bound = |name: &str| schema[name].as_f64();
+    let at_most =
+        |name: &str, len: usize| schema[name].as_u64().is_none_or(|most| len as u64 <= most);
+    let text = value.as_str().unwrap_or_default();
+    let refuses_controls = schema["pattern"]
+        .as_str()
+        .map(|pattern| pattern == NO_CONTROL);
+    assert_ne!(
+        refuses_controls,
+        Some(false),
+        "a pattern that is not checked"
+    );
+    let is_clean = refuses_controls.is_none() || !text.contains(char::is_control);
     typed
         && (value.is_null() || bound("minimum").is_none_or(|low| number >= low))
         && (value.is_null() || bound("maximum").is_none_or(|high| number <= high))
+        && at_most("maxLength", text.chars().count())
+        && at_most("maxItems", list(value).len())
+        && is_clean
         && list(value).iter().all(|item| fits(&schema["items"], item))
         && object_fits(schema, value)
 }
@@ -138,13 +155,17 @@ fn the_manual_gives_each_setting_the_range_that_is_accepted() -> Result<(), Stri
         } else {
             &fields["value"]
         };
-        assert_eq!(range["minimum"], json!(traits.low), "{name}");
+        let lowest = range
+            .pointer("/oneOf/0/minimum")
+            .unwrap_or(&range["minimum"]);
+        assert_eq!(lowest, &json!(traits.low), "{name}");
         let high = if drawn {
             traits.high.min(i16::MAX.into())
         } else {
             traits.high
         };
-        assert_eq!(range["maximum"], json!(high), "{name}");
+        let highest = range.pointer("/oneOf/1/const").unwrap_or(&range["maximum"]);
+        assert_eq!(highest, &json!(high), "{name}");
         for (value, accepted) in [
             (traits.low, true),
             (high, true),

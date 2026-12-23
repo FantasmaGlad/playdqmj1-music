@@ -2,7 +2,7 @@ use playdqmj1_song::Bank;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::parameters::{Nothing, read, within};
+use super::parameters::{Fields, Nothing, read, within};
 use super::to_value;
 use crate::fault::Fault;
 use crate::session::Session;
@@ -41,19 +41,20 @@ pub fn songs(session: &mut Session, params: Value) -> Result<Value, Fault> {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "source", rename_all = "snake_case", deny_unknown_fields)]
 pub enum BankChoice {
-    Console,
+    Console {},
     Rom { id: i64 },
 }
 
 impl BankChoice {
     pub fn bank(&self, session: &Session) -> Result<Bank, Fault> {
         match *self {
-            Self::Console => Ok(Bank::Console),
+            Self::Console {} => Ok(Bank::Console),
             Self::Rom { id } => {
+                let id = within("id", id, (0, i64::from(u16::MAX)))?;
                 let rom = session.rom.as_ref().ok_or_else(Fault::no_rom)?;
                 Ok(Bank::Rom {
                     region: rom.region,
-                    id: within("id", id, (0, i64::from(u16::MAX)))?,
+                    id,
                 })
             }
         }
@@ -63,12 +64,12 @@ impl BankChoice {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Instruments {
-    bank: BankChoice,
+    bank: Fields<BankChoice>,
 }
 
 pub fn instruments(session: &mut Session, params: Value) -> Result<Value, Fault> {
     let Instruments { bank } = read(params)?;
-    let instruments = session.instruments_of(bank.bank(session)?)?;
+    let instruments = session.instruments_of(bank.0.bank(session)?)?;
     let list = instruments.list().map(|instrument| InstrumentView {
         program: instrument.program,
         kind: instrument.kind.id(),

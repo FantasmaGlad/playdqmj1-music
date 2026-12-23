@@ -1,9 +1,12 @@
+use playdqmj1_song::song::MAX_EVENTS;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::fault::Fault;
 
 pub const MAX_REQUEST: usize = 48 << 20;
+const MOST_VALUES: usize = 8 * MAX_EVENTS;
+const LONGEST_REFUSAL: usize = 256;
 const UNREADABLE: i32 = -32_700;
 const INVALID_REQUEST: i32 = -32_600;
 const UNKNOWN_METHOD: i32 = -32_601;
@@ -16,8 +19,12 @@ struct Request {
     #[serde(default)]
     id: Value,
     method: String,
-    #[serde(default)]
+    #[serde(default = "no_parameters")]
     params: Value,
+}
+
+fn no_parameters() -> Value {
+    json!({})
 }
 
 #[derive(Debug, PartialEq)]
@@ -27,7 +34,26 @@ pub struct Call {
     pub params: Value,
 }
 
+fn clipped(message: &str) -> String {
+    message.chars().take(LONGEST_REFUSAL).collect()
+}
+
+fn values_at_most(text: &str) -> usize {
+    let (mut found, mut is_quoted, mut is_escaped) = (1, false, false);
+    for byte in text.bytes() {
+        match byte {
+            _ if is_escaped => is_escaped = false,
+            b'\\' => is_escaped = is_quoted,
+            b'"' => is_quoted = !is_quoted,
+            b',' | b'[' | b'{' if !is_quoted => found += 1,
+            _ => {}
+        }
+    }
+    found
+}
+
 fn error(id: &Value, code: i32, message: &str) -> String {
+    let message = clipped(message);
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}).to_string()
 }
 
@@ -38,6 +64,10 @@ pub fn read(text: &str) -> Result<Call, String> {
             INVALID_REQUEST,
             "the request is too large",
         ));
+    }
+    if values_at_most(text) > MOST_VALUES {
+        let message = "the request holds too many values";
+        return Err(error(&Value::Null, INVALID_REQUEST, message));
     }
     let value: Value = serde_json::from_str(text)
         .map_err(|err| error(&Value::Null, UNREADABLE, &err.to_string()))?;
@@ -53,10 +83,7 @@ pub fn read(text: &str) -> Result<Call, String> {
     Ok(Call {
         id: request.id,
         method: request.method,
-        params: match request.params {
-            Value::Null => json!({}),
-            params => params,
-        },
+        params: request.params,
     })
 }
 
@@ -74,7 +101,7 @@ pub fn answer(id: &Value, result: Result<Value, Fault>) -> String {
         return error(id, INVALID_PARAMETERS, &fault.message);
     };
     let data = json!({"reason": reason.id()});
-    let error = json!({"code": REFUSED, "message": fault.message, "data": data});
+    let error = json!({"code": REFUSED, "message": clipped(&fault.message), "data": data});
     json!({"jsonrpc": "2.0", "id": id, "error": error}).to_string()
 }
 

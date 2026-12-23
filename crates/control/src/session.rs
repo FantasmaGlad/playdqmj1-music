@@ -250,10 +250,7 @@ impl Session {
         let step = self.transport.step();
         let song = &self.editor.song;
         let Some(place) = song.track(track) else {
-            return Err(Fault::new(
-                Reason::UnknownTrack,
-                format!("the song has no track {track}"),
-            ));
+            return Err(Fault::unknown_track(track));
         };
         let Some(loaded) = &self.loaded else {
             return Err(Fault::no_rom());

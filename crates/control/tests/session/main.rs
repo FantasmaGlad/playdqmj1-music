@@ -1,3 +1,4 @@
+mod bounds;
 mod desk;
 mod game;
 mod keys;

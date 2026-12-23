@@ -6,7 +6,7 @@ use playdqmj1_song::wire::Message;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::parameters::{Nothing, STEPS, identifier, read, some_within, within};
+use super::parameters::{Nothing, STEPS, present, read, some_within, track_id, within};
 use super::{to_value, track_of};
 use crate::fault::{Fault, Reason};
 use crate::session::Session;
@@ -24,6 +24,7 @@ fn view(session: &mut Session) -> Result<Value, Fault> {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Play {
+    #[serde(default, deserialize_with = "present")]
     from: Option<i64>,
 }
 
@@ -93,7 +94,7 @@ pub fn preview(session: &mut Session, params: Value) -> Result<Value, Fault> {
         key,
         velocity,
     } = read(params)?;
-    let track = identifier(track);
+    let track = track_id(track)?;
     let key = within("key", key, (0, i64::from(HIGHEST_KEY)))?;
     let velocity: u8 = within("velocity", velocity, (0, 127))?;
     if velocity == 0
@@ -123,7 +124,9 @@ enum Quality {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Set {
+    #[serde(default, deserialize_with = "present")]
     volume: Option<i64>,
+    #[serde(default, deserialize_with = "present")]
     quality: Option<Quality>,
 }
 

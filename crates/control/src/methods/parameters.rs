@@ -1,14 +1,28 @@
 use playdqmj1_song::song::MAX_STEPS;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, Error};
 use serde::{Deserialize, Deserializer};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::fault::{Fault, Reason};
 
 pub const STEPS: (i64, i64) = (0, MAX_STEPS as i64);
+pub const PLACES: (i64, i64) = (0, MAX_STEPS as i64 - 1);
+
+#[derive(Debug)]
+pub struct Fields<T>(pub T);
+
+impl<'de, T: DeserializeOwned> Deserialize<'de> for Fields<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let fields = Map::deserialize(deserializer)?;
+        let read = serde_json::from_value(Value::Object(fields));
+        read.map(Self).map_err(D::Error::custom)
+    }
+}
 
 pub fn read<T: DeserializeOwned>(params: Value) -> Result<T, Fault> {
-    serde_json::from_value(params).map_err(|err| Fault::parameters(err.to_string()))
+    let read = Fields::deserialize(params);
+    read.map(|Fields(params)| params)
+        .map_err(|err| Fault::parameters(err.to_string()))
 }
 
 pub fn within<T: TryFrom<i64>>(
@@ -34,8 +48,13 @@ pub fn some_within<T: TryFrom<i64>>(
     value.map(|value| within(name, value, range)).transpose()
 }
 
-pub fn identifier(value: i64) -> u32 {
-    u32::try_from(value).unwrap_or(0)
+pub fn track_id(value: i64) -> Result<u32, Fault> {
+    u32::try_from(value).map_err(|_| Fault::unknown_track(value))
+}
+
+pub fn event_id(value: i64) -> Result<u32, Fault> {
+    let message = || format!("the track has no such event {value}");
+    u32::try_from(value).map_err(|_| Fault::new(Reason::UnknownEvent, message()))
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -55,6 +74,12 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Given<T> {
 
 pub fn required<'de, D: Deserializer<'de>, T: Deserialize<'de>>(value: D) -> Result<T, D::Error> {
     T::deserialize(value)
+}
+
+pub fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    value: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(value).map(Some)
 }
 
 #[derive(Debug, Deserialize)]

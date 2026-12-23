@@ -1,6 +1,7 @@
 use playdqmj1_core::formats::audio::sseq::Control;
 
 pub const NOT_IMPOSED: i32 = 255;
+pub const HIGHEST_IMPOSED: i32 = 127;
 const SLOWEST_TEMPO: i32 = 1;
 const FASTEST_TEMPO: i32 = 999;
 
@@ -109,7 +110,7 @@ impl Name {
     pub fn accepts(self, value: Value) -> bool {
         let traits = self.traits();
         let holds = |value: i32| {
-            let imposed = !self.is_imposed() || value <= 127 || value == NOT_IMPOSED;
+            let imposed = !self.is_imposed() || value <= HIGHEST_IMPOSED || value == NOT_IMPOSED;
             (traits.low..=traits.high).contains(&value) && imposed
         };
         match value {

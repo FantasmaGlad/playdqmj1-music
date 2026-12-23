@@ -37,7 +37,9 @@ pub struct Editor {
 
 fn check_name(name: &str) -> Result<(), EditError> {
     if name.chars().count() > MAX_NAME || name.chars().any(char::is_control) {
-        return Err(EditError::OutOfRange("a name has at most 64 characters"));
+        return Err(EditError::OutOfRange(
+            "a name has at most 64 characters, and no control character",
+        ));
     }
     Ok(())
 }

@@ -279,7 +279,7 @@ fn a_sound_file_holds_the_song_its_loops_and_its_fade() -> Result<(), String> {
     let cancelled = desk.call("export.cancel", &json!({}))?;
     assert_eq!(cancelled["state"], "idle");
     assert_eq!(desk.session.take_export(), None);
-    let long = desk.reason("export.start", &params(48_000, 100, 2));
-    assert_eq!(long, Value::Null);
+    let long = desk.call("export.start", &params(48_000, 100, 2))?;
+    assert_eq!(long["state"], "running");
     Ok(())
 }

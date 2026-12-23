@@ -1,3 +1,4 @@
+use playdqmj1_song::setting::HIGHEST_IMPOSED;
 use playdqmj1_song::song::{HIGHEST_KEY, MAX_STEPS};
 use playdqmj1_song::{
     Event, LoopStart, Name, Note, NoteUpdate, Placed, TrackUpdate, Value as SettingValue,
@@ -5,7 +6,9 @@ use playdqmj1_song::{
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::parameters::{Given, STEPS, identifier, read, some_within, within};
+use super::parameters::{
+    Fields, Given, PLACES, STEPS, event_id, present, read, some_within, track_id, within,
+};
 use super::{to_value, track_of};
 use crate::fault::{Fault, Reason};
 use crate::session::Session;
@@ -44,18 +47,23 @@ pub fn add(session: &mut Session, params: Value) -> Result<Value, Fault> {
 #[serde(deny_unknown_fields)]
 struct Update {
     track: i64,
+    #[serde(default, deserialize_with = "present")]
     name: Option<String>,
+    #[serde(default, deserialize_with = "present")]
     program: Option<i64>,
+    #[serde(default, deserialize_with = "present")]
     muted: Option<bool>,
+    #[serde(default, deserialize_with = "present")]
     solo: Option<bool>,
     #[serde(default)]
     loop_start: Given<i64>,
+    #[serde(default, deserialize_with = "present")]
     steps: Option<i64>,
 }
 
 pub fn update(session: &mut Session, params: Value) -> Result<Value, Fault> {
     let update: Update = read(params)?;
-    let track = identifier(update.track);
+    let track = track_id(update.track)?;
     let change = TrackUpdate {
         name: update.name,
         program: some_within("program", update.program, PROGRAMS)?,
@@ -64,7 +72,7 @@ pub fn update(session: &mut Session, params: Value) -> Result<Value, Fault> {
         loop_start: match update.loop_start {
             Given::Missing => None,
             Given::Null => Some(LoopStart::Never),
-            Given::Value(at) => Some(LoopStart::At(within("loop_start", at, STEPS)?)),
+            Given::Value(at) => Some(LoopStart::At(within("loop_start", at, PLACES)?)),
         },
         steps: some_within("steps", update.steps, STEPS)?,
     };
@@ -80,7 +88,7 @@ struct Remove {
 
 pub fn remove(session: &mut Session, params: Value) -> Result<Value, Fault> {
     let Remove { track } = read(params)?;
-    session.editor.remove_track(identifier(track))?;
+    session.editor.remove_track(track_id(track)?)?;
     revision(session)
 }
 
@@ -88,13 +96,15 @@ pub fn remove(session: &mut Session, params: Value) -> Result<Value, Fault> {
 #[serde(deny_unknown_fields)]
 struct List {
     track: i64,
+    #[serde(default, deserialize_with = "present")]
     from: Option<i64>,
+    #[serde(default, deserialize_with = "present")]
     to: Option<i64>,
 }
 
 pub fn list_notes(session: &mut Session, params: Value) -> Result<Value, Fault> {
     let List { track, from, to } = read(params)?;
-    let track = track_of(&session.editor.song, identifier(track))?;
+    let track = track_of(&session.editor.song, track_id(track)?)?;
     let from = some_within("from", from, STEPS)?.unwrap_or(0);
     let to = some_within("to", to, STEPS)?.unwrap_or(MAX_STEPS);
     let events = track.events.iter();
@@ -124,7 +134,7 @@ struct NewNote {
 impl NewNote {
     fn placed(&self) -> Result<Placed, Fault> {
         Ok(Placed {
-            at: within("at", self.at, STEPS)?,
+            at: within("at", self.at, PLACES)?,
             note: Note {
                 key: within("key", self.key, KEYS)?,
                 velocity: within("velocity", self.velocity, VELOCITIES)?,
@@ -138,13 +148,13 @@ impl NewNote {
 #[serde(deny_unknown_fields)]
 struct AddNotes {
     track: i64,
-    notes: Vec<NewNote>,
+    notes: Vec<Fields<NewNote>>,
 }
 
 pub fn add_notes(session: &mut Session, params: Value) -> Result<Value, Fault> {
     let AddNotes { track, notes: new } = read(params)?;
-    let track = identifier(track);
-    let placed = new.iter().map(NewNote::placed);
+    let track = track_id(track)?;
+    let placed = new.iter().map(|Fields(note)| note.placed());
     let placed = placed.collect::<Result<Vec<_>, _>>()?;
     let ids = session.editor.add_notes(track, &placed)?;
     notes(session, track, &ids)
@@ -154,17 +164,21 @@ pub fn add_notes(session: &mut Session, params: Value) -> Result<Value, Fault> {
 #[serde(deny_unknown_fields)]
 struct ChangedNote {
     id: i64,
+    #[serde(default, deserialize_with = "present")]
     at: Option<i64>,
+    #[serde(default, deserialize_with = "present")]
     key: Option<i64>,
+    #[serde(default, deserialize_with = "present")]
     velocity: Option<i64>,
+    #[serde(default, deserialize_with = "present")]
     length: Option<i64>,
 }
 
 impl ChangedNote {
     fn update(&self) -> Result<NoteUpdate, Fault> {
         Ok(NoteUpdate {
-            id: identifier(self.id),
-            at: some_within("at", self.at, STEPS)?,
+            id: event_id(self.id)?,
+            at: some_within("at", self.at, PLACES)?,
             key: some_within("key", self.key, KEYS)?,
             velocity: some_within("velocity", self.velocity, VELOCITIES)?,
             length: some_within("length", self.length, LENGTHS)?,
@@ -176,7 +190,7 @@ impl ChangedNote {
 #[serde(deny_unknown_fields)]
 struct UpdateNotes {
     track: i64,
-    notes: Vec<ChangedNote>,
+    notes: Vec<Fields<ChangedNote>>,
 }
 
 pub fn update_notes(session: &mut Session, params: Value) -> Result<Value, Fault> {
@@ -184,8 +198,8 @@ pub fn update_notes(session: &mut Session, params: Value) -> Result<Value, Fault
         track,
         notes: changed,
     } = read(params)?;
-    let track = identifier(track);
-    let updates = changed.iter().map(ChangedNote::update);
+    let track = track_id(track)?;
+    let updates = changed.iter().map(|Fields(note)| note.update());
     let updates = updates.collect::<Result<Vec<_>, _>>()?;
     session.editor.update_notes(track, &updates)?;
     let ids: Vec<u32> = updates.iter().map(|update| update.id).collect();
@@ -205,10 +219,10 @@ fn remove_events(
     is_its: fn(&Event) -> bool,
 ) -> Result<Value, Fault> {
     let RemoveEvents { track, ids } = read(params)?;
-    let ids: Vec<u32> = ids.into_iter().map(identifier).collect();
-    session
-        .editor
-        .remove_events(identifier(track), &ids, is_its)?;
+    let track = track_id(track)?;
+    let ids = ids.into_iter().map(event_id);
+    let ids = ids.collect::<Result<Vec<_>, _>>()?;
+    session.editor.remove_events(track, &ids, is_its)?;
     revision(session)
 }
 
@@ -226,12 +240,28 @@ struct SetSetting {
     track: i64,
     at: i64,
     name: String,
+    #[serde(default, deserialize_with = "present")]
     value: Option<i64>,
+    #[serde(default, deserialize_with = "present")]
     min: Option<i64>,
+    #[serde(default, deserialize_with = "present")]
     max: Option<i64>,
 }
 
 const NOTES_WAIT: &str = "notes_wait";
+
+fn drawn(min: i64, max: i64, (low, high): (i64, i64)) -> Result<SettingValue, Fault> {
+    let range = (low.max(i16::MIN.into()), high.min(i16::MAX.into()));
+    let drawn = SettingValue::Drawn {
+        min: within("min", min, range)?,
+        max: within("max", max, range)?,
+    };
+    if min > max {
+        let message = format!("min is {min}, above max, which is {max}");
+        return Err(Fault::new(Reason::OutOfRange, message));
+    }
+    Ok(drawn)
+}
 
 fn setting(set: &SetSetting) -> Result<(Name, SettingValue), Fault> {
     if set.name == NOTES_WAIT {
@@ -244,24 +274,35 @@ fn setting(set: &SetSetting) -> Result<(Name, SettingValue), Fault> {
     let range = (i64::from(traits.low), i64::from(traits.high));
     let value = match (set.value, set.min, set.max) {
         (Some(value), None, None) => SettingValue::Fixed(within(traits.id, value, range)?),
-        (None, Some(min), Some(max)) => SettingValue::Drawn {
-            min: within("min", min, range)?,
-            max: within("max", max, range)?,
-        },
+        (None, Some(min), Some(max)) if traits.drawn => drawn(min, max, range)?,
+        (None, Some(_), Some(_)) => {
+            let message = format!("{} takes a value, not a min and a max", traits.id);
+            return Err(Fault::new(Reason::OutOfRange, message));
+        }
         _ => {
             return Err(Fault::parameters(
                 "a setting takes a value, or a min and a max",
             ));
         }
     };
+    if let SettingValue::Fixed(given) = value
+        && !name.accepts(value)
+    {
+        let (low, high, none) = (traits.low, HIGHEST_IMPOSED, traits.high);
+        let message = format!(
+            "{} is {given}, not between {low} and {high}, nor {none}",
+            traits.id
+        );
+        return Err(Fault::new(Reason::OutOfRange, message));
+    }
     Ok((name, value))
 }
 
 pub fn set_setting(session: &mut Session, params: Value) -> Result<Value, Fault> {
     let set: SetSetting = read(params)?;
     let (name, value) = setting(&set)?;
-    let track = identifier(set.track);
-    let at = within("at", set.at, STEPS)?;
+    let track = track_id(set.track)?;
+    let at = within("at", set.at, PLACES)?;
     let id = session.editor.set(track, at, name, value)?;
     let track = track_of(&session.editor.song, track)?;
     let event = track.events.iter().find(|event| event.id == id);

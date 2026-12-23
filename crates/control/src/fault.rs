@@ -64,6 +64,10 @@ impl Fault {
         }
     }
 
+    pub fn unknown_track(id: impl fmt::Display) -> Self {
+        Self::new(Reason::UnknownTrack, format!("the song has no track {id}"))
+    }
+
     pub fn no_rom() -> Self {
         Self::new(Reason::NoRom, "no ROM is loaded")
     }

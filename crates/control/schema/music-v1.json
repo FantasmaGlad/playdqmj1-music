@@ -281,7 +281,7 @@
       "help": "Start an empty song on the generators of the console or on a bank of the ROM.",
       "params": {
         "type": "object",
-        "properties": {"title": {"type": "string", "maxLength": 64}, "bank": {"$ref": "Bank"}},
+        "properties": {"title": {"type": "string", "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"}, "bank": {"$ref": "Bank"}},
         "required": ["title", "bank"],
         "additionalProperties": false
       },
@@ -297,7 +297,7 @@
     },
     {
       "name": "song.open",
-      "help": "Open a song from the text that song.save returned.",
+      "help": "Open a song from the text that song.save returned, of 16 MiB at most.",
       "params": {"type": "object", "properties": {"file": {"type": "string"}}, "required": ["file"], "additionalProperties": false},
       "result": {"$ref": "Song"},
       "example": {
@@ -321,7 +321,7 @@
     {
       "name": "song.rename",
       "help": "Change the title of the song.",
-      "params": {"type": "object", "properties": {"title": {"type": "string", "maxLength": 64}}, "required": ["title"], "additionalProperties": false},
+      "params": {"type": "object", "properties": {"title": {"type": "string", "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"}}, "required": ["title"], "additionalProperties": false},
       "result": {"$ref": "Song"},
       "example": {"title": "Night march"}
     },
@@ -330,7 +330,7 @@
       "help": "Repeat every track from a step to the end of the song, or to the given step. A null start removes every loop. One call is one step of song.undo.",
       "params": {
         "type": "object",
-        "properties": {"start": {"type": ["integer", "null"], "minimum": 0, "maximum": 1048576}, "steps": {"type": "integer", "minimum": 0, "maximum": 1048576}},
+        "properties": {"start": {"type": ["integer", "null"], "minimum": 0, "maximum": 1048575}, "steps": {"type": "integer", "minimum": 0, "maximum": 1048576}},
         "required": ["start"],
         "additionalProperties": false
       },
@@ -366,7 +366,7 @@
       "help": "Add a track that plays an instrument.",
       "params": {
         "type": "object",
-        "properties": {"name": {"type": "string", "maxLength": 64}, "program": {"type": "integer", "minimum": 0, "maximum": 65535}},
+        "properties": {"name": {"type": "string", "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"}, "program": {"type": "integer", "minimum": 0, "maximum": 65535}},
         "required": ["name", "program"],
         "additionalProperties": false
       },
@@ -380,11 +380,11 @@
         "type": "object",
         "properties": {
           "track": {"type": "integer", "minimum": 1},
-          "name": {"type": "string", "maxLength": 64},
+          "name": {"type": "string", "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"},
           "program": {"type": "integer", "minimum": 0, "maximum": 65535},
           "muted": {"type": "boolean"},
           "solo": {"type": "boolean"},
-          "loop_start": {"type": ["integer", "null"], "minimum": 0, "maximum": 1048576},
+          "loop_start": {"type": ["integer", "null"], "minimum": 0, "maximum": 1048575},
           "steps": {"type": "integer", "minimum": 0, "maximum": 1048576}
         },
         "required": ["track"],
@@ -427,8 +427,9 @@
             "type": "array",
             "items": {
               "type": "object",
+            "maxItems": 65536,
               "properties": {
-                "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+                "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
                 "key": {"type": "integer", "minimum": 0, "maximum": 127},
                 "velocity": {"type": "integer", "minimum": 1, "maximum": 127},
                 "length": {"type": "integer", "minimum": 1, "maximum": 1048576}
@@ -455,9 +456,10 @@
             "type": "array",
             "items": {
               "type": "object",
+            "maxItems": 65536,
               "properties": {
                 "id": {"type": "integer", "minimum": 1},
-                "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+                "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
                 "key": {"type": "integer", "minimum": 0, "maximum": 127},
                 "velocity": {"type": "integer", "minimum": 1, "maximum": 127},
                 "length": {"type": "integer", "minimum": 1, "maximum": 1048576}
@@ -478,7 +480,7 @@
       "help": "Remove notes. One call is one step of song.undo.",
       "params": {
         "type": "object",
-        "properties": {"track": {"type": "integer", "minimum": 1}, "ids": {"type": "array", "items": {"type": "integer", "minimum": 1}}},
+        "properties": {"track": {"type": "integer", "minimum": 1}, "ids": {"type": "array", "maxItems": 65536, "items": {"type": "integer", "minimum": 1}}},
         "required": ["track", "ids"],
         "additionalProperties": false
       },
@@ -494,7 +496,7 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "tie"},
               "value": {"type": "integer", "minimum": 0, "maximum": 1}
             },
@@ -506,7 +508,7 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "portamento_key"},
               "value": {"type": "integer", "minimum": 0, "maximum": 127}
             },
@@ -518,7 +520,7 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "portamento"},
               "value": {"type": "integer", "minimum": 0, "maximum": 1}
             },
@@ -530,7 +532,7 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "portamento_time"},
               "value": {"type": "integer", "minimum": 0, "maximum": 255}
             },
@@ -542,20 +544,20 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "portamento_time"},
               "min": {"type": "integer", "minimum": 0, "maximum": 255},
               "max": {"type": "integer", "minimum": 0, "maximum": 255}
             },
             "required": ["track", "at", "name", "min", "max"],
             "additionalProperties": false,
-            "description": "A value drawn between min and max each time."
+            "description": "A value drawn between min and max each time; min is not above max."
           },
           {
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "program"},
               "value": {"type": "integer", "minimum": 0, "maximum": 65535}
             },
@@ -567,7 +569,7 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "tempo"},
               "value": {"type": "integer", "minimum": 1, "maximum": 999}
             },
@@ -579,7 +581,7 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "player_volume"},
               "value": {"type": "integer", "minimum": 0, "maximum": 127}
             },
@@ -591,7 +593,7 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "volume"},
               "value": {"type": "integer", "minimum": 0, "maximum": 127}
             },
@@ -603,20 +605,20 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "volume"},
               "min": {"type": "integer", "minimum": 0, "maximum": 127},
               "max": {"type": "integer", "minimum": 0, "maximum": 127}
             },
             "required": ["track", "at", "name", "min", "max"],
             "additionalProperties": false,
-            "description": "A value drawn between min and max each time."
+            "description": "A value drawn between min and max each time; min is not above max."
           },
           {
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "expression"},
               "value": {"type": "integer", "minimum": 0, "maximum": 127}
             },
@@ -628,20 +630,20 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "expression"},
               "min": {"type": "integer", "minimum": 0, "maximum": 127},
               "max": {"type": "integer", "minimum": 0, "maximum": 127}
             },
             "required": ["track", "at", "name", "min", "max"],
             "additionalProperties": false,
-            "description": "A value drawn between min and max each time."
+            "description": "A value drawn between min and max each time; min is not above max."
           },
           {
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "pan"},
               "value": {"type": "integer", "minimum": 0, "maximum": 127}
             },
@@ -653,20 +655,20 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "pan"},
               "min": {"type": "integer", "minimum": 0, "maximum": 127},
               "max": {"type": "integer", "minimum": 0, "maximum": 127}
             },
             "required": ["track", "at", "name", "min", "max"],
             "additionalProperties": false,
-            "description": "A value drawn between min and max each time."
+            "description": "A value drawn between min and max each time; min is not above max."
           },
           {
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "transpose"},
               "value": {"type": "integer", "minimum": -128, "maximum": 127}
             },
@@ -678,7 +680,7 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "bend"},
               "value": {"type": "integer", "minimum": -128, "maximum": 127}
             },
@@ -690,20 +692,20 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "bend"},
               "min": {"type": "integer", "minimum": -128, "maximum": 127},
               "max": {"type": "integer", "minimum": -128, "maximum": 127}
             },
             "required": ["track", "at", "name", "min", "max"],
             "additionalProperties": false,
-            "description": "A value drawn between min and max each time."
+            "description": "A value drawn between min and max each time; min is not above max."
           },
           {
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "bend_range"},
               "value": {"type": "integer", "minimum": 0, "maximum": 127}
             },
@@ -715,20 +717,20 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "bend_range"},
               "min": {"type": "integer", "minimum": 0, "maximum": 127},
               "max": {"type": "integer", "minimum": 0, "maximum": 127}
             },
             "required": ["track", "at", "name", "min", "max"],
             "additionalProperties": false,
-            "description": "A value drawn between min and max each time."
+            "description": "A value drawn between min and max each time; min is not above max."
           },
           {
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "priority"},
               "value": {"type": "integer", "minimum": 0, "maximum": 127}
             },
@@ -740,20 +742,20 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "priority"},
               "min": {"type": "integer", "minimum": 0, "maximum": 127},
               "max": {"type": "integer", "minimum": 0, "maximum": 127}
             },
             "required": ["track", "at", "name", "min", "max"],
             "additionalProperties": false,
-            "description": "A value drawn between min and max each time."
+            "description": "A value drawn between min and max each time; min is not above max."
           },
           {
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "modulation_target"},
               "value": {"type": "integer", "minimum": 0, "maximum": 2}
             },
@@ -765,7 +767,7 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "modulation_depth"},
               "value": {"type": "integer", "minimum": 0, "maximum": 255}
             },
@@ -777,20 +779,20 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "modulation_depth"},
               "min": {"type": "integer", "minimum": 0, "maximum": 255},
               "max": {"type": "integer", "minimum": 0, "maximum": 255}
             },
             "required": ["track", "at", "name", "min", "max"],
             "additionalProperties": false,
-            "description": "A value drawn between min and max each time."
+            "description": "A value drawn between min and max each time; min is not above max."
           },
           {
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "modulation_speed"},
               "value": {"type": "integer", "minimum": 0, "maximum": 255}
             },
@@ -802,20 +804,20 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "modulation_speed"},
               "min": {"type": "integer", "minimum": 0, "maximum": 255},
               "max": {"type": "integer", "minimum": 0, "maximum": 255}
             },
             "required": ["track", "at", "name", "min", "max"],
             "additionalProperties": false,
-            "description": "A value drawn between min and max each time."
+            "description": "A value drawn between min and max each time; min is not above max."
           },
           {
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "modulation_range"},
               "value": {"type": "integer", "minimum": 0, "maximum": 255}
             },
@@ -827,20 +829,20 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "modulation_range"},
               "min": {"type": "integer", "minimum": 0, "maximum": 255},
               "max": {"type": "integer", "minimum": 0, "maximum": 255}
             },
             "required": ["track", "at", "name", "min", "max"],
             "additionalProperties": false,
-            "description": "A value drawn between min and max each time."
+            "description": "A value drawn between min and max each time; min is not above max."
           },
           {
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "modulation_delay"},
               "value": {"type": "integer", "minimum": 0, "maximum": 65535}
             },
@@ -852,20 +854,20 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "modulation_delay"},
               "min": {"type": "integer", "minimum": 0, "maximum": 32767},
               "max": {"type": "integer", "minimum": 0, "maximum": 32767}
             },
             "required": ["track", "at", "name", "min", "max"],
             "additionalProperties": false,
-            "description": "A value drawn between min and max each time."
+            "description": "A value drawn between min and max each time; min is not above max."
           },
           {
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "sweep"},
               "value": {"type": "integer", "minimum": -32768, "maximum": 32767}
             },
@@ -877,22 +879,22 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "sweep"},
               "min": {"type": "integer", "minimum": -32768, "maximum": 32767},
               "max": {"type": "integer", "minimum": -32768, "maximum": 32767}
             },
             "required": ["track", "at", "name", "min", "max"],
             "additionalProperties": false,
-            "description": "A value drawn between min and max each time."
+            "description": "A value drawn between min and max each time; min is not above max."
           },
           {
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "attack"},
-              "value": {"type": "integer", "minimum": 0, "maximum": 255}
+              "value": {"oneOf": [{"type": "integer", "minimum": 0, "maximum": 127}, {"const": 255}]}
             },
             "required": ["track", "at", "name", "value"],
             "additionalProperties": false,
@@ -902,9 +904,9 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "decay"},
-              "value": {"type": "integer", "minimum": 0, "maximum": 255}
+              "value": {"oneOf": [{"type": "integer", "minimum": 0, "maximum": 127}, {"const": 255}]}
             },
             "required": ["track", "at", "name", "value"],
             "additionalProperties": false,
@@ -914,9 +916,9 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "sustain"},
-              "value": {"type": "integer", "minimum": 0, "maximum": 255}
+              "value": {"oneOf": [{"type": "integer", "minimum": 0, "maximum": 127}, {"const": 255}]}
             },
             "required": ["track", "at", "name", "value"],
             "additionalProperties": false,
@@ -926,9 +928,9 @@
             "type": "object",
             "properties": {
               "track": {"type": "integer", "minimum": 1},
-              "at": {"type": "integer", "minimum": 0, "maximum": 1048576},
+              "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
               "name": {"const": "release"},
-              "value": {"type": "integer", "minimum": 0, "maximum": 255}
+              "value": {"oneOf": [{"type": "integer", "minimum": 0, "maximum": 127}, {"const": 255}]}
             },
             "required": ["track", "at", "name", "value"],
             "additionalProperties": false,
@@ -944,7 +946,7 @@
       "help": "Remove settings.",
       "params": {
         "type": "object",
-        "properties": {"track": {"type": "integer", "minimum": 1}, "ids": {"type": "array", "items": {"type": "integer", "minimum": 1}}},
+        "properties": {"track": {"type": "integer", "minimum": 1}, "ids": {"type": "array", "maxItems": 65536, "items": {"type": "integer", "minimum": 1}}},
         "required": ["track", "ids"],
         "additionalProperties": false
       },
@@ -967,7 +969,7 @@
     },
     {
       "name": "transport.stop",
-      "help": "Stop the sound and return to the start.",
+      "help": "Stop the song and every key at once, and return to the start.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Transport"},
       "example": {}
@@ -993,7 +995,7 @@
     },
     {
       "name": "transport.preview",
-      "help": "Sound a key with the instrument of a track. A velocity of 0 releases it.",
+      "help": "Sound a key with the instrument of a track, for 60 seconds at most. A velocity of 0 releases it.",
       "params": {
         "type": "object",
         "properties": {
