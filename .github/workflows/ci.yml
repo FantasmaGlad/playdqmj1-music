@@ -19,7 +19,7 @@ jobs:
   verify:
     name: verify
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -31,6 +31,11 @@ jobs:
         with:
           node-version: "24"
           cache: pnpm
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build the engine modules
+        run: scripts/build-wasm.sh
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit
       - run: pnpm run typecheck
@@ -62,7 +67,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy --workspace --exclude playdqmj1-music-wasm --all-targets --locked -- -D warnings
+      - run: cargo clippy -p playdqmj1-music-wasm -p playdqmj1-music-worklet --target wasm32-unknown-unknown --locked -- -D warnings
 
   test:
     name: test (${{ matrix.os }})
@@ -81,7 +87,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --exclude playdqmj1-music-wasm --locked
 
   deny:
     name: deny

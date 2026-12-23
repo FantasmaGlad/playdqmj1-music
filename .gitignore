@@ -4,3 +4,5 @@ dist/
 /fuzz/target/
 /fuzz/corpus/
 /fuzz/artifacts/
+/web/music/engine/
+/web/music/public/licenses/

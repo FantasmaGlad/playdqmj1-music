@@ -6,9 +6,13 @@ The checks a pull request must pass here need [rustup](https://rustup.rs), `carg
 
 ```bash
 cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
+cargo clippy --workspace --exclude playdqmj1-music-wasm \
+  --all-targets --locked -- -D warnings
+cargo clippy -p playdqmj1-music-wasm -p playdqmj1-music-worklet \
+  --target wasm32-unknown-unknown --locked -- -D warnings
+cargo test --workspace --exclude playdqmj1-music-wasm --locked
 cargo deny check
+scripts/build-wasm.sh
 pnpm install --frozen-lockfile
 pnpm run typecheck
 pnpm run test
@@ -26,6 +30,8 @@ The ROM comes from the visitor and stays in the browser: no page sends it, or a 
 | `crates/` | The Rust workspace |
 | `web/shared/` | The generator, the texts and the styles that every site shares |
 | `web/music/` | [music.dqmj1.wiki](https://music.dqmj1.wiki) |
+
+`scripts/build-wasm.sh` writes the WebAssembly modules to `web/music/engine/`, and the licenses of what they link to `web/music/public/licenses/`.
 
 A site declares its address, its texts in English, French and Japanese, and its entries in `site.ts`. `pnpm run build` writes it to `dist/`, with each script, style and WebAssembly module under the hash of its content. A page in one language says the same thing in the others: a change of one carries the others.
 
