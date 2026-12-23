@@ -1,6 +1,9 @@
+use std::ops::Range;
+
+use playdqmj1_music_control::RomSource;
 use serde_json::{Value, json};
 
-use crate::cartridge::{Sequence, archive, cartridge};
+use crate::cartridge::{Sequence, archive, cartridge, sign};
 use crate::desk::{Desk, attached, voices};
 use crate::manual::list;
 
@@ -115,6 +118,43 @@ fn a_change_that_a_new_cartridge_cannot_play_says_why() -> Result<(), String> {
     assert_eq!(desk.reason("budget.get", &json!({})), "no_rom");
     let file = desk.call("song.save", &json!({}))?;
     assert_eq!(desk.reason("song.open", &file), "no_rom");
+    Ok(())
+}
+
+struct Clamped(Vec<u8>);
+
+impl RomSource for Clamped {
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn bytes(&self, range: Range<usize>) -> Vec<u8> {
+        let end = range.end.min(self.0.len());
+        self.0[range.start.min(end)..end].to_vec()
+    }
+}
+
+#[test]
+fn a_cartridge_that_ends_too_early_is_refused_where_it_ends() -> Result<(), String> {
+    let whole = cartridge(b'P', &sounds());
+    let mut session = Desk::new()?.session;
+    let mut message = |rom: Vec<u8>| {
+        let answer = session.attach_rom(&Clamped(rom));
+        let answer: Value = serde_json::from_str(&answer).unwrap_or_default();
+        answer["error"]["message"].as_str().map(str::to_owned)
+    };
+    assert_eq!(message(whole.clone()), None);
+    for (at, value) in [
+        (0x44, 0x4000_0000u32),
+        (0x4C, 0x4000_0000),
+        (0x40, 0xFFFF_FFF0),
+    ] {
+        let mut rom = whole.clone();
+        rom[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        sign(&mut rom);
+        let early = "the ROM cannot be read: it ends too early";
+        assert_eq!(message(rom).as_deref(), Some(early), "{at:x}");
+    }
     Ok(())
 }
 

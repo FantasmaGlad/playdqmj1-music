@@ -296,6 +296,78 @@ fn a_lost_note_and_a_stolen_voice_are_counted_apart() -> Result<(), String> {
 }
 
 #[test]
+fn a_voice_is_shown_on_its_own_channel() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    let track = desk.song_with(&json!([note(0, 60, 100, 700), note(0, 64, 90, 700)]))?;
+    let noise = json!({"name": "Noise", "program": 8});
+    let noise = desk.call("track.add", &noise)?["id"].take();
+    let notes = json!({"track": noise, "notes": [note(0, 50, 100, 700)]});
+    desk.call("note.add", &notes)?;
+    desk.call("transport.play", &json!({}))?;
+    desk.hear(0.2);
+    let report = desk.report().ok_or("no report")?;
+    let busy = (0..16).filter(|&channel| report.voices[channel].is_busy);
+    let expected: Vec<(usize, bool)> = busy
+        .map(|channel| (channel, report.voices[channel].duty == 2))
+        .collect();
+    let status = status(&mut desk)?;
+    let shown = list(&status["voices"]).iter().map(|voice| {
+        let channel = voice["channel"].as_u64().unwrap_or_default() as usize;
+        (channel, voice["track"] == track)
+    });
+    assert_eq!(shown.collect::<Vec<_>>(), expected);
+    assert_eq!(expected.len(), 3);
+    Ok(())
+}
+
+#[test]
+fn a_loop_brings_the_step_and_the_seconds_back() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    desk.song_with(&json!([note(0, 60, 100, 40)]))?;
+    desk.call("song.loop", &json!({"start": 48, "steps": 96}))?;
+    desk.call("transport.play", &json!({}))?;
+    for _ in 0..30 {
+        desk.hear(0.1);
+        let status = status(&mut desk)?;
+        let at = status["at"].as_f64().unwrap_or_default();
+        let seconds = status["seconds"].as_f64().unwrap_or_default();
+        assert!(at < 96.0 && (seconds - at / 96.0).abs() < 0.02, "{status}");
+    }
+    Ok(())
+}
+
+#[test]
+fn an_export_that_starts_drops_the_file_before() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    let track = desk.song_with(&json!([note(0, 60, 100, 40)]))?;
+    desk.call("track.update", &json!({"track": track, "steps": 48}))?;
+    for _ in 0..2 {
+        let mut state = desk.call("export.start", &wav(32_768))?;
+        assert_eq!(desk.session.take_export(), None);
+        while state["state"] == "running" {
+            state = desk.call("export.status", &json!({}))?;
+        }
+    }
+    assert!(desk.session.take_export().is_some());
+    Ok(())
+}
+
+#[test]
+fn a_lost_note_is_named_by_the_budget() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    let notes: Vec<Value> = (60..68).map(|key| note(0, key, 100, 9)).collect();
+    let track = desk.song_with(&json!(notes))?;
+    let budget = desk.call("budget.get", &json!({}))?;
+    let lost = list(&budget["lost"]);
+    assert_eq!(lost.len(), 2);
+    assert!(
+        lost.iter()
+            .all(|lost| lost["track"] == track && lost["id"].is_u64())
+    );
+    Ok(())
+}
+
+#[test]
 fn the_budget_follows_each_change() -> Result<(), String> {
     let mut desk = Desk::new()?;
     let track = desk.song_with(&json!([note(0, 60, 100, 9)]))?;

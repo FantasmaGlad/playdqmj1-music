@@ -23,11 +23,8 @@ impl RomSource for HeldRom<'_> {
         self.0.length() as usize
     }
 
-    fn read(&self, range: Range<usize>) -> Option<Vec<u8>> {
-        if range.start > range.end || range.end > self.len() {
-            return None;
-        }
-        Some(self.0.slice(range.start as u32, range.end as u32))
+    fn bytes(&self, range: Range<usize>) -> Vec<u8> {
+        self.0.slice(range.start as u32, range.end as u32)
     }
 }
 
