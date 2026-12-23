@@ -6,7 +6,7 @@ use playdqmj1_audio::{PreparedSequence, prepared::Region};
 use playdqmj1_core::formats::audio::sbnk::NotePatch;
 use playdqmj1_core::formats::audio::wave::PcmWave;
 use playdqmj1_song::live::{Voice, VoiceName, VoiceNames, prepare, preview};
-use playdqmj1_song::song::Bank;
+use playdqmj1_song::song::{Bank, MAX_STEPS};
 use playdqmj1_song::wire::Message;
 use playdqmj1_song::{
     Editor, Event, InstrumentKind, Instruments, Kind, Name, Note, Placed, Player, Song, Value,
@@ -217,5 +217,49 @@ fn a_short_loop_full_of_settings_is_checked_in_a_bounded_time() -> Result<(), St
     song.tracks.push(short);
     let found = budget(&song, &Instruments::console()).map_err(|err| err.to_string())?;
     assert!(found.truncated);
+    Ok(())
+}
+
+fn with_a_short_loop_of(settings: u32, name: Name, steps: u32) -> Result<Song, String> {
+    let mut song = opened(&[60, 127, 96, 0xFF]).map_err(|err| err.to_string())?;
+    let mut short = song.tracks[0].clone();
+    song.tracks[0].head.steps = steps;
+    (short.id, short.head.steps) = (900, 1);
+    let event = |id, kind| Event { id, at: 0, kind };
+    let value = Value::Fixed(120);
+    let settings = (0..settings).map(|id| event(1_001 + id, Kind::Setting { name, value }));
+    short.events = [event(1_000, Kind::Loop)]
+        .into_iter()
+        .chain(settings)
+        .collect();
+    song.tracks.push(short);
+    Ok(song)
+}
+
+#[test]
+fn a_loop_of_one_step_full_of_tempos_does_not_hold_the_budget() -> Result<(), String> {
+    let console = Instruments::console();
+    let found = |settings, steps| {
+        let song = with_a_short_loop_of(settings, Name::Tempo, steps)?;
+        budget(&song, &console).map_err(|err| err.to_string())
+    };
+    let hostile = found(60_000, MAX_STEPS)?;
+    assert!(hostile.truncated && hostile.halted);
+    let heavy = found(1_000, MAX_STEPS)?;
+    assert!(heavy.truncated && !heavy.halted);
+    let light = found(1, 960)?;
+    assert!(!light.truncated && !light.halted);
+    assert_eq!(light.voices_peak, 1);
+    Ok(())
+}
+
+#[test]
+fn a_step_that_the_console_cannot_read_is_told() -> Result<(), String> {
+    let console = Instruments::console();
+    for (settings, halted) in [(2_000, false), (6_000, true)] {
+        let song = with_a_short_loop_of(settings, Name::Pan, 960)?;
+        let found = budget(&song, &console).map_err(|err| err.to_string())?;
+        assert_eq!(found.halted, halted, "{settings}");
+    }
     Ok(())
 }

@@ -117,6 +117,24 @@ fn a_position_is_the_step_after_the_ticks_that_led_to_it() -> Result<(), String>
 }
 
 #[test]
+fn a_tick_is_searched_no_further_than_asked() -> Result<(), String> {
+    let song = opened(PIECE).map_err(|err| err.to_string())?;
+    for step in (37..900).step_by(37) {
+        let tick = Pace::new(&song, 0).tick_of(step);
+        for (most, expected) in [
+            (tick, Some(tick)),
+            (tick + 90, Some(tick)),
+            (tick - 1, None),
+        ] {
+            let found = Pace::new(&song, 0).tick_within(step, most);
+            assert_eq!(found, expected, "{step} {most}");
+        }
+    }
+    assert_eq!(Pace::new(&song, 0).tick_within(1 << 60, 100_000), None);
+    Ok(())
+}
+
+#[test]
 fn a_position_past_the_end_is_brought_back_into_the_loop() -> Result<(), String> {
     let song = opened(PIECE).map_err(|err| err.to_string())?;
     assert_eq!(song.repeated(), Some((30, 116)));

@@ -2,7 +2,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use playdqmj1_audio::{AudioCommand, AudioPlayer, AudioQuality, PreparedSequence};
-use playdqmj1_song::pace::seconds_of;
+use playdqmj1_song::pace::{seconds_of, ticks_within};
 use playdqmj1_song::{Pace, Song};
 
 pub const MAX_SECONDS: u32 = 1_800;
@@ -89,7 +89,8 @@ fn seconds_before_the_end(song: &Song, loops: u32) -> Result<f64, WavError> {
     if end == 0 {
         return Err(WavError::Empty);
     }
-    Ok(seconds_of(Pace::new(song, 0).tick_of(end)))
+    let ticks = Pace::new(song, 0).tick_within(end, ticks_within(MAX_SECONDS));
+    ticks.map(seconds_of).ok_or(WavError::TooLong)
 }
 
 impl WavExport {

@@ -1056,7 +1056,7 @@
     },
     {
       "name": "budget.get",
-      "help": "Compare the song with what the console can play: voices, notes that find no voice, size.",
+      "help": "Compare the song with what the console can play: voices, notes that find no voice, size. Truncated: only the start was checked. Halted: a step holds more settings than the console reads, which stops the song.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {
         "type": "object",
@@ -1073,9 +1073,10 @@
             }
           },
           "bytecode_bytes": {"type": "integer", "minimum": 0},
-          "truncated": {"type": "boolean"}
+          "truncated": {"type": "boolean"},
+          "halted": {"type": "boolean"}
         },
-        "required": ["voices_peak", "voices_limit", "lost", "bytecode_bytes", "truncated"],
+        "required": ["voices_peak", "voices_limit", "lost", "bytecode_bytes", "truncated", "halted"],
         "additionalProperties": false
       },
       "example": {}

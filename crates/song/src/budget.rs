@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use playdqmj1_audio::PreparedSequence;
 use playdqmj1_audio::driver::tables::LINEAR_DB;
 use playdqmj1_audio::driver::{CHANNELS, Driver, RegisterWrite, Setup};
 use playdqmj1_audio::prepared::{LEAD, Region, SequenceParts, Summary, TAIL, Wave};
@@ -10,7 +11,7 @@ use crate::bank::Instruments;
 use crate::chase::Chase;
 use crate::compile::{CompileError, OwnPrograms, Programs, compile};
 use crate::pace::Pace;
-use crate::repeat::{MOST_PLAYED, played};
+use crate::repeat::{MOST_PLAYED, count_played, played};
 use crate::setting::{Name, Value};
 use crate::song::{Event, HIGHEST_KEY, Song, Track};
 
@@ -36,6 +37,7 @@ pub struct Budget {
     pub lost: Vec<Lost>,
     pub bytecode_bytes: usize,
     pub truncated: bool,
+    pub halted: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -49,7 +51,6 @@ struct Read {
 #[derive(Debug, Default)]
 struct Plan {
     reads: Vec<Read>,
-    seen: usize,
     marks: BTreeMap<u32, u16>,
     programs: Vec<Vec<Region>>,
     waves: Vec<Wave>,
@@ -77,14 +78,14 @@ impl Programs for Plan {
 }
 
 impl Plan {
-    fn new(song: &Song, instruments: &Instruments) -> Self {
+    fn new(song: &Song, instruments: &Instruments, last: u64) -> Self {
         let mut plan = Self {
             programs: vec![Vec::new()],
             ..Self::default()
         };
         let mut pace = Pace::new(song, 0);
         for (rank, track) in song.tracks.iter().enumerate() {
-            plan.schedule(&mut pace, rank, track, song.steps());
+            plan.schedule(&mut pace, rank, track, song.steps(), last);
         }
         plan.reads
             .sort_by_key(|read| (read.tick, read.rank, read.order));
@@ -99,16 +100,13 @@ impl Plan {
         plan
     }
 
-    fn schedule(&mut self, pace: &mut Pace, rank: usize, track: &Track, steps: u32) {
-        for played in played(track, steps) {
-            self.seen += 1;
-            let is_read = played.event.note().is_some() && played.at <= u64::from(steps);
-            if self.seen > MOST_PLAYED || (is_read && self.reads.len() >= MOST_NOTES) {
+    fn schedule(&mut self, pace: &mut Pace, rank: usize, track: &Track, steps: u32, last: u64) {
+        let end = pace.steps_after(last + 1).min(u64::from(steps) + 1);
+        let played = played(track, steps).take_while(|played| played.at < end);
+        for played in played.filter(|played| played.event.note().is_some()) {
+            if self.reads.len() >= MOST_NOTES {
                 self.truncated = true;
                 return;
-            }
-            if !is_read {
-                continue;
             }
             self.reads.push(Read {
                 tick: pace.tick_of(played.at),
@@ -191,9 +189,33 @@ impl Starts {
     }
 }
 
+fn last_checked(song: &Song) -> (u64, bool) {
+    let last = Pace::new(song, 0).tick_within(song.steps().into(), MOST_TICKS);
+    let tracks = song.tracks.iter();
+    let played: u64 = tracks.map(|track| count_played(track, song.steps())).sum();
+    let share = last.unwrap_or(MOST_TICKS) * MOST_PLAYED / played.max(MOST_PLAYED);
+    (share, last.is_none() || played > MOST_PLAYED)
+}
+
+fn is_halted(summary: Summary, bytecode: &[u8], last: u64) -> bool {
+    let parts = SequenceParts {
+        summary,
+        bytecode,
+        ..SequenceParts::default()
+    };
+    let sequence = PreparedSequence::encode(&parts).and_then(playing);
+    sequence.is_none_or(|(sounds, mut driver)| {
+        (0..=last + 1).any(|_| {
+            driver.tick(&sounds, &mut |_| {});
+            driver.tally().halted_sequences > 0
+        })
+    })
+}
+
 pub fn budget(song: &Song, instruments: &Instruments) -> Result<Budget, CompileError> {
-    let bytecode_bytes = compile(song, 0, &mut OwnPrograms)?.len();
-    let mut plan = Plan::new(song, instruments);
+    let own = compile(song, 0, &mut OwnPrograms)?;
+    let (last, is_shortened) = last_checked(song);
+    let mut plan = Plan::new(song, instruments, last);
     let bytecode = compile(song, 0, &mut plan)?;
     let summary = Summary {
         volume: song.player.volume,
@@ -202,7 +224,7 @@ pub fn budget(song: &Song, instruments: &Instruments) -> Result<Budget, CompileE
         ..Summary::default()
     };
     let samples = vec![0; LEAD + plan.longest + TAIL];
-    let sequence = playdqmj1_audio::PreparedSequence::encode(&SequenceParts {
+    let sequence = PreparedSequence::encode(&SequenceParts {
         summary,
         programs: core::mem::take(&mut plan.programs),
         waves: core::mem::take(&mut plan.waves),
@@ -211,30 +233,21 @@ pub fn budget(song: &Song, instruments: &Instruments) -> Result<Budget, CompileE
     });
     let mut found = Budget {
         voices_limit: song.player.voices.count_ones(),
-        bytecode_bytes,
-        truncated: plan.truncated || sequence.is_none(),
+        bytecode_bytes: own.len(),
+        truncated: is_shortened || plan.truncated || sequence.is_none(),
+        halted: is_halted(summary, &own, last),
         ..Budget::default()
     };
     if let Some(sequence) = sequence {
-        let last = Pace::new(song, 0).tick_of(song.steps().into());
-        found.truncated |= last > MOST_TICKS;
-        simulate(&plan, sequence, last.min(MOST_TICKS), &mut found);
+        simulate(&plan, sequence, last, &mut found);
     }
     Ok(found)
 }
 
-fn simulate(
-    plan: &Plan,
-    sequence: playdqmj1_audio::PreparedSequence,
-    last: u64,
-    found: &mut Budget,
-) {
+fn playing(sequence: PreparedSequence) -> Option<(Sounds, Driver)> {
     let summary = sequence.summary();
     let (sequence, mut sounds, mut driver) = (Arc::new(sequence), Sounds::new(), Driver::new());
-    let Some(slot) = sounds.insert(Arc::clone(&sequence)) else {
-        found.truncated = true;
-        return;
-    };
+    let slot = sounds.insert(Arc::clone(&sequence))?;
     let setup = Setup {
         slot,
         voices: summary.voices,
@@ -243,6 +256,14 @@ fn simulate(
     driver.prepare(0, setup, &sequence);
     driver.attenuate(0, LINEAR_DB[usize::from(summary.volume & 0x7F)]);
     driver.start(0);
+    Some((sounds, driver))
+}
+
+fn simulate(plan: &Plan, sequence: PreparedSequence, last: u64, found: &mut Budget) {
+    let Some((sounds, mut driver)) = playing(sequence) else {
+        found.truncated = true;
+        return;
+    };
     let mut starts = Starts::default();
     let mut waiting: &[Read] = &[];
     let mut left = plan.reads.as_slice();

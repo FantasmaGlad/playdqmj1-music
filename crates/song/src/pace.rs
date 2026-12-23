@@ -72,6 +72,17 @@ fn tempo_of(value: Value) -> u64 {
     }
 }
 
+fn last_of_each_step(changes: impl Iterator<Item = Change>) -> Vec<Change> {
+    let mut kept: Vec<Change> = Vec::new();
+    for change in changes {
+        match kept.last_mut() {
+            Some(last) if last.step == change.step => *last = change,
+            _ => kept.push(change),
+        }
+    }
+    kept
+}
+
 fn tempo_tracks(song: &Song) -> Vec<TempoTrack> {
     let tracks = song.tracks.iter().enumerate();
     let tracks = tracks.map(|(rank, track)| {
@@ -90,7 +101,7 @@ fn tempo_tracks(song: &Song) -> Vec<TempoTrack> {
                     tempo: tempo_of(value),
                 })
             });
-        let changes: Vec<Change> = changes.collect();
+        let changes = last_of_each_step(changes);
         let repeated = changes.partition_point(|c| start.is_some_and(|start| c.order < start));
         let len = track
             .loop_start()
@@ -169,6 +180,18 @@ impl Pace {
         self.segment(|segment| segment.tick > tick).done_after(tick)
     }
 
+    pub fn tick_within(&mut self, step: u64, most: u64) -> Option<u64> {
+        while self.last().done <= step {
+            if self.last().tick > most {
+                return None;
+            }
+            if !self.extend() {
+                break;
+            }
+        }
+        Some(self.tick_of(step)).filter(|tick| *tick <= most)
+    }
+
     pub fn tick_of(&mut self, step: u64) -> u64 {
         self.segment(|segment| segment.done > step).tick_of(step)
     }
@@ -233,6 +256,10 @@ impl FrameClock {
         let best = frames.min_by_key(wait).unwrap_or(0);
         best.div_ceil(bus) as u64
     }
+}
+
+pub fn ticks_within(seconds: u32) -> u64 {
+    u64::from(seconds) * u64::from(BUS_CLOCK_HZ) / u64::from(TICK_CYCLES)
 }
 
 pub fn seconds_of(ticks: u64) -> f64 {

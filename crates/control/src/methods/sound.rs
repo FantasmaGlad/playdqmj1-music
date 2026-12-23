@@ -215,5 +215,6 @@ pub fn budget(session: &mut Session, params: Value) -> Result<Value, Fault> {
         lost: lost.collect(),
         bytecode_bytes: budget.bytecode_bytes,
         truncated: budget.truncated,
+        halted: budget.halted,
     })
 }

@@ -270,4 +270,5 @@ pub struct BudgetView {
     pub lost: Vec<LostView>,
     pub bytecode_bytes: usize,
     pub truncated: bool,
+    pub halted: bool,
 }
