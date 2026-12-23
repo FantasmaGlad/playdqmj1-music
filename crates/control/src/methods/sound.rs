@@ -159,6 +159,12 @@ struct StartExport {
 }
 
 pub fn start_export(session: &mut Session, params: Value) -> Result<Value, Fault> {
+    let started = start(session, params);
+    session.export.keep_refusal(started)?;
+    to_value(&session.export.view())
+}
+
+fn start(session: &mut Session, params: Value) -> Result<(), Fault> {
     let StartExport {
         format,
         sample_rate,
@@ -186,20 +192,19 @@ pub fn start_export(session: &mut Session, params: Value) -> Result<Value, Fault
         loops: within("loops", loops, (1, MOST_LOOPS))?,
         fade_seconds,
     };
-    session.start_export(&options)?;
-    to_value(&session.export_view())
+    session.start_export(&options)
 }
 
 pub fn export_status(session: &mut Session, params: Value) -> Result<Value, Fault> {
     let Nothing {} = read(params)?;
     session.advance_export();
-    to_value(&session.export_view())
+    to_value(&session.export.view())
 }
 
 pub fn cancel_export(session: &mut Session, params: Value) -> Result<Value, Fault> {
     let Nothing {} = read(params)?;
     session.cancel_export();
-    to_value(&session.export_view())
+    to_value(&session.export.view())
 }
 
 pub fn budget(session: &mut Session, params: Value) -> Result<Value, Fault> {

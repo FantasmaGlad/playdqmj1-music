@@ -1,4 +1,6 @@
-use playdqmj1_song::resume::{keys_at, resumed};
+use playdqmj1_song::chase::Chase;
+use playdqmj1_song::repeat::place_of;
+use playdqmj1_song::resume::{Listener, keys_at, resumed};
 use playdqmj1_song::{Name, Pace, Song, Value};
 
 use crate::bench::{Bench, Heard};
@@ -115,6 +117,44 @@ fn the_keys_of_a_step_are_those_that_sound() -> Result<(), String> {
         [at(29), at(30), at(119), at(120)],
         [[1, 1], [0, 1], [0, 1], [0, 0]]
     );
+    Ok(())
+}
+
+#[test]
+fn a_song_followed_step_by_step_has_the_keys_of_each_step() -> Result<(), String> {
+    for (name, bytecode) in PIECES {
+        let song = opened(bytecode).map_err(|err| format!("{name}: {err}"))?;
+        for track in &song.tracks {
+            let mut listener = Listener::default();
+            let steps = (0..400u64).chain((400..9_000).step_by(131)).chain(20..60);
+            for step in steps {
+                listener.listen(track, step + 1);
+                assert_eq!(
+                    listener.keys(track, step),
+                    keys_at(track, step),
+                    "{name} {step}"
+                );
+                let chase = Chase::of(track, place_of(track, step + 1));
+                if place_of(track, step + 1).is_some() {
+                    assert_eq!(listener.chase(), &chase, "{name} {step}");
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_long_note_is_still_heard_after_many_short_ones() -> Result<(), String> {
+    let mut bytecode = vec![0xC7, 0, 40, 100, 0x81, 0x40];
+    for key in 50..80 {
+        bytecode.extend([key, 100, 2, 0x80, 4]);
+    }
+    bytecode.push(0xFF);
+    let song = opened(&bytecode).map_err(|err| err.to_string())?;
+    let track = &song.tracks[0];
+    assert_eq!(keys_at(track, 117), [(0, 40), (0, 79)]);
+    assert_eq!(keys_at(track, 119), [(0, 40)]);
     Ok(())
 }
 

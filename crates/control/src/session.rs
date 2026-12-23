@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use playdqmj1_audio::AudioQuality;
+use playdqmj1_audio::{AudioCommand, AudioQuality};
 use playdqmj1_music_export::WavExport;
 use playdqmj1_song::budget::{Budget, budget};
 use playdqmj1_song::live::{VoiceNames, prepare, preview};
@@ -9,29 +9,20 @@ use playdqmj1_song::wire::{Message, StudioReport};
 use playdqmj1_song::{Bank, Editor, Instruments, Pace, Player, Song};
 use serde_json::{Value, json};
 
+use crate::export::Export;
 use crate::fault::{Fault, Reason};
 use crate::game::{GameSounds, RomSource};
 use crate::methods;
 use crate::rpc;
 use crate::transport::{Held, Start, State, Transport};
-use crate::view::{ExportView, RomStatus, TransportView};
-use crate::voices::{Memory, Naming};
-
-const EXPORT_FRAMES: usize = 4_096;
+use crate::view::{RomStatus, TransportView};
+use crate::voices::{Listeners, Memory, Naming};
 
 #[derive(Debug)]
 struct Loaded {
     bank: Bank,
     instruments: Instruments,
     is_current: bool,
-}
-
-#[derive(Debug)]
-enum Export {
-    Idle,
-    Running(Box<WavExport>),
-    Done { bytes: usize },
-    Failed(&'static str),
 }
 
 #[derive(Debug)]
@@ -42,10 +33,10 @@ pub struct Session {
     loaded: Option<Loaded>,
     names: VoiceNames,
     heard: Memory,
+    listeners: Listeners,
     pace: Pace,
     budget: Option<(u32, Budget)>,
-    export: Export,
-    exported: Option<Vec<u8>>,
+    pub(crate) export: Export,
     outbox: VecDeque<Message>,
     events: VecDeque<String>,
     is_awake: bool,
@@ -69,9 +60,9 @@ impl Session {
             loaded: None,
             names: VoiceNames::default(),
             heard: Memory::default(),
+            listeners: Listeners::default(),
             budget: None,
-            export: Export::Idle,
-            exported: None,
+            export: Export::default(),
             outbox: VecDeque::new(),
             events: VecDeque::new(),
             is_awake: false,
@@ -80,19 +71,23 @@ impl Session {
     }
 
     pub fn request(&mut self, text: &str) -> String {
-        let call = match rpc::read(text) {
+        self.answer(text.as_bytes()).unwrap_or_default()
+    }
+
+    pub fn answer(&mut self, request: &[u8]) -> Option<String> {
+        let call = match rpc::read(request) {
             Ok(call) => call,
-            Err(refusal) => return refusal,
+            Err(refusal) => return Some(refusal),
         };
         let Some(method) = methods::find(&call.method) else {
-            return rpc::unknown_method(&call.id, &call.method);
+            return Some(rpc::unknown_method(&call.id?, &call.method));
         };
         let revision = self.editor.revision();
         let result = (method.run)(self, call.params);
         if self.editor.revision() != revision {
             self.edited();
         }
-        rpc::answer(&call.id, result)
+        Some(rpc::answer(&call.id?, result))
     }
 
     pub fn attach_rom(&mut self, source: &impl RomSource) -> String {
@@ -115,8 +110,10 @@ impl Session {
         {
             self.stop_song();
             let state = self.transport.state.id();
-            let reason = fault.reason.map(Reason::id);
-            let stopped = json!({"state": state, "reason": reason, "message": fault.message});
+            let mut stopped = json!({"state": state, "message": fault.message});
+            if let Some(reason) = fault.reason {
+                stopped["reason"] = reason.id().into();
+            }
             self.notify("transport.changed", &stopped);
         }
         self.outbox.pop_front()
@@ -132,8 +129,12 @@ impl Session {
         }
     }
 
+    pub fn refused_export(&self) -> Option<&str> {
+        self.export.refusal()
+    }
+
     pub fn take_export(&mut self) -> Option<Vec<u8>> {
-        self.exported.take()
+        self.export.take()
     }
 
     pub fn take_event(&mut self) -> Option<String> {
@@ -149,6 +150,7 @@ impl Session {
 
     fn edited(&mut self) {
         self.pace = Pace::new(&self.editor.song, 0);
+        self.listeners.forget();
         self.transport.edited();
         let song = &self.editor.song;
         let is_gone = |held: &Held| song.track(held.track).is_none();
@@ -167,7 +169,7 @@ impl Session {
     }
 
     fn export_changed(&mut self) {
-        let state = self.export_view().state;
+        let state = self.export.view().state;
         self.notify("export.changed", &json!({"state": state}));
     }
 
@@ -221,9 +223,12 @@ impl Session {
         if !core::mem::replace(&mut self.is_awake, true) {
             self.outbox.extend(self.transport.settings());
         }
+        if start.is_now() {
+            self.silence();
+        }
         let is_play = |message: &Message| matches!(message, Message::PlayAt { .. });
         self.outbox.retain(|message| !is_play(message));
-        let message = self.transport.play(song, start, sequence);
+        let message = self.transport.play(&self.editor.song, start, sequence);
         self.outbox.push_back(message);
         Ok(())
     }
@@ -245,8 +250,15 @@ impl Session {
     }
 
     pub(crate) fn stop_all(&mut self) {
-        self.stop_song();
-        self.outbox.extend(self.transport.silence(|_| true));
+        self.transport.stop();
+        self.silence();
+    }
+
+    fn silence(&mut self) {
+        drop(self.transport.silence(|_| true));
+        if self.is_awake {
+            self.send([Message::Audio(AudioCommand::StopAll)]);
+        }
     }
 
     pub(crate) fn preview(&mut self, track: u32, key: u8, velocity: u8) -> Result<(), Fault> {
@@ -272,7 +284,7 @@ impl Session {
         if !core::mem::replace(&mut self.is_awake, true) {
             self.outbox.extend(self.transport.settings());
         }
-        let play = playdqmj1_audio::AudioCommand::Play(std::sync::Arc::new(sequence));
+        let play = AudioCommand::Play(std::sync::Arc::new(sequence));
         self.send([Message::Audio(play)]);
         Ok(())
     }
@@ -285,15 +297,21 @@ impl Session {
         let report = self.transport.report();
         let metrics = report.and_then(|report| report.player.metrics);
         let voices = match (report, &self.loaded) {
-            (Some(report), Some(loaded)) => Naming {
-                song,
-                instruments: &loaded.instruments,
-                names: &self.names,
-                held: &self.transport.held,
-                step,
-                is_playing: self.transport.state == State::Playing,
+            (Some(report), Some(loaded)) => {
+                if report.voices.iter().any(|voice| voice.is_busy) {
+                    self.listeners.listen(song, step);
+                }
+                Naming {
+                    song,
+                    instruments: &loaded.instruments,
+                    names: &self.names,
+                    listeners: &self.listeners,
+                    held: &self.transport.held,
+                    step,
+                    is_playing: self.transport.state == State::Playing,
+                }
+                .views(&report.voices, &mut self.heard)
             }
-            .views(&report.voices, &mut self.heard),
             _ => Vec::new(),
         };
         TransportView {
@@ -306,6 +324,7 @@ impl Session {
             lost_notes: metrics.map_or(0, |metrics| metrics.lost_notes),
             stolen_voices: metrics.map_or(0, |metrics| metrics.stolen_voices),
             malformed_reports: self.malformed_reports,
+            refused_orders: report.map_or(0, |report| report.player.rejected_commands),
         }
     }
 
@@ -328,9 +347,7 @@ impl Session {
         &mut self,
         options: &playdqmj1_music_export::WavOptions,
     ) -> Result<(), Fault> {
-        if matches!(self.export, Export::Running(_)) {
-            return Err(Fault::new(Reason::Busy, "an export is already running"));
-        }
+        self.export.check_free()?;
         self.load(self.editor.song.bank)?;
         let Some(loaded) = &self.loaded else {
             return Err(Fault::no_rom());
@@ -341,50 +358,20 @@ impl Session {
         let sequence = sequence
             .ok_or_else(|| Fault::new(Reason::Unsupported, "the song is too large to play"))?;
         let export = WavExport::new(song, sequence, options)?;
-        self.export = Export::Running(Box::new(export));
-        self.exported = None;
+        self.export.start_wav(export);
         self.export_changed();
         Ok(())
     }
 
     pub(crate) fn advance_export(&mut self) {
-        let Export::Running(export) = &mut self.export else {
-            return;
-        };
-        export.advance(EXPORT_FRAMES);
-        if !export.is_done() {
-            return;
+        if self.export.advance() {
+            self.export_changed();
         }
-        let Export::Running(export) = core::mem::replace(&mut self.export, Export::Idle) else {
-            return;
-        };
-        self.exported = export.into_bytes();
-        self.export = match &self.exported {
-            Some(bytes) => Export::Done { bytes: bytes.len() },
-            None => Export::Failed(Reason::Unsupported.id()),
-        };
-        self.export_changed();
     }
 
     pub(crate) fn cancel_export(&mut self) {
-        self.export = Export::Idle;
-        self.exported = None;
+        self.export = Export::default();
         self.export_changed();
-    }
-
-    pub(crate) fn export_view(&self) -> ExportView {
-        let (state, progress, bytes, reason) = match &self.export {
-            Export::Idle => ("idle", 0.0, 0, None),
-            Export::Running(export) => ("running", export.progress(), export.byte_len(), None),
-            Export::Done { bytes } => ("done", 1.0, *bytes, None),
-            Export::Failed(reason) => ("failed", 0.0, 0, Some(*reason)),
-        };
-        ExportView {
-            state,
-            progress,
-            bytes,
-            reason,
-        }
     }
 }
 

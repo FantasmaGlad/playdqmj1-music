@@ -3,14 +3,10 @@ use playdqmj1_song::wire::StudioReport;
 use playdqmj1_song::{FrameClock, Pace, file};
 use serde_json::{Value, json};
 
-use crate::desk::{Desk, RATE};
+use crate::desk::{Desk, RATE, status};
 
 fn note(at: u32, key: u8, length: u32) -> Value {
     json!({"at": at, "key": key, "velocity": 100, "length": length})
-}
-
-fn status(desk: &mut Desk) -> Result<Value, String> {
-    desk.call("transport.status", &json!({}))
 }
 
 #[test]
@@ -146,6 +142,23 @@ fn a_change_of_a_note_not_yet_played_is_played() -> Result<(), String> {
     desk.hear(0.4);
     assert_eq!(status(&mut desk)?["voices"], json!([]));
     assert_eq!(status(&mut desk)?["state"], "playing");
+    Ok(())
+}
+
+#[test]
+fn a_note_changed_while_it_sounds_has_its_new_name() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    let track = desk.song_with(&json!([note(0, 60, 700)]))?;
+    desk.call("transport.play", &json!({}))?;
+    desk.hear(0.5);
+    assert_eq!(status(&mut desk)?["voices"][0]["key"], 60);
+    let id = desk.call("note.list", &json!({"track": track}))?[0]["id"].take();
+    let changed = json!({"track": track, "notes": [{"id": id, "key": 72}]});
+    desk.call("note.update", &changed)?;
+    desk.hear(0.5);
+    let status = status(&mut desk)?;
+    assert_eq!(status["voices"].as_array().map_or(0, Vec::len), 1);
+    assert_eq!(status["voices"][0]["key"], 72, "{status}");
     Ok(())
 }
 

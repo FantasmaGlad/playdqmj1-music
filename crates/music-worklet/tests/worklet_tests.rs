@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use playdqmj1_audio::PreparedSequence;
 use playdqmj1_audio::prepared::{Region, SequenceParts, Summary};
+use playdqmj1_audio::{AudioCommand, AudioQuality, MasterVolume, PreparedSequence};
 use playdqmj1_music_worklet::{MAX_FRAMES, WorkletPlayer};
 use playdqmj1_song::Instruments;
 use playdqmj1_song::wire::{Message, StudioReport};
@@ -91,6 +91,89 @@ fn a_song_stopped_before_its_frame_never_starts() -> Result<(), String> {
     let now = report(&mut player)?;
     assert_eq!((now.serial, now.started, now.ended), (0, None, None));
     assert!(now.voices.iter().all(|voice| !voice.is_busy));
+    Ok(())
+}
+
+#[test]
+fn a_silence_cuts_what_fades_and_keeps_the_settings() -> Result<(), String> {
+    let mut player = WorkletPlayer::new(48_000)?;
+    let stop_all = || Message::Audio(AudioCommand::StopAll).into_parts();
+    for setting in [
+        AudioCommand::SetQuality(AudioQuality::High),
+        AudioCommand::SetMasterVolume(MasterVolume::from_step(7).unwrap_or_default()),
+    ] {
+        let (tag, payload) = Message::Audio(setting).into_parts();
+        assert!(player.apply(tag, payload));
+    }
+    assert!(!player.apply(99, Vec::new()));
+    let (tag, payload) = play(1, 0, &[0xD3, 0, 60, 127, 1, 0xFF])?;
+    assert!(player.apply(tag, payload));
+    for _ in 0..200 {
+        player.render(128);
+    }
+    let fading = report(&mut player)?;
+    assert!(fading.ended.is_some() && fading.voices.iter().any(|voice| voice.is_busy));
+    let (tag, payload) = play(2, 1 << 40, &HELD_NOTE)?;
+    assert!(player.apply(tag, payload));
+    let (tag, payload) = stop_all();
+    assert!(player.apply(tag, payload));
+    player.render(MAX_FRAMES);
+    let cut = report(&mut player)?;
+    assert!(cut.voices.iter().all(|voice| !voice.is_busy));
+    assert_eq!((cut.started, cut.ended), (None, None));
+    assert_eq!(cut.player.rejected_commands, 1);
+    assert_eq!(cut.player.master_volume, MasterVolume::from_step(7));
+    let metrics = cut.player.metrics.ok_or("no metrics")?;
+    assert_eq!(metrics.quality, AudioQuality::High);
+    assert_eq!(metrics.frames_rendered, MAX_FRAMES as u64);
+    let (tag, payload) = stop_all();
+    assert!(player.apply(tag, payload));
+    let metrics = report(&mut player)?.player.metrics;
+    let frames = metrics.map(|metrics| metrics.frames_rendered);
+    assert_eq!(frames, Some(MAX_FRAMES as u64));
+    let (tag, payload) = play(3, 0, &HELD_NOTE)?;
+    assert!(player.apply(tag, payload));
+    player.render(MAX_FRAMES);
+    let again = report(&mut player)?;
+    assert_eq!((again.serial, again.started), (3, Some(MAX_FRAMES as u64)));
+    assert!(again.voices.iter().any(|voice| voice.is_busy));
+    Ok(())
+}
+
+#[test]
+fn a_song_that_the_driver_halts_stays_counted_after_a_silence() -> Result<(), String> {
+    let mut player = WorkletPlayer::new(48_000)?;
+    let (tag, payload) = play(1, 0, &[0x94, 0, 0, 0])?;
+    assert!(player.apply(tag, payload));
+    player.render(MAX_FRAMES);
+    player.render(MAX_FRAMES);
+    assert_eq!(report(&mut player)?.player.rejected_commands, 1);
+    let (tag, payload) = play(2, 0, &HELD_NOTE)?;
+    assert!(player.apply(tag, payload));
+    player.render(MAX_FRAMES);
+    let (tag, payload) = Message::Audio(AudioCommand::StopAll).into_parts();
+    assert!(player.apply(tag, payload));
+    let silent = report(&mut player)?.player;
+    assert_eq!(silent.rejected_commands, 1);
+    assert_eq!(
+        silent.metrics.map(|metrics| metrics.frames_rendered),
+        Some(0)
+    );
+    Ok(())
+}
+
+#[test]
+fn a_song_replaced_a_hundred_times_still_starts() -> Result<(), String> {
+    let mut player = WorkletPlayer::new(48_000)?;
+    for serial in 1..=100 {
+        let (tag, payload) = play(serial, 0, &HELD_NOTE)?;
+        assert!(player.apply(tag, payload));
+        player.render(MAX_FRAMES);
+        player.render(MAX_FRAMES);
+        let now = report(&mut player)?;
+        assert_eq!((now.serial, now.player.rejected_commands), (serial, 0));
+        assert!(now.voices.iter().any(|voice| voice.is_busy), "{serial}");
+    }
     Ok(())
 }
 

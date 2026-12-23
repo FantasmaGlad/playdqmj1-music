@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 use crate::fault::{Fault, Reason};
 
 pub const STEPS: (i64, i64) = (0, MAX_STEPS as i64);
+const LARGEST_WHOLE: f64 = (1u64 << 53) as f64;
 pub const PLACES: (i64, i64) = (0, MAX_STEPS as i64 - 1);
 
 #[derive(Debug)]
@@ -19,8 +20,24 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Fields<T> {
     }
 }
 
+fn whole(value: Value) -> Value {
+    match value {
+        Value::Number(number) if number.is_f64() => {
+            let is_whole = |value: &f64| value.fract() == 0.0 && value.abs() < LARGEST_WHOLE;
+            let whole = number.as_f64().filter(is_whole);
+            whole.map_or(Value::Number(number), |value| (value as i64).into())
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(whole).collect()),
+        Value::Object(fields) => {
+            let fields = fields.into_iter();
+            Value::Object(fields.map(|(name, value)| (name, whole(value))).collect())
+        }
+        other => other,
+    }
+}
+
 pub fn read<T: DeserializeOwned>(params: Value) -> Result<T, Fault> {
-    let read = Fields::deserialize(params);
+    let read = Fields::deserialize(whole(params));
     read.map(|Fields(params)| params)
         .map_err(|err| Fault::parameters(err.to_string()))
 }

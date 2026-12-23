@@ -191,6 +191,11 @@ jobs:
           set -euo pipefail
           .github/scripts/release-tag-test.sh
           .github/scripts/publication-test.sh
+      - name: Test the announcement and the signature of security.txt
+        run: |
+          set -euo pipefail
+          .github/scripts/announce-test.sh
+          scripts/check-security-txt.sh
 
   codeql:
     name: CodeQL (${{ matrix.language }})

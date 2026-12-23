@@ -1,10 +1,11 @@
+use std::collections::BTreeMap;
+
 use playdqmj1_audio::driver::CHANNELS;
 use playdqmj1_audio::driver::pitch::period;
 use playdqmj1_audio::prepared::{NOISE_KIND, PSG_KIND};
 use playdqmj1_song::chase::Chase;
 use playdqmj1_song::live::{Voice, VoiceName, VoiceNames};
-use playdqmj1_song::repeat::place_of;
-use playdqmj1_song::resume::keys_at;
+use playdqmj1_song::resume::Listener;
 use playdqmj1_song::wire::VoiceReport;
 use playdqmj1_song::{Instruments, Name, Song, Track, Value};
 
@@ -26,10 +27,30 @@ struct Tone {
 type Known = Option<(u32, VoiceName)>;
 pub type Memory = [Known; CHANNELS];
 
+#[derive(Debug, Default)]
+pub struct Listeners(BTreeMap<u32, Listener>);
+
+impl Listeners {
+    pub fn forget(&mut self) {
+        self.0.clear();
+    }
+
+    fn get(&self, track: u32) -> Option<&Listener> {
+        self.0.get(&track)
+    }
+
+    pub fn listen(&mut self, song: &Song, step: u64) {
+        for track in &song.tracks {
+            self.0.entry(track.id).or_default().listen(track, step + 1);
+        }
+    }
+}
+
 pub struct Naming<'a> {
     pub song: &'a Song,
     pub instruments: &'a Instruments,
     pub names: &'a VoiceNames,
+    pub listeners: &'a Listeners,
     pub held: &'a [Option<Held>],
     pub step: u64,
     pub is_playing: bool,
@@ -60,21 +81,23 @@ fn tone(instruments: &Instruments, chase: &Chase, program: u16, key: u8) -> Opti
 
 impl Naming<'_> {
     fn sounding(&self, track: &Track, found: &mut Vec<(VoiceName, Tone)>) {
-        let chase = Chase::of(track, place_of(track, self.step + 1));
-        let keys = keys_at(track, self.step);
+        let Some(listener) = self.listeners.get(track.id) else {
+            return;
+        };
+        let (chase, keys) = (listener.chase(), listener.keys(track, self.step));
         let name = |key| VoiceName {
             track: track.id,
             key,
         };
         found.extend(keys.into_iter().filter_map(|(program, key)| {
-            Some((name(key), tone(self.instruments, &chase, program, key)?))
+            Some((name(key), tone(self.instruments, chase, program, key)?))
         }));
     }
 
-    fn held_name(&self, held: Held) -> Option<(VoiceName, Chase, u16)> {
+    fn held_name(&self, held: Held) -> Option<(VoiceName, &Chase, u16)> {
         let track = self.song.track(held.track)?;
-        let chase = Chase::of(track, place_of(track, self.step + 1));
-        let program = fixed(&chase, Name::Program, track.program().into()) as u16;
+        let chase = self.listeners.get(track.id)?.chase();
+        let program = fixed(chase, Name::Program, track.program().into()) as u16;
         let name = VoiceName {
             track: held.track,
             key: chase.sounding_key(held.key),
@@ -92,7 +115,7 @@ impl Naming<'_> {
             let Some((name, chase, program)) = self.held_name(*held) else {
                 continue;
             };
-            let tone = tone(self.instruments, &chase, program, name.key);
+            let tone = tone(self.instruments, chase, program, name.key);
             found.extend(tone.map(|tone| (name, tone)));
         }
         found

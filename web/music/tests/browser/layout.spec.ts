@@ -3,7 +3,7 @@ import { expect, test } from "./studio.ts";
 const WIDTHS = [2_560, 1_920, 1_600, 1_440, 1_400, 1_380, 1_366, 1_345, 1_344, 1_280, 1_200, 1_121, 1_120, 1_024, 960, 900, 897, 896, 768, 600, 412, 390];
 
 for (const [language, path] of [["English", ""], ["French", "fr/"], ["Japanese", "ja/"]] as const) {
-  test(`no control of a bar hides another one, at any width, in ${language}`, async ({ studio }) => {
+  test(`no control of a bar hides another one or leaves the page, at any width, in ${language}`, async ({ studio }) => {
     await studio.open(path);
     await studio.request("view.set", { settings: true });
     const hidden: string[] = [];
@@ -18,6 +18,8 @@ for (const [language, path] of [["English", ""], ["French", "fr/"], ["Japanese",
         return hit.every((element) => element && (control.contains(element) || element.closest("label")?.contains(control))) ? [] : [`${control.id} under ${hit.map((element) => element?.closest("[id]")?.id).join(" ")}`];
       }));
       hidden.push(...found.map((each) => `${width}: ${each}`));
+      const extra = await studio.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (extra > 0) hidden.push(`${width}: the page is ${extra} px too wide`);
     }
     expect(hidden).toEqual([]);
   });

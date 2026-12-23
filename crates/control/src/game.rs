@@ -18,7 +18,12 @@ const MUSIC_PLAYERS: u8 = 2;
 
 pub trait RomSource {
     fn len(&self) -> usize;
-    fn read(&self, range: Range<usize>) -> Option<Vec<u8>>;
+    fn bytes(&self, range: Range<usize>) -> Vec<u8>;
+
+    fn read(&self, range: Range<usize>) -> Option<Vec<u8>> {
+        let is_inside = range.start <= range.end && range.end <= self.len();
+        is_inside.then(|| self.bytes(range))
+    }
 
     fn is_empty(&self) -> bool {
         self.len() == 0
@@ -30,8 +35,8 @@ impl RomSource for Vec<u8> {
         self.as_slice().len()
     }
 
-    fn read(&self, range: Range<usize>) -> Option<Vec<u8>> {
-        self.get(range).map(<[u8]>::to_vec)
+    fn bytes(&self, range: Range<usize>) -> Vec<u8> {
+        self[range].to_vec()
     }
 }
 

@@ -5,6 +5,7 @@ mod song;
 mod sound;
 mod track;
 
+pub(crate) use parameters::present;
 use playdqmj1_song::Song;
 use serde::Serialize;
 use serde_json::Value;
@@ -26,6 +27,7 @@ const fn method(name: &'static str, run: Run) -> Method {
 
 pub const METHODS: &[Method] = &[
     method("describe", manual::describe),
+    method("contract", manual::contract),
     method("rom.status", rom::status),
     method("rom.songs", rom::songs),
     method("rom.instruments", rom::instruments),

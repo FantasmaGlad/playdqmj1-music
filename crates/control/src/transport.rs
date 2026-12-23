@@ -49,6 +49,10 @@ impl Start {
     pub const fn now(step: u64) -> Self {
         Self { step, frame: 0 }
     }
+
+    pub const fn is_now(self) -> bool {
+        self.frame == 0
+    }
 }
 
 #[derive(Debug)]
@@ -137,7 +141,7 @@ impl Transport {
             pace: Pace::new(song, start.step),
         };
         let before = self.run.replace(run);
-        self.before = before.filter(|_| start.frame != 0);
+        self.before = before.filter(|_| !start.is_now());
         self.state = State::Playing;
         self.waits_at = start.step;
         self.is_stale = false;

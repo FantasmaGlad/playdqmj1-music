@@ -93,6 +93,10 @@ impl Sounding {
         }
     }
 
+    const fn lasts_after(&self, step: u64) -> bool {
+        self.started + self.note.length as u64 > step
+    }
+
     fn slide_left(&self, song: &Song, step: u64) -> i32 {
         if self.slides_from == 0 {
             return 0;
@@ -123,38 +127,83 @@ impl Sounding {
     }
 }
 
-#[derive(Debug, Default)]
-struct Listener {
+#[derive(Debug, Clone, Default)]
+pub struct Listener {
     chase: Chase,
     found: VecDeque<Sounding>,
+    heard: u64,
+    turn: u64,
+    next: usize,
 }
 
 impl Listener {
-    fn hear(&mut self, events: &[Event], shift: u64, before: u64, after: u64) {
-        for event in events {
+    pub fn listen(&mut self, track: &Track, before: u64) {
+        if before < self.heard {
+            *self = Self::default();
+        }
+        self.heard = before;
+        let Some(index) = track.loop_index() else {
+            self.read(track, 0, before);
+            return;
+        };
+        let start = u64::from(track.events[index].at);
+        let len = (u64::from(track.head.steps) - start).max(1);
+        while self.read(track, self.turn * len, before) && start + (self.turn + 1) * len < before {
+            let last = (before - start) / len;
+            let heard = turns_heard(&track.events[index + 1..], len);
+            self.turn = last.saturating_sub(heard).max(self.turn + 1);
+            self.next = index + 1;
+        }
+    }
+
+    fn read(&mut self, track: &Track, shift: u64, before: u64) -> bool {
+        while let Some(event) = track.events.get(self.next) {
             let at = u64::from(event.at) + shift;
             if at >= before {
-                return;
+                return false;
             }
             if let Some(note) = event.note() {
-                self.launch(Sounding::of(&self.chase, note, at), after);
+                self.launch(Sounding::of(&self.chase, note, at));
             }
             if matches!(event.setting(), Some((Name::Tie, _))) {
                 self.found.clear();
             }
             self.chase.apply(event);
+            self.next += 1;
         }
+        true
     }
 
-    fn launch(&mut self, sounding: Sounding, after: u64) {
+    fn launch(&mut self, sounding: Sounding) {
         if sounding.is_tied {
             self.found.truncate(1);
-        } else if sounding.started + u64::from(sounding.note.length) <= after {
-            return;
-        } else if self.found.len() == CHANNELS {
-            self.found.pop_front();
+        } else {
+            self.found
+                .retain(|before| before.lasts_after(sounding.started));
+            if self.found.len() == CHANNELS {
+                self.found.pop_front();
+            }
         }
         self.found.push_back(sounding);
+    }
+
+    pub const fn chase(&self) -> &Chase {
+        &self.chase
+    }
+
+    fn sounding(&self, track: &Track, after: u64) -> impl Iterator<Item = &Sounding> {
+        let goes_on = track.loop_index().is_some() || after < u64::from(track.head.steps);
+        let found = self.found.iter().filter(move |_| goes_on);
+        found.filter(move |sounding| sounding.is_tied || sounding.lasts_after(after))
+    }
+
+    pub fn keys(&self, track: &Track, step: u64) -> Vec<(u16, u8)> {
+        let found: Vec<&Sounding> = self.sounding(track, step).collect();
+        let program = |its: &Sounding| its.launch.fixed(Name::Program).unwrap_or(0) as u16;
+        match found.as_slice() {
+            [first, .., last] if last.is_tied => vec![(program(first), last.key)],
+            found => found.iter().map(|its| (program(its), its.key)).collect(),
+        }
     }
 }
 
@@ -165,41 +214,20 @@ fn turns_heard(body: &[Event], len: u64) -> u64 {
     (longest / len + 1).min(most as u64)
 }
 
-fn sounding(track: &Track, before: u64, after: u64) -> VecDeque<Sounding> {
-    let mut listener = Listener::default();
-    let steps = u64::from(track.head.steps);
-    let Some(index) = track.loop_index() else {
-        if after < steps {
-            listener.hear(&track.events, 0, before, after);
-        }
-        return listener.found;
-    };
-    listener.hear(&track.events, 0, before, after);
-    let start = u64::from(track.events[index].at);
-    let (len, body) = ((steps - start).max(1), &track.events[index + 1..]);
-    let last = before.saturating_sub(start) / len;
-    let first = last.saturating_sub(turns_heard(body, len)).max(1);
-    for turn in first..=last {
-        listener.hear(body, turn * len, before, after);
-    }
-    listener.found
-}
-
 pub fn keys_at(track: &Track, step: u64) -> Vec<(u16, u8)> {
-    let found = sounding(track, step + 1, step);
-    let program = |sounding: &Sounding| sounding.launch.fixed(Name::Program).unwrap_or(0) as u16;
-    match (found.front(), found.back()) {
-        (Some(first), Some(last)) if last.is_tied => vec![(program(first), last.key)],
-        _ => found.iter().map(|its| (program(its), its.key)).collect(),
-    }
+    let mut listener = Listener::default();
+    listener.listen(track, step + 1);
+    listener.keys(track, step)
 }
 
 pub fn resumed(song: &Song, step: u64) -> Vec<(u32, Sounding)> {
     let heard = song.tracks.iter().filter(|track| song.is_heard(track));
     let mut found: Vec<(u32, Sounding)> = heard
         .flat_map(|track| {
-            let sounding = sounding(track, step, step).into_iter();
-            sounding.map(|sounding| (track.id, sounding))
+            let mut listener = Listener::default();
+            listener.listen(track, step);
+            let sounding: Vec<Sounding> = listener.sounding(track, step).copied().collect();
+            sounding.into_iter().map(|sounding| (track.id, sounding))
         })
         .collect();
     let voices = song.player.voices.count_ones() as usize;

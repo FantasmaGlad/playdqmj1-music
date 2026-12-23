@@ -213,7 +213,8 @@
         },
         "lost_notes": {"type": "integer", "minimum": 0},
         "stolen_voices": {"type": "integer", "minimum": 0},
-        "malformed_reports": {"type": "integer", "minimum": 0}
+        "malformed_reports": {"type": "integer", "minimum": 0},
+        "refused_orders": {"type": "integer", "minimum": 0}
       },
       "required": ["state", "at", "seconds", "volume", "quality", "voices", "lost_notes", "stolen_voices", "malformed_reports"],
       "additionalProperties": false
@@ -224,12 +225,60 @@
         "state": {"type": "string", "enum": ["idle", "running", "done", "failed"]},
         "progress": {"type": "number", "minimum": 0, "maximum": 1},
         "bytes": {"type": "integer", "minimum": 0},
-        "reason": {"type": "string"}
+        "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "invalid_file", "busy", "unsupported"]}
       },
       "required": ["state", "progress", "bytes"],
       "additionalProperties": false
     }
   },
+  "events": [
+    {
+      "name": "song.changed",
+      "help": "The song changed, or another one was opened.",
+      "params": {"type": "object", "properties": {"revision": {"type": "integer", "minimum": 1}}, "required": ["revision"], "additionalProperties": false}
+    },
+    {
+      "name": "transport.changed",
+      "help": "The state, the place, the volume or the quality changed. A reason and a message come with a song that a change made impossible to play.",
+      "params": {
+        "type": "object",
+        "properties": {
+          "state": {"type": "string", "enum": ["stopped", "playing", "paused"]},
+          "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "invalid_file", "busy", "unsupported"]},
+          "message": {"type": "string"}
+        },
+        "required": ["state"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "export.changed",
+      "help": "An export started, ended or was dropped.",
+      "params": {
+        "type": "object",
+        "properties": {"state": {"type": "string", "enum": ["idle", "running", "done", "failed"]}},
+        "required": ["state"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "errors": [
+    {"code": -32700, "help": "The request is not JSON in UTF-8."},
+    {"code": -32600, "help": "The request is not JSON-RPC 2.0, is larger than 48 MiB or holds more than 524288 values."},
+    {"code": -32601, "help": "There is no such method."},
+    {"code": -32602, "help": "The parameters do not have the shape that the method describes."},
+    {"code": -32000, "help": "The method refused. data.reason tells why, and message gives the detail."}
+  ],
+  "reasons": [
+    {"reason": "no_rom", "help": "No ROM is loaded, or the song needs the ROM of another region."},
+    {"reason": "unknown_song", "help": "The game has no song of this number."},
+    {"reason": "unknown_track", "help": "The song has no track of this identifier."},
+    {"reason": "unknown_event", "help": "The track has no note or setting of this identifier."},
+    {"reason": "out_of_range", "help": "A value, a place, a length or a count is out of its range."},
+    {"reason": "invalid_file", "help": "The ROM or the song file cannot be read."},
+    {"reason": "busy", "help": "An export is already running."},
+    {"reason": "unsupported", "help": "The song, the sequence or the format has no equivalent here, or finds no memory."}
+  ],
   "methods": [
     {
       "name": "describe",
@@ -249,6 +298,47 @@
           "required": ["name", "help", "params", "result", "example"],
           "additionalProperties": false
         }
+      },
+      "example": {}
+    },
+    {
+      "name": "contract",
+      "help": "Return the version of these methods, the events that are announced, the error codes and the reasons of a refusal.",
+      "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "result": {
+        "type": "object",
+        "properties": {
+          "version": {"type": "integer", "minimum": 1},
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"name": {"type": "string"}, "help": {"type": "string"}, "params": {"type": "object"}},
+              "required": ["name", "help", "params"],
+              "additionalProperties": false
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"code": {"type": "integer"}, "help": {"type": "string"}},
+              "required": ["code", "help"],
+              "additionalProperties": false
+            }
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"reason": {"type": "string"}, "help": {"type": "string"}},
+              "required": ["reason", "help"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["version", "events", "errors", "reasons"],
+        "additionalProperties": false
       },
       "example": {}
     },
@@ -957,7 +1047,7 @@
     },
     {
       "name": "transport.play",
-      "help": "Play the song from a step, or from where it waits.",
+      "help": "Play the song from a step, or from where it waits. Every key and every note that fades is cut.",
       "params": {"type": "object", "properties": {"from": {"type": "integer", "minimum": 0, "maximum": 1048576}}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Transport"},
       "example": {"from": 0}
@@ -978,7 +1068,7 @@
     },
     {
       "name": "transport.status",
-      "help": "Tell the position, the voices that sound and the notes that found none.",
+      "help": "Tell the position, the voices that sound, and the notes that found none since the last start or stop. Reports that cannot be read and orders that the synthesizer refused are counted from the opening of the sound.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Transport"},
       "example": {}
@@ -1025,7 +1115,7 @@
     },
     {
       "name": "export.start",
-      "help": "Start to write the song to a sound file. A song that repeats plays its loop the given number of times, then fades. Each export.status goes on with it.",
+      "help": "Start to write the song to a sound file, of 1800 seconds at most. A song that repeats plays its loop the given number of times, then fades. Another song ends when its last note is silent, 10 seconds after its last step at most, with a fade of 1 second. Each export.status goes on with it.",
       "params": {
         "type": "object",
         "properties": {

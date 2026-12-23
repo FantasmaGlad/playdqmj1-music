@@ -1,7 +1,8 @@
-use playdqmj1_song::live::PREVIEW_SECONDS;
+use playdqmj1_audio::{AudioQuality, MasterVolume};
 use serde_json::{Value, json};
 
-use crate::desk::Desk;
+use crate::desk::{self, Desk};
+use crate::manual::list;
 
 const PREVIEW_PLAYERS: u32 = 0xFF << 16;
 
@@ -10,8 +11,7 @@ fn press(track: &Value, key: u8, velocity: u8) -> Value {
 }
 
 fn voices(desk: &mut Desk) -> Result<usize, String> {
-    let status = desk.call("transport.status", &json!({}))?;
-    Ok(status["voices"].as_array().map_or(0, Vec::len))
+    Ok(desk::voices(desk)?.len())
 }
 
 fn previews(desk: &mut Desk) -> u32 {
@@ -74,12 +74,97 @@ fn a_stop_silences_the_keys_and_the_notes_that_fade_slowly() -> Result<(), Strin
     Ok(())
 }
 
+fn fading_slowly(desk: &mut Desk) -> Result<Value, String> {
+    let note = json!([{"at": 0, "key": 50, "velocity": 100, "length": 40}]);
+    let track = json!(desk.song_with(&note)?);
+    desk.call("track.update", &json!({"track": track, "steps": 48}))?;
+    let slow = json!({"track": track, "at": 0, "name": "release", "value": 0});
+    desk.call("setting.set", &slow)?;
+    Ok(track)
+}
+
+#[test]
+fn nothing_that_fades_outlives_a_stop_a_new_song_or_a_new_start() -> Result<(), String> {
+    let console = json!({"title": "", "bank": {"source": "console"}});
+    for (method, params, left) in [
+        ("transport.stop", json!({}), 0),
+        ("song.new", console, 0),
+        ("transport.play", json!({"from": 0}), 1),
+    ] {
+        let mut desk = Desk::new()?;
+        let track = fading_slowly(&mut desk)?;
+        desk.call("transport.play", &json!({}))?;
+        desk.hear(0.7);
+        let ended = desk.call("transport.status", &json!({}))?;
+        assert_eq!(
+            (&ended["state"], voices(&mut desk)?),
+            (&json!("stopped"), 1)
+        );
+        desk.call("transport.preview", &press(&track, 60, 100))?;
+        desk.hear(0.1);
+        desk.call("transport.preview", &press(&track, 60, 0))?;
+        desk.call("transport.preview", &press(&track, 62, 100))?;
+        desk.hear(0.1);
+        assert_eq!(voices(&mut desk)?, 3, "{method}");
+        desk.call(method, &params)?;
+        desk.hear(0.05);
+        assert_eq!(voices(&mut desk)?, left, "{method}");
+        assert_eq!(previews(&mut desk), 0, "{method}");
+        desk.call("transport.preview", &press(&track, 62, 0))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_song_starts_on_time_after_the_sound_was_cut() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    fading_slowly(&mut desk)?;
+    desk.call("transport.set", &json!({"volume": 35, "quality": "high"}))?;
+    desk.call("transport.play", &json!({}))?;
+    desk.hear(0.7);
+    for at in [0, 10] {
+        desk.call("transport.play", &json!({"from": at}))?;
+        desk.hear(0.2);
+        let playing = desk.call("transport.status", &json!({}))?;
+        let found = playing["at"].as_i64().unwrap_or_default();
+        assert!((at + 17..=at + 20).contains(&found), "{playing}");
+        let report = desk.report().ok_or("no report")?.player;
+        let volume = report.master_volume.map(MasterVolume::percent);
+        let quality = report.metrics.map(|metrics| metrics.quality);
+        assert_eq!((volume, quality), (Some(35), Some(AudioQuality::High)));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_silenced_key_gives_its_name_to_no_voice() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    let first = json!(desk.song_with(&json!([]))?);
+    let second = another_track(&mut desk)?;
+    let note = json!([{"at": 0, "key": 60, "velocity": 100, "length": 90}]);
+    desk.call("note.add", &json!({"track": second, "notes": note}))?;
+    desk.call("transport.preview", &press(&first, 60, 100))?;
+    desk.hear(0.1);
+    desk.call("transport.stop", &json!({}))?;
+    desk.call("transport.play", &json!({}))?;
+    desk.hear(0.1);
+    let status = desk.call("transport.status", &json!({}))?;
+    assert_eq!(status["voices"][0]["track"], second, "{status}");
+    Ok(())
+}
+
 #[test]
 fn a_key_that_is_never_released_ends_alone() -> Result<(), String> {
     let mut desk = Desk::new()?;
+    let manual = desk.call("describe", &json!({}))?;
+    let mut methods = list(&manual).iter();
+    let help = methods.find(|method| method["name"] == "transport.preview");
+    let help = help.and_then(|method| method["help"].as_str());
+    let mut words = help.unwrap_or_default().split(' ');
+    let seconds: f64 = words.find_map(|word| word.parse().ok()).ok_or("no limit")?;
     let track = json!(desk.song_with(&json!([]))?);
     desk.call("transport.preview", &press(&track, 60, 100))?;
-    desk.hear(f64::from(PREVIEW_SECONDS) - 1.0);
+    desk.hear(seconds - 1.0);
     assert_eq!(voices(&mut desk)?, 1);
     desk.hear(1.5);
     assert_eq!((voices(&mut desk)?, previews(&mut desk)), (0, 0));

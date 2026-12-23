@@ -1,10 +1,10 @@
 use std::collections::BTreeSet;
 
-use playdqmj1_music_control::METHODS;
+use playdqmj1_music_control::{METHODS, Reason};
 use playdqmj1_song::setting::Name;
 use serde_json::{Value, json};
 
-use crate::desk::Desk;
+use crate::desk::{Desk, check_event};
 
 pub fn list(value: &Value) -> &[Value] {
     value.as_array().map_or(&[], Vec::as_slice)
@@ -39,7 +39,7 @@ pub fn fits(schema: &Value, value: &Value) -> bool {
         Some("null") => value.is_null(),
         Some("boolean") => value.is_boolean(),
         Some("string") => value.is_string(),
-        Some("integer") => value.is_i64(),
+        Some("integer") => value.as_f64().is_some_and(|value| value.fract() == 0.0),
         Some("number") => value.is_number(),
         Some("array") => value.is_array(),
         Some("object") => value.is_object(),
@@ -83,6 +83,30 @@ fn object_fits(schema: &Value, value: &Value) -> bool {
             .is_some_and(|schema| fits(schema, value))
     };
     required.into_iter().all(|name| fields.contains_key(name)) && fields.iter().all(known)
+}
+
+#[test]
+fn the_contract_names_every_reason_and_its_version() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    let contract = desk.call("contract", &json!({}))?;
+    assert_eq!(contract["version"], 1);
+    let reasons = list(&contract["reasons"]).iter().map(|its| &its["reason"]);
+    let known: Vec<Value> = Reason::ALL.iter().map(|its| json!(its.id())).collect();
+    assert_eq!(reasons.cloned().collect::<Vec<_>>(), known);
+    let stopped = json!({"method": "transport.changed", "params": {"state": "stopped"}});
+    check_event(&stopped);
+    let events = list(&contract["events"]).iter();
+    let failed = &events.clone().nth(1).ok_or("no event")?["params"]["properties"];
+    assert_eq!(failed["reason"]["enum"], json!(known));
+    let refused = r#"{"jsonrpc":"2.0","id":1,"method":"nothing"}"#;
+    for (request, code) in [("{", -32_700), ("{}", -32_600), (refused, -32_601)] {
+        let answer: Value =
+            serde_json::from_str(&desk.session.request(request)).unwrap_or_default();
+        assert_eq!(answer["error"]["code"], code);
+        let mut codes = list(&contract["errors"]).iter().map(|its| &its["code"]);
+        assert!(codes.any(|known| *known == code));
+    }
+    Ok(())
 }
 
 #[test]
