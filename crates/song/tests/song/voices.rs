@@ -9,8 +9,11 @@ use playdqmj1_song::live::{Voice, VoiceName, VoiceNames, prepare, preview};
 use playdqmj1_song::song::Bank;
 use playdqmj1_song::wire::Message;
 use playdqmj1_song::{
-    Editor, InstrumentKind, Instruments, Name, Note, Placed, Player, Song, Value, budget,
+    Editor, Event, InstrumentKind, Instruments, Kind, Name, Note, Placed, Player, Song, Value,
+    budget,
 };
+
+use crate::opened;
 
 fn wave_bank() -> Result<Instruments, String> {
     let wave = |timer| Wave {
@@ -194,5 +197,25 @@ fn a_message_crosses_as_bytes_and_a_bad_one_is_refused() -> Result<(), String> {
     }
     assert_eq!(Message::from_parts(65, vec![0]), None);
     assert_eq!(Message::from_parts(200, Vec::new()), None);
+    Ok(())
+}
+
+#[test]
+fn a_short_loop_full_of_settings_is_checked_in_a_bounded_time() -> Result<(), String> {
+    let mut song = opened(&[60, 127, 96, 0xFF]).map_err(|err| err.to_string())?;
+    let mut short = song.tracks[0].clone();
+    song.tracks[0].head.steps = 1 << 20;
+    let event = |id, kind| Event { id, at: 0, kind };
+    let pan = |id: u32| {
+        let value = Value::Fixed((id % 128).cast_signed());
+        let name = Name::Pan;
+        event(id, Kind::Setting { name, value })
+    };
+    (short.id, short.head.steps) = (900, 1);
+    short.events = vec![event(1_000, Kind::Loop)];
+    short.events.extend((2_000..62_000).map(pan));
+    song.tracks.push(short);
+    let found = budget(&song, &Instruments::console()).map_err(|err| err.to_string())?;
+    assert!(found.truncated);
     Ok(())
 }

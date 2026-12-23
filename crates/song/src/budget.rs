@@ -10,6 +10,7 @@ use crate::bank::Instruments;
 use crate::chase::Chase;
 use crate::compile::{CompileError, OwnPrograms, Programs, compile};
 use crate::pace::Pace;
+use crate::repeat::{MOST_PLAYED, played};
 use crate::setting::{Name, Value};
 use crate::song::{Event, HIGHEST_KEY, Song, Track};
 
@@ -48,6 +49,7 @@ struct Read {
 #[derive(Debug, Default)]
 struct Plan {
     reads: Vec<Read>,
+    seen: usize,
     marks: BTreeMap<u32, u16>,
     programs: Vec<Vec<Region>>,
     waves: Vec<Wave>,
@@ -98,36 +100,25 @@ impl Plan {
     }
 
     fn schedule(&mut self, pace: &mut Pace, rank: usize, track: &Track, steps: u32) {
-        let mut offset = 0;
-        let mut first = 0;
-        loop {
-            for (order, event) in track.events.iter().enumerate().skip(first) {
-                let step = u64::from(event.at) + offset;
-                if event.note().is_none() || step > u64::from(steps) {
-                    continue;
-                }
-                if self.reads.len() >= MOST_NOTES {
-                    self.truncated = true;
-                    return;
-                }
-                self.reads.push(Read {
-                    tick: pace.tick_of(step),
-                    rank,
-                    order,
-                    note: Lost {
-                        track: track.id,
-                        note: event.id,
-                    },
-                });
-            }
-            let Some(index) = track.loop_index() else {
-                return;
-            };
-            first = index + 1;
-            offset += u64::from(track.head.steps - track.events[index].at).max(1);
-            if offset + u64::from(track.events[index].at) > u64::from(steps) {
+        for played in played(track, steps) {
+            self.seen += 1;
+            let is_read = played.event.note().is_some() && played.at <= u64::from(steps);
+            if self.seen > MOST_PLAYED || (is_read && self.reads.len() >= MOST_NOTES) {
+                self.truncated = true;
                 return;
             }
+            if !is_read {
+                continue;
+            }
+            self.reads.push(Read {
+                tick: pace.tick_of(played.at),
+                rank,
+                order: played.order,
+                note: Lost {
+                    track: track.id,
+                    note: played.event.id,
+                },
+            });
         }
     }
 
