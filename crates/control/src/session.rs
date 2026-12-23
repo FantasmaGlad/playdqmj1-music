@@ -49,6 +49,7 @@ pub struct Session {
     outbox: VecDeque<Message>,
     events: VecDeque<String>,
     is_awake: bool,
+    malformed_reports: u32,
 }
 
 impl Default for Session {
@@ -74,6 +75,7 @@ impl Session {
             outbox: VecDeque::new(),
             events: VecDeque::new(),
             is_awake: false,
+            malformed_reports: 0,
         }
     }
 
@@ -121,10 +123,12 @@ impl Session {
     }
 
     pub fn report_audio(&mut self, words: &[u32]) {
-        if let Some(report) = StudioReport::from_words(words)
-            && self.transport.hear(&report)
-        {
-            self.transport_changed();
+        if let Some(report) = StudioReport::from_words(words) {
+            if self.transport.hear(&report) {
+                self.transport_changed();
+            }
+        } else {
+            self.malformed_reports = self.malformed_reports.saturating_add(1);
         }
     }
 
@@ -301,6 +305,7 @@ impl Session {
             voices,
             lost_notes: metrics.map_or(0, |metrics| metrics.lost_notes),
             stolen_voices: metrics.map_or(0, |metrics| metrics.stolen_voices),
+            malformed_reports: self.malformed_reports,
         }
     }
 

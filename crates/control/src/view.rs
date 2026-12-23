@@ -11,6 +11,7 @@ pub struct RomStatus<'a> {
     region: Option<&'a str>,
     game_code: Option<&'a str>,
     songs: usize,
+    unreadable_songs: usize,
 }
 
 impl<'a> RomStatus<'a> {
@@ -20,6 +21,7 @@ impl<'a> RomStatus<'a> {
             region: rom.map(|rom| rom.region.code()),
             game_code: rom.map(|rom| rom.game_code.as_str()),
             songs: rom.map_or(0, |rom| rom.songs.len()),
+            unreadable_songs: rom.map_or(0, GameSounds::unreadable_songs),
         }
     }
 }
@@ -243,6 +245,7 @@ pub struct TransportView {
     pub voices: Vec<VoiceView>,
     pub lost_notes: u32,
     pub stolen_voices: u32,
+    pub malformed_reports: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]

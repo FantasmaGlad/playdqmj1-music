@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use crate::desk::{Desk, with_the_rom};
+use crate::desk::Desk;
 
 fn long_song() -> Result<Desk, String> {
     let mut desk = Desk::new()?;
@@ -12,10 +12,6 @@ fn long_song() -> Result<Desk, String> {
 
 fn status(desk: &mut Desk) -> Result<Value, String> {
     desk.call("transport.status", &json!({}))
-}
-
-fn voices(desk: &mut Desk) -> Result<usize, String> {
-    Ok(status(desk)?["voices"].as_array().map_or(0, Vec::len))
 }
 
 #[test]
@@ -66,20 +62,5 @@ fn a_refused_song_leaves_the_voices_of_the_one_that_plays() -> Result<(), String
         "region":"EUR","id":1},"player":{"volume":1,"voice_priority":1,"voices":1},"tracks":[]}"#;
     assert_eq!(desk.reason("song.open", &json!({"file": file})), "no_rom");
     assert_eq!(status(&mut desk)?, before);
-    Ok(())
-}
-
-#[test]
-#[ignore = "requires a EUR ROM in PLAYDQMJ1_ROM_EUR"]
-fn a_rom_given_again_leaves_the_voices_that_sound() -> Result<(), String> {
-    let (mut desk, bytes) = with_the_rom()?;
-    let songs = desk.call("rom.songs", &json!({"kind": "music"}))?;
-    desk.call("song.open_game", &json!({"id": songs[3]["id"]}))?;
-    desk.call("transport.play", &json!({}))?;
-    desk.hear(2.0);
-    let before = status(&mut desk)?["voices"].take();
-    assert!(voices(&mut desk)? > 1, "{before}");
-    desk.session.attach_rom(&bytes);
-    assert_eq!(status(&mut desk)?["voices"], before);
     Ok(())
 }

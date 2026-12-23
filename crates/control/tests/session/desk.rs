@@ -89,7 +89,8 @@ pub fn with_the_rom() -> Result<(Desk, Vec<u8>), String> {
     let mut desk = Desk::new()?;
     let answer: Value =
         serde_json::from_str(&desk.session.attach_rom(&bytes)).map_err(|err| err.to_string())?;
-    let expected = json!({"loaded": true, "region": "EUR", "game_code": "AJRP", "songs": 180});
+    let expected = json!({"loaded": true, "region": "EUR", "game_code": "AJRP", "songs": 180,
+        "unreadable_songs": 0});
     assert_eq!(answer["result"], expected);
     Ok((desk, bytes))
 }

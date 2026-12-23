@@ -4,5 +4,7 @@ mod game;
 mod keys;
 mod manual;
 mod requests;
+mod roms;
 mod sound;
+mod states;
 mod transport;

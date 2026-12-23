@@ -184,6 +184,10 @@ impl GameSounds {
         symbol.map_or_else(|| format!("Sequence {id}"), |name| short(name))
     }
 
+    pub fn unreadable_songs(&self) -> usize {
+        self.index.sequences().iter().flatten().count() - self.songs.len()
+    }
+
     fn list(&self) -> Vec<GameSong> {
         let ids = self.index.sequences().iter().zip(0u16..);
         ids.filter_map(|(info, id)| {

@@ -18,9 +18,10 @@
         "loaded": {"type": "boolean"},
         "region": {"type": ["string", "null"]},
         "game_code": {"type": ["string", "null"]},
-        "songs": {"type": "integer", "minimum": 0}
+        "songs": {"type": "integer", "minimum": 0},
+        "unreadable_songs": {"type": "integer", "minimum": 0}
       },
-      "required": ["loaded", "region", "game_code", "songs"],
+      "required": ["loaded", "region", "game_code", "songs", "unreadable_songs"],
       "additionalProperties": false
     },
     "GameSong": {
@@ -211,9 +212,10 @@
           "maxItems": 16
         },
         "lost_notes": {"type": "integer", "minimum": 0},
-        "stolen_voices": {"type": "integer", "minimum": 0}
+        "stolen_voices": {"type": "integer", "minimum": 0},
+        "malformed_reports": {"type": "integer", "minimum": 0}
       },
-      "required": ["state", "at", "seconds", "volume", "quality", "voices", "lost_notes", "stolen_voices"],
+      "required": ["state", "at", "seconds", "volume", "quality", "voices", "lost_notes", "stolen_voices", "malformed_reports"],
       "additionalProperties": false
     },
     "Export": {
@@ -252,7 +254,7 @@
     },
     {
       "name": "rom.status",
-      "help": "Tell whether a ROM is loaded, its region, its game code and its number of songs.",
+      "help": "Tell whether a ROM is loaded, its region, its game code, its number of songs and how many more cannot be read.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {"$ref": "RomStatus"},
       "example": {}
@@ -425,9 +427,9 @@
           "track": {"type": "integer", "minimum": 1},
           "notes": {
             "type": "array",
+            "maxItems": 65536,
             "items": {
               "type": "object",
-            "maxItems": 65536,
               "properties": {
                 "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
                 "key": {"type": "integer", "minimum": 0, "maximum": 127},
@@ -454,9 +456,9 @@
           "track": {"type": "integer", "minimum": 1},
           "notes": {
             "type": "array",
+            "maxItems": 65536,
             "items": {
               "type": "object",
-            "maxItems": 65536,
               "properties": {
                 "id": {"type": "integer", "minimum": 1},
                 "at": {"type": "integer", "minimum": 0, "maximum": 1048575},
