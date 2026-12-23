@@ -1,0 +1,84 @@
+import type { Text } from "../../locales/text.ts";
+import type { Action, ActionName, Context } from "../actions.ts";
+import { ACTIONS } from "../actions.ts";
+import type { Field, FieldName } from "../fields.ts";
+import { FIELDS } from "../fields.ts";
+import { part, setText } from "./dom.ts";
+import type { Model } from "../view/model.ts";
+
+type Run = (work: Promise<unknown>) => void;
+type Control = HTMLInputElement | HTMLSelectElement;
+
+const actionOf = (button: HTMLElement): Action => ACTIONS[button.dataset["action"] as ActionName];
+const fieldOf = (control: HTMLElement): Field => FIELDS[control.dataset["field"] as FieldName];
+export const targetOf = (element: Element): number => Number(element.closest<HTMLElement>("[data-target]")?.dataset["target"] ?? -1);
+
+const isCheck = (control: Control): control is HTMLInputElement => control instanceof HTMLInputElement && control.type === "checkbox";
+
+function setAttribute(element: Element, name: string, value: string): void {
+  if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+}
+
+export class Controls {
+  private readonly root: HTMLElement;
+  private readonly model: Model;
+  private readonly text: Text;
+  private edited: Control | null = null;
+
+  constructor(root: HTMLElement, context: Context, run: Run) {
+    this.root = root;
+    this.model = context.model;
+    this.text = context.text;
+    root.addEventListener("click", ({ target }) => {
+      const button = target instanceof Element ? target.closest<HTMLElement>("button[data-action]") : null;
+      if (!button || button.getAttribute("aria-disabled") === "true") return;
+      run(actionOf(button).run(context, targetOf(button)));
+    });
+    const write = (control: Control): void => {
+      const field = fieldOf(control);
+      if (!control.checkValidity()) {
+        this.show(control);
+        return;
+      }
+      run(field.write(context, isCheck(control) ? control.checked : control.value, targetOf(control)).finally(() => this.show(control)));
+    };
+    root.addEventListener("input", ({ target }) => {
+      if (!this.isField(target)) return;
+      this.edited = target;
+      if (fieldOf(target).live) write(target);
+    });
+    root.addEventListener("change", ({ target }) => {
+      if (!this.isField(target)) return;
+      this.edited = null;
+      if (!fieldOf(target).live) write(target);
+    });
+    root.addEventListener("focusout", ({ target }) => {
+      if (target === this.edited) this.edited = null;
+    });
+  }
+
+  refresh(): void {
+    for (const button of this.root.querySelectorAll<HTMLElement>("button[data-action]")) this.showButton(button);
+    for (const control of this.root.querySelectorAll<Control>("[data-field]")) if (control !== this.edited) this.show(control);
+  }
+
+  private isField(target: EventTarget | null): target is Control {
+    return (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) && target.dataset["field"] !== undefined;
+  }
+
+  private showButton(button: HTMLElement): void {
+    const { checked, enabled, expanded, label, pressed } = actionOf(button);
+    const target = targetOf(button);
+    if (enabled) setAttribute(button, "aria-disabled", String(!enabled(this.model, target)));
+    if (checked) setAttribute(button, "aria-checked", String(checked(this.model, target)));
+    if (label) setText(part(button, ".name"), this.text.actions[label(this.model)]);
+    if (expanded) setAttribute(button, "aria-expanded", String(expanded(this.model, target)));
+    if (pressed) setAttribute(button, "aria-pressed", String(pressed(this.model, target)));
+  }
+
+  private show(control: Control): void {
+    const value = fieldOf(control).read(this.model, targetOf(control), this.text);
+    if (isCheck(control)) control.checked = value === true;
+    else if (control.value !== String(value)) control.value = String(value);
+  }
+}

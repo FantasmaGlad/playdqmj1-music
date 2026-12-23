@@ -4,10 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { MUSIC } from "../music/site.ts";
+import { testedSite } from "../music/tests/site.ts";
 import { writeSite } from "../shared/output.ts";
 
 const work = mkdtempSync(join(tmpdir(), "studio-site-"));
-after(() => rmSync(work, { recursive: true, force: true }));
+const { site: tested, remove } = testedSite();
+after(() => {
+  rmSync(work, { recursive: true, force: true });
+  remove();
+});
 
 const filesIn = (folder: string): string[] =>
   readdirSync(folder, { recursive: true, withFileTypes: true })
@@ -23,16 +28,17 @@ function invented(name: string, files: Record<string, string>, entries: readonly
     mkdirSync(join(folder, path, ".."), { recursive: true });
     writeFileSync(join(folder, path), text);
   }
-  return { ...MUSIC, folder, entries };
+  return { ...MUSIC, folder, entries, workers: {}, modules: {} };
 }
 
 test("the published folder holds the site and nothing else", async () => {
   const output = join(work, "music");
   mkdirSync(output);
   writeFileSync(join(output, "old.html"), "");
-  await writeSite(MUSIC, output);
+  await writeSite(tested, output);
   const pages = ["/404.html", "/fr/index.html", "/index.html", "/ja/index.html"];
-  const assets = MUSIC.entries.map((entry) => `/assets/${entry.replace(/^.*\//, "").replace(/\.ts$/, ".js").replace(".", "-HASH.")}`);
+  const built = [...MUSIC.entries, ...Object.values(MUSIC.workers ?? {}), "module.wasm"];
+  const assets = built.map((entry) => `/assets/${entry.replace(/^.*\//, "").replace(/\.ts$/, ".js").replace(".", "-HASH.")}`);
   const unchanged = filesIn(join(MUSIC.folder, "public"));
   assert.deepEqual(filesIn(output), [...pages, ...assets, ...unchanged, "/CNAME", "/robots.txt"].sort());
   assert.equal(readFileSync(join(output, "CNAME"), "utf8"), "music.dqmj1.wiki\n");
