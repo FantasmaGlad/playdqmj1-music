@@ -337,7 +337,7 @@ export class Studio {
 
   private otherMethods(): Record<string, Method> {
     return {
-      describe: () => Object.keys(this.methods).map((name) => ({ name, help: name, params: {}, result: {}, example: {} })),
+      describe: () => Object.keys(this.methods).map((name) => ({ name, help: name, params: {}, result: {}, example: {}, reasons: [], events: [] })),
       "rom.status": () => this.status(),
       "rom.songs": () => GAME_SONGS,
       "rom.instruments": () => [

@@ -15,7 +15,7 @@ const WAVE: &[u8] = &[
 ];
 const UNREADABLE: &[u8] = &[0xB0, 0, 1, 0, 0xFF];
 
-fn sounds() -> Vec<u8> {
+pub fn sounds() -> Vec<u8> {
     archive(&[
         Sequence {
             player: 0,

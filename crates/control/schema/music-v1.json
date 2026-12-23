@@ -282,7 +282,7 @@
   "methods": [
     {
       "name": "describe",
-      "help": "List every method with its help, its parameters, its result and an example.",
+      "help": "List every method with its help, its parameters, its result, an example, the reasons of its refusals and the events that it causes.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {
         "type": "array",
@@ -293,12 +293,16 @@
             "help": {"type": "string"},
             "params": {"type": "object"},
             "result": {"type": "object"},
-            "example": {"type": "object"}
+            "example": {"type": "object"},
+            "reasons": {"type": "array", "items": {"type": "string"}},
+            "events": {"type": "array", "items": {"type": "string"}}
           },
-          "required": ["name", "help", "params", "result", "example"],
+          "required": ["name", "help", "params", "result", "example", "reasons", "events"],
           "additionalProperties": false
         }
       },
+      "reasons": [],
+      "events": [],
       "example": {}
     },
     {
@@ -340,6 +344,8 @@
         "required": ["version", "events", "errors", "reasons"],
         "additionalProperties": false
       },
+      "reasons": [],
+      "events": [],
       "example": {}
     },
     {
@@ -347,6 +353,8 @@
       "help": "Tell whether a ROM is loaded, its region, its game code, its number of songs and how many more cannot be read.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {"$ref": "RomStatus"},
+      "reasons": [],
+      "events": [],
       "example": {}
     },
     {
@@ -359,6 +367,8 @@
         "additionalProperties": false
       },
       "result": {"type": "array", "items": {"$ref": "GameSong"}},
+      "reasons": ["no_rom"],
+      "events": [],
       "example": {"kind": "music"}
     },
     {
@@ -366,6 +376,8 @@
       "help": "List the instruments of a bank, with the keys that they play.",
       "params": {"type": "object", "properties": {"bank": {"$ref": "Bank"}}, "required": ["bank"], "additionalProperties": false},
       "result": {"type": "array", "items": {"$ref": "Instrument"}},
+      "reasons": ["no_rom", "out_of_range", "invalid_file"],
+      "events": [],
       "example": {"bank": {"source": "console"}}
     },
     {
@@ -378,6 +390,8 @@
         "additionalProperties": false
       },
       "result": {"$ref": "Song"},
+      "reasons": ["no_rom", "out_of_range", "invalid_file"],
+      "events": ["song.changed", "transport.changed"],
       "example": {"title": "First song", "bank": {"source": "console"}}
     },
     {
@@ -385,6 +399,8 @@
       "help": "Open a song of the ROM as a song that can be changed.",
       "params": {"type": "object", "properties": {"id": {"type": "integer", "minimum": 0, "maximum": 65535}}, "required": ["id"], "additionalProperties": false},
       "result": {"$ref": "Song"},
+      "reasons": ["no_rom", "unknown_song", "invalid_file", "unsupported"],
+      "events": ["song.changed", "transport.changed"],
       "example": {"id": 1}
     },
     {
@@ -392,6 +408,8 @@
       "help": "Open a song from the text that song.save returned, of 16 MiB at most.",
       "params": {"type": "object", "properties": {"file": {"type": "string"}}, "required": ["file"], "additionalProperties": false},
       "result": {"$ref": "Song"},
+      "reasons": ["no_rom", "out_of_range", "invalid_file"],
+      "events": ["song.changed", "transport.changed"],
       "example": {
         "file": "{\"format\":\"playdqmj1-song\",\"version\":1,\"title\":\"Saved\",\"bank\":{\"source\":\"console\"},\"player\":{\"volume\":127,\"voice_priority\":64,\"voices\":65535},\"tracks\":[]}"
       }
@@ -401,6 +419,8 @@
       "help": "Return the song as text, to keep in a file.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {"type": "object", "properties": {"file": {"type": "string"}}, "required": ["file"], "additionalProperties": false},
+      "reasons": [],
+      "events": [],
       "example": {}
     },
     {
@@ -408,6 +428,8 @@
       "help": "Return the song and its tracks, without the notes.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Song"},
+      "reasons": [],
+      "events": [],
       "example": {}
     },
     {
@@ -415,6 +437,8 @@
       "help": "Change the title of the song.",
       "params": {"type": "object", "properties": {"title": {"type": "string", "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"}}, "required": ["title"], "additionalProperties": false},
       "result": {"$ref": "Song"},
+      "reasons": ["out_of_range"],
+      "events": ["song.changed"],
       "example": {"title": "Night march"}
     },
     {
@@ -427,6 +451,8 @@
         "additionalProperties": false
       },
       "result": {"$ref": "Song"},
+      "reasons": ["out_of_range"],
+      "events": ["song.changed"],
       "example": {"start": 0}
     },
     {
@@ -439,6 +465,8 @@
         "required": ["revision", "can_undo", "can_redo"],
         "additionalProperties": false
       },
+      "reasons": [],
+      "events": ["song.changed"],
       "example": {}
     },
     {
@@ -451,6 +479,8 @@
         "required": ["revision", "can_undo", "can_redo"],
         "additionalProperties": false
       },
+      "reasons": [],
+      "events": ["song.changed"],
       "example": {}
     },
     {
@@ -463,6 +493,8 @@
         "additionalProperties": false
       },
       "result": {"$ref": "Track"},
+      "reasons": ["out_of_range"],
+      "events": ["song.changed"],
       "example": {"name": "Lead", "program": 2}
     },
     {
@@ -483,6 +515,8 @@
         "additionalProperties": false
       },
       "result": {"$ref": "Track"},
+      "reasons": ["unknown_track", "out_of_range"],
+      "events": ["song.changed"],
       "example": {"track": 1, "steps": 768, "loop_start": 0}
     },
     {
@@ -490,6 +524,8 @@
       "help": "Remove a track and its notes.",
       "params": {"type": "object", "properties": {"track": {"type": "integer", "minimum": 1}}, "required": ["track"], "additionalProperties": false},
       "result": {"type": "object", "properties": {"revision": {"type": "integer", "minimum": 1}}, "required": ["revision"], "additionalProperties": false},
+      "reasons": ["unknown_track"],
+      "events": ["song.changed"],
       "example": {"track": 1}
     },
     {
@@ -506,6 +542,8 @@
         "additionalProperties": false
       },
       "result": {"type": "array", "items": {"$ref": "Note"}},
+      "reasons": ["unknown_track", "out_of_range"],
+      "events": [],
       "example": {"track": 1, "from": 0, "to": 192}
     },
     {
@@ -535,6 +573,8 @@
         "additionalProperties": false
       },
       "result": {"type": "array", "items": {"$ref": "Note"}},
+      "reasons": ["unknown_track", "out_of_range"],
+      "events": ["song.changed"],
       "example": {"track": 1, "notes": [{"at": 0, "key": 60, "velocity": 100, "length": 48}, {"at": 48, "key": 64, "velocity": 100, "length": 48}]}
     },
     {
@@ -565,6 +605,8 @@
         "additionalProperties": false
       },
       "result": {"type": "array", "items": {"$ref": "Note"}},
+      "reasons": ["unknown_track", "unknown_event", "out_of_range"],
+      "events": ["song.changed"],
       "example": {"track": 1, "notes": [{"id": 3, "key": 62}]}
     },
     {
@@ -577,6 +619,8 @@
         "additionalProperties": false
       },
       "result": {"type": "object", "properties": {"revision": {"type": "integer", "minimum": 1}}, "required": ["revision"], "additionalProperties": false},
+      "reasons": ["unknown_track", "unknown_event"],
+      "events": ["song.changed"],
       "example": {"track": 1, "ids": [3]}
     },
     {
@@ -1031,6 +1075,8 @@
         ]
       },
       "result": {"$ref": "Setting"},
+      "reasons": ["unknown_track", "out_of_range", "unsupported"],
+      "events": ["song.changed"],
       "example": {"track": 1, "at": 0, "name": "tempo", "value": 140}
     },
     {
@@ -1043,6 +1089,8 @@
         "additionalProperties": false
       },
       "result": {"type": "object", "properties": {"revision": {"type": "integer", "minimum": 1}}, "required": ["revision"], "additionalProperties": false},
+      "reasons": ["unknown_track", "unknown_event"],
+      "events": ["song.changed"],
       "example": {"track": 1, "ids": [2]}
     },
     {
@@ -1050,6 +1098,8 @@
       "help": "Play the song from a step, or from where it waits. Every key and every note that fades is cut.",
       "params": {"type": "object", "properties": {"from": {"type": "integer", "minimum": 0, "maximum": 1048576}}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Transport"},
+      "reasons": ["no_rom", "out_of_range", "invalid_file"],
+      "events": ["transport.changed"],
       "example": {"from": 0}
     },
     {
@@ -1057,6 +1107,8 @@
       "help": "Stop the sound and wait at this step.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Transport"},
+      "reasons": [],
+      "events": ["transport.changed"],
       "example": {}
     },
     {
@@ -1064,6 +1116,8 @@
       "help": "Stop the song and every key at once, and return to the start.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Transport"},
+      "reasons": [],
+      "events": ["transport.changed"],
       "example": {}
     },
     {
@@ -1071,6 +1125,8 @@
       "help": "Tell the position, the voices that sound, and the notes that found none since the last start or stop. Reports that cannot be read and orders that the synthesizer refused are counted from the opening of the sound.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Transport"},
+      "reasons": [],
+      "events": [],
       "example": {}
     },
     {
@@ -1083,6 +1139,8 @@
         "additionalProperties": false
       },
       "result": {"$ref": "Transport"},
+      "reasons": ["no_rom", "out_of_range", "invalid_file"],
+      "events": ["transport.changed"],
       "example": {"at": 192}
     },
     {
@@ -1099,6 +1157,8 @@
         "additionalProperties": false
       },
       "result": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+      "reasons": ["no_rom", "unknown_track", "out_of_range", "invalid_file"],
+      "events": [],
       "example": {"track": 1, "key": 60, "velocity": 100}
     },
     {
@@ -1111,6 +1171,8 @@
         "additionalProperties": false
       },
       "result": {"$ref": "Transport"},
+      "reasons": ["out_of_range"],
+      "events": ["transport.changed"],
       "example": {"volume": 80, "quality": "classic"}
     },
     {
@@ -1128,6 +1190,8 @@
         "additionalProperties": false
       },
       "result": {"$ref": "Export"},
+      "reasons": ["no_rom", "out_of_range", "invalid_file", "busy", "unsupported"],
+      "events": ["export.changed"],
       "example": {"format": "wav", "sample_rate": 48000, "loops": 2, "fade_seconds": 5}
     },
     {
@@ -1135,6 +1199,8 @@
       "help": "Go on with the export and tell how far it is.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Export"},
+      "reasons": [],
+      "events": ["export.changed"],
       "example": {}
     },
     {
@@ -1142,6 +1208,8 @@
       "help": "Drop the export.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Export"},
+      "reasons": [],
+      "events": ["export.changed"],
       "example": {}
     },
     {
@@ -1169,6 +1237,8 @@
         "required": ["voices_peak", "voices_limit", "lost", "bytecode_bytes", "truncated", "halted"],
         "additionalProperties": false
       },
+      "reasons": ["no_rom", "out_of_range", "invalid_file"],
+      "events": [],
       "example": {}
     }
   ]
