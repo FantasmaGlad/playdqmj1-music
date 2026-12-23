@@ -13,9 +13,15 @@ pub fn place_of(track: &Track, step: u64) -> Option<Place> {
     match track.loop_start() {
         Some(start) if step >= steps => {
             let len = (steps - u64::from(start)).max(1);
+            let (turns, passed) = ((step - steps) / len, (step - steps) % len);
+            let is_at_the_end = passed == 0;
             Some(Place {
-                at: start + ((step - steps) % len) as u32,
-                has_looped: true,
+                at: if is_at_the_end {
+                    track.head.steps
+                } else {
+                    start + passed as u32
+                },
+                has_looped: turns > 0 || !is_at_the_end,
             })
         }
         None if step > steps => None,

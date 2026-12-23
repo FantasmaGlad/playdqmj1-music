@@ -6,8 +6,9 @@ use playdqmj1_core::formats::audio::sseq::{Argument, Command, Control, Instructi
 
 use crate::chase::{Chase, placed, player_settings};
 use crate::repeat::Place;
+use crate::resume::{Launch, Sounding, resumed};
 use crate::setting::{Command as SettingCommand, Name, Value};
-use crate::song::{Event, Kind, MAX_TRACKS, Song, Track};
+use crate::song::{Event, Kind, MAX_TRACKS, Note, Song, Track};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CompileError {
@@ -59,11 +60,20 @@ enum Label {
     Event(usize, usize),
 }
 
+const fn note_of(note: Note) -> Command {
+    Command::Note {
+        key: note.key,
+        velocity: note.velocity,
+        length: Argument::Value(note.length.cast_signed()),
+    }
+}
+
 struct Writer<'a, P> {
     out: Vec<u8>,
     known: BTreeMap<Label, u32>,
     found: BTreeMap<Label, u32>,
     programs: &'a mut P,
+    resumed: &'a [(u32, Sounding)],
 }
 
 impl<P: Programs> Writer<'_, P> {
@@ -150,11 +160,7 @@ impl<P: Programs> Writer<'_, P> {
                 if let Some(program) = self.programs.of_note(track, event) {
                     self.put(Command::Program(Argument::Value(program.into())))?;
                 }
-                self.put(Command::Note {
-                    key: note.key,
-                    velocity: note.velocity,
-                    length: Argument::Value(note.length.cast_signed()),
-                })
+                self.put(note_of(note))
             }
             Kind::Setting { name, value } => self.set(track, name, value),
             Kind::Loop => Ok(()),
@@ -162,15 +168,42 @@ impl<P: Programs> Writer<'_, P> {
     }
 
     fn entry(&mut self, rank: usize, track: &Track, place: Place) -> Result<(), CompileError> {
-        let after_loop = track.loop_index().map_or(0, |index| index + 1);
-        let earliest = if place.has_looped { after_loop } else { 0 };
-        let next = track.first_at(place.at).max(earliest);
+        let next = track.first_at(place.at);
         let at = track
             .events
             .get(next)
             .map_or(track.head.steps, |event| event.at);
         self.wait(at - place.at)?;
         self.put(Command::Jump(self.target(Label::Event(rank, next))))
+    }
+
+    fn change(&mut self, track: &Track, from: Launch, to: Launch) -> Result<(), CompileError> {
+        for (before, (name, value)) in from.settings().zip(to.settings()) {
+            if before != (name, value) {
+                self.set(track, name, value)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn resume(&mut self, track: &Track) -> Result<bool, CompileError> {
+        let resumed = self.resumed.iter();
+        let mut its = resumed.filter(|(id, _)| *id == track.id).peekable();
+        let Some((_, first)) = its.peek() else {
+            return Ok(false);
+        };
+        if first.is_tied {
+            self.set(track, Name::Tie, Value::Fixed(1))?;
+        }
+        let mut now = Launch::default();
+        for (_, sounding) in its {
+            self.change(track, now, sounding.launch)?;
+            now = sounding.launch;
+            self.put(note_of(sounding.note))?;
+        }
+        let after = now.with(Name::Transpose, 0).with(Name::Sweep, 0);
+        self.change(track, now, after)?;
+        Ok(true)
     }
 
     fn middle(&mut self, song: &Song, step: u64) -> Result<(), CompileError> {
@@ -189,8 +222,11 @@ impl<P: Programs> Writer<'_, P> {
                 self.put(Command::End)?;
                 continue;
             };
+            let is_resumed = self.resume(track)?;
             for (name, value) in Chase::of(track, Some(place)).of_the_track() {
-                self.set(track, name, value)?;
+                if name != Name::Tie || !is_resumed {
+                    self.set(track, name, value)?;
+                }
             }
             self.entry(rank, track, place)?;
         }
@@ -244,6 +280,11 @@ pub fn compile(
     if song.tracks.len() > MAX_TRACKS {
         return Err(CompileError::TooManyTracks);
     }
+    let resumed = if step == 0 {
+        Vec::new()
+    } else {
+        resumed(song, step)
+    };
     let mut known = BTreeMap::new();
     let mut out = Vec::new();
     for _ in 0..2 {
@@ -252,6 +293,7 @@ pub fn compile(
             known,
             found: BTreeMap::new(),
             programs: &mut *programs,
+            resumed: &resumed,
         };
         writer.song(song, step)?;
         (known, out) = (writer.found, writer.out);

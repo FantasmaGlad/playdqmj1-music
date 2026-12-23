@@ -4,6 +4,7 @@ use playdqmj1_audio::prepared::{NOISE_KIND, PSG_KIND};
 use playdqmj1_song::chase::Chase;
 use playdqmj1_song::live::{Voice, VoiceName, VoiceNames};
 use playdqmj1_song::repeat::place_of;
+use playdqmj1_song::resume::keys_at;
 use playdqmj1_song::wire::VoiceReport;
 use playdqmj1_song::{Instruments, Name, Song, Track, Value};
 
@@ -59,21 +60,8 @@ fn tone(instruments: &Instruments, chase: &Chase, program: u16, key: u8) -> Opti
 
 impl Naming<'_> {
     fn sounding(&self, track: &Track, found: &mut Vec<(VoiceName, Tone)>) {
-        let Some(place) = place_of(track, self.step) else {
-            return;
-        };
-        let end = track.first_after(place.at);
-        let mut chase = Chase::default();
-        let mut keys = Vec::new();
-        for event in &track.events[..end] {
-            if let Some(note) = event.note()
-                && place.at - event.at < note.length
-            {
-                let program = fixed(&chase, Name::Program, 0) as u16;
-                keys.push((program, chase.sounding_key(note.key)));
-            }
-            chase.apply(event);
-        }
+        let chase = Chase::of(track, place_of(track, self.step + 1));
+        let keys = keys_at(track, self.step);
         let name = |key| VoiceName {
             track: track.id,
             key,

@@ -14,6 +14,13 @@ pub struct Write {
     pub value: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Heard {
+    pub duty: u8,
+    pub period: u32,
+    pub level: u8,
+}
+
 #[derive(Debug, Default)]
 pub struct Bench {
     driver: Driver,
@@ -54,6 +61,21 @@ impl Bench {
             });
         }
         self
+    }
+
+    pub fn voices(&self) -> Vec<Heard> {
+        let channels = self.driver.registers().channels().iter();
+        let busy = channels.filter(|channel| channel.is_busy());
+        let mut voices: Vec<Heard> = busy
+            .map(|channel| Heard {
+                duty: channel.duty(),
+                period: channel.period(),
+                level: channel.volume() >> channel.divider_shift(),
+            })
+            .filter(|voice| voice.level > 0)
+            .collect();
+        voices.sort_unstable();
+        voices
     }
 
     pub const fn missed_notes(&self) -> u32 {

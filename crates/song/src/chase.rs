@@ -22,7 +22,7 @@ impl Chase {
             }) => chase.follow(&track.events[..end(at)]),
             Some(Place { at, .. }) => {
                 chase.follow(&track.events);
-                chase.follow(&track.events[start..end(at).max(start)]);
+                chase.follow(&track.events[start..end(at)]);
             }
         }
         chase

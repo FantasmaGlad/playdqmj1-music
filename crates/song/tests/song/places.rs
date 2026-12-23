@@ -1,4 +1,4 @@
-use playdqmj1_song::{Bank, Pace, Player, Song, open};
+use playdqmj1_song::{Bank, Pace, Player, Song, Track, open};
 
 use crate::bench::{Bench, Write};
 use crate::{SUMMARY, from_step, opened};
@@ -53,16 +53,18 @@ fn each_step_is_read_at_the_tick_that_the_tempo_gives() -> Result<(), String> {
     };
     assert_eq!((first.loop_start(), first.head.steps), (Some(30), 116));
     assert_eq!((second.loop_start(), second.head.steps), (Some(0), 39));
-    for from in [0, 1, 29, 30, 31, 90, 115, 116, 117, 200, 1_000] {
+    for from in (0..300).chain([1_000]) {
         let mut pace = Pace::new(&song, from);
         let mut expected = Vec::new();
         for track in &song.tracks {
             let (start, end) = (track.loop_start().unwrap_or(0), track.head.steps);
             let turns = 0..60u64;
-            for (event, _) in track.notes() {
+            for (event, note) in track.notes() {
                 let step = |turn| u64::from(event.at) + turn * u64::from(end - start);
                 let turns = turns.clone().filter(|turn| *turn == 0 || event.at >= start);
-                expected.extend(turns.map(step).filter(|step| *step >= from));
+                let is_heard = |step: &u64| *step + u64::from(note.length) > from;
+                let heard = turns.map(step).filter(is_heard);
+                expected.extend(heard.map(|step| step.max(from)));
             }
         }
         expected.sort_unstable();
@@ -78,6 +80,18 @@ fn each_step_is_read_at_the_tick_that_the_tempo_gives() -> Result<(), String> {
     Ok(())
 }
 
+fn held(track: &Track, step: u64) -> usize {
+    let (start, end) = (track.loop_start().unwrap_or(0), track.head.steps);
+    let starts = track.notes().flat_map(|(event, note)| {
+        let turns = (0..40u64).filter(move |turn| *turn == 0 || event.at >= start);
+        turns.map(move |turn| {
+            let at = u64::from(event.at) + turn * u64::from(end - start);
+            (at, at + u64::from(note.length))
+        })
+    });
+    starts.filter(|(at, end)| *at < step && *end > step).count()
+}
+
 #[test]
 fn a_song_played_from_the_middle_keeps_the_settings_before() -> Result<(), String> {
     let song = opened(PIECE).map_err(|err| err.to_string())?;
@@ -86,14 +100,20 @@ fn a_song_played_from_the_middle_keeps_the_settings_before() -> Result<(), Strin
     for from in (1..260).step_by(7).chain([30, 39, 78, 116, 202]) {
         let first = pace.tick_of(from) as u32;
         let found = started(&song, from, 900)?;
-        for duty in [2, 5] {
-            let sounds = |started: &[Started], after: u32| -> Vec<(u32, u32)> {
+        for (track, duty) in song.tracks.iter().zip([2, 5]) {
+            let sounds = |started: &[Started], ticks: core::ops::Range<u32>| {
                 let its = started
                     .iter()
-                    .filter(|s| s.tick >= after && s.sound >> 24 == duty);
-                its.map(|s| (s.sound, s.timer)).collect()
+                    .filter(|s| ticks.contains(&s.tick) && s.sound >> 24 == duty);
+                its.map(|s| (s.sound, s.timer)).collect::<Vec<_>>()
             };
-            let (heard, found) = (sounds(&whole, first + 2), sounds(&found, 0));
+            let (mut resumed, found) = (sounds(&found, 0..3), sounds(&found, 3..900));
+            let heard = sounds(&whole, first + 2..4_000);
+            let (now, heard) = heard.split_at(resumed.len() - held(track, from));
+            for new in now {
+                let known = resumed.iter().position(|its| its == new);
+                resumed.remove(known.ok_or_else(|| format!("{new:?} from {from}"))?);
+            }
             assert!(found.len() > 5, "{from}");
             assert_eq!(found, heard[..found.len()], "from {from}");
         }

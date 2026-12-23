@@ -9,6 +9,7 @@ pub mod live;
 pub mod open;
 pub mod pace;
 pub mod repeat;
+pub mod resume;
 pub mod setting;
 pub mod song;
 pub mod wire;
