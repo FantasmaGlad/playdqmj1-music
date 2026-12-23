@@ -5,7 +5,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 const root = join(import.meta.dirname, "../..");
-const UNSAFE = [/\b(?:inner|outer)HTML\b/, /\bdocument\.write\b/, /\beval\s*\(/, /\bnew\s+Function\b/, /:\s*any\b/];
+const UNSAFE = [
+  /\b(?:inner|outer|insertAdjacent|set)HTML(?:Unsafe)?\b/, /\bdocument\.write(?:ln)?\b/, /\b(?:srcdoc|createContextualFragment|DOMParser|parseHTMLUnsafe)\b/, /javascript:/i,
+  /\beval\s*\(/, /\bnew\s+Function\b/, /:\s*any\b/,
+];
 
 test("no source turns text into markup or code", () => {
   const listed = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "web/*.ts"], { cwd: root, encoding: "utf8" });
