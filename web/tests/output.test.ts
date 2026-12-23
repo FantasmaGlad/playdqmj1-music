@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { MUSIC } from "../music/site.ts";
+import { writeSite } from "../shared/output.ts";
+
+const work = mkdtempSync(join(tmpdir(), "studio-site-"));
+after(() => rmSync(work, { recursive: true, force: true }));
+
+const filesIn = (folder: string): string[] =>
+  readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(folder.length))
+    .map((name) => name.replace(/-[A-Z0-9]{8}\./, "-HASH."))
+    .sort();
+
+function invented(name: string, files: Record<string, string>, entries: readonly string[]) {
+  const folder = join(work, name);
+  mkdirSync(join(folder, "public"), { recursive: true });
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(join(folder, path, ".."), { recursive: true });
+    writeFileSync(join(folder, path), text);
+  }
+  return { ...MUSIC, folder, entries };
+}
+
+test("the published folder holds the site and nothing else", async () => {
+  const output = join(work, "music");
+  mkdirSync(output);
+  writeFileSync(join(output, "old.html"), "");
+  await writeSite(MUSIC, output);
+  const pages = ["/404.html", "/fr/index.html", "/index.html", "/ja/index.html"];
+  const assets = MUSIC.entries.map((entry) => `/assets/${entry.replace(/^.*\//, "").replace(/\.ts$/, ".js").replace(".", "-HASH.")}`);
+  const unchanged = filesIn(join(MUSIC.folder, "public"));
+  assert.deepEqual(filesIn(output), [...pages, ...assets, ...unchanged, "/CNAME", "/robots.txt"].sort());
+  assert.equal(readFileSync(join(output, "CNAME"), "utf8"), "music.dqmj1.wiki\n");
+  assert.equal(readFileSync(join(output, "robots.txt"), "utf8"), "User-agent: *\nAllow: /\n");
+});
+
+test("a script and a module of WebAssembly are published under the hash of their content", async () => {
+  const files = { "main.ts": 'import url from "./engine.wasm";\nconst address: string = url;\nconsole.log(address);\n', "engine.wasm": "one" };
+  const read = async (text: string): Promise<[string, string]> => {
+    const output = join(work, `out-${text}`);
+    await writeSite(invented(`site-${text}`, { ...files, "engine.wasm": text }, ["main.ts"]), output);
+    const page = readFileSync(join(output, "index.html"), "utf8");
+    const url = /<script type="module" src="(\/assets\/main-[A-Z0-9]{8}\.js)">/.exec(page)?.[1] ?? "";
+    const engine = /\/assets\/engine-[A-Z0-9]{8}\.wasm/.exec(readFileSync(join(output, url), "utf8"))?.[0] ?? "";
+    assert.equal(readFileSync(join(output, engine), "utf8"), text);
+    return [url, engine];
+  };
+  const [first, second] = [await read("one"), await read("two")];
+  assert.notEqual(first[0], second[0]);
+  assert.notEqual(first[1], second[1]);
+});
+
+test("a package is not published without its license", async () => {
+  const files = { "main.ts": 'import "packaged";\n', "node_modules/packaged/index.js": "console.log(1);\n" };
+  await assert.rejects(writeSite(invented("packaged", files, ["main.ts"]), join(work, "refused")), /without its license/);
+});
