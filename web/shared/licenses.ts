@@ -77,7 +77,7 @@ ${[...rows, row("Rust standard library", "rust-standard-library")].join("\n")}
 `;
 }
 
-function collect(root: string, output: string): void {
+function collect(root: string, output: string, list: string): void {
   const notices = join(run(root, "rustc", ["--print", "sysroot"]).trim(), "share/doc/rust");
   const crates = linkedCrates(root);
   rmSync(output, { recursive: true, force: true });
@@ -85,8 +85,9 @@ function collect(root: string, output: string): void {
   mkdirSync(join(output, "rust-standard-library"));
   copyFileSync(join(notices, "COPYRIGHT-library.html"), join(output, "rust-standard-library/COPYRIGHT-library.html"));
   writeFileSync(join(output, "index.html"), licensePage(output, crates));
+  writeFileSync(list, crates.map(({ name, version, license }) => `${name}\t${version}\t${license ?? ""}\n`).join(""));
 }
 
-const [root, output] = process.argv.slice(2);
-if (!root || !output) throw new Error("usage: licenses.ts <workspace> <output folder>");
-collect(root, output);
+const [root, output, list] = process.argv.slice(2);
+if (!root || !output || !list) throw new Error("usage: licenses.ts <workspace> <output folder> <list of crates>");
+collect(root, output, list);

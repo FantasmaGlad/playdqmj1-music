@@ -52,7 +52,7 @@ for module in playdqmj1_music_wasm playdqmj1_music_worklet; do
     --enable-reference-types --enable-multivalue "$staged/${module}_bg.wasm" -o "$staged/${module}_bg.wasm"
 done
 "$root/scripts/check-local-paths.sh" "$cargo_home:$sysroot:$root:$tools" "$staged"/*.*
-node "$root/web/shared/licenses.ts" "$root" "$tools/licenses"
+node "$root/web/shared/licenses.ts" "$root" "$tools/licenses" "$staged/crates.tsv"
 
 rm -rf "${music:?}/engine" "${music:?}/public/licenses"
 mv "$staged" "$music/engine"

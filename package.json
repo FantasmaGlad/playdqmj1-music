@@ -5,6 +5,9 @@
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@12.30.1",
+  "config": {
+    "node_version": "24.22.3"
+  },
   "engines": {
     "node": ">=24.0.0"
   },
@@ -13,6 +16,7 @@
     "test": "node --test web/tests/*.test.ts web/music/tests/*.test.ts",
     "test:browser": "playwright test --config web/playwright.config.ts",
     "build": "node web/shared/build.ts",
+    "package": "node web/shared/package.ts",
     "dev": "node --watch web/shared/dev.ts"
   },
   "devDependencies": {
