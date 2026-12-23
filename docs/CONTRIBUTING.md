@@ -12,6 +12,8 @@ cargo clippy -p playdqmj1-music-wasm -p playdqmj1-music-worklet \
   --target wasm32-unknown-unknown --locked -- -D warnings
 cargo test --workspace --exclude playdqmj1-music-wasm --locked
 cargo deny check
+cargo clippy --manifest-path fuzz/Cargo.toml \
+  --all-targets --locked -- -D warnings
 scripts/build-wasm.sh
 pnpm install --frozen-lockfile
 pnpm run typecheck
