@@ -76,6 +76,7 @@ export const fr: Text = {
     out_of_range: "Cette valeur est hors limites.", invalid_file: "Ce fichier ne peut pas être lu.", busy: "Une autre tâche est en cours.", unsupported: "La console ne sait pas le faire.", other: "Cela n’a pas marché : {cause}",
   },
   cursor: { empty: "{key}, mesure {bar}, temps {beat}", note: "{key}, mesure {bar}, temps {beat} : note", selected: "Notes choisies : {count}" },
+  coming: "Pas encore là : fichiers et claviers MIDI, écrans tactiles, format de fichier de la console, FLAC, Opus et MP3.",
   icons: "Icônes : Phosphor 2.1.1, licence MIT",
   keys: { Space: "Espace", Enter: "Entrée", Escape: "Échap", Shift: "Maj", Delete: "Suppr", Backspace: "Retour arrière", Up: "Haut", Down: "Bas", Left: "Gauche", Right: "Droite", PageUp: "Page haut", PageDown: "Page bas", Home: "Début", End: "Fin" },
   help: {

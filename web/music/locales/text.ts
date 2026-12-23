@@ -36,6 +36,7 @@ export type Text = {
   engine_failed: string;
   errors: Record<Reason | "other", string>;
   cursor: { empty: string; note: string; selected: string };
+  coming: string;
   icons: string;
   keys: Readonly<Record<string, string>>;
   help: { title: string; mouse: string; keyboard: string; piano: string; positions: string; gestures: Shortcut[]; keys: Record<HelpKey, string> };
