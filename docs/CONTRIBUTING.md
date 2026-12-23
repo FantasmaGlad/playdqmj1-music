@@ -26,6 +26,8 @@ pnpm exec playwright install chromium firefox
 pnpm run test:browser
 ```
 
+`scripts/build-wasm.sh` runs on Linux x86_64, with `curl` and the `strings` of binutils. With a European ROM of your own, `PLAYDQMJ1_ROM_EUR=/roms/game.nds cargo test --workspace --exclude playdqmj1-music-wasm --locked -- --include-ignored` runs the remaining tests. The path is absolute.
+
 ## Game data
 
 The ROM comes from the visitor and stays in the browser: no page sends it, or a part of it, to a server. No byte of the ROM, text, image or sound of the game enters this repository, apart from the cover art of the readme. A test builds the bytes it reads.
