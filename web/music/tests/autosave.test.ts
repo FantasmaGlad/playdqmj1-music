@@ -118,6 +118,11 @@ test("a song changed while its store answers is not replaced", async () => {
   await rename(made, "Quick");
   await resumed;
   assert.deepEqual([made.model.song?.title, kept(made)], ["Quick", ["Old ready"]]);
+  const tab = browser.tab();
+  await made.api.request({ method: "file.save", params: { kind: "project" } });
+  const late: Bench = await bench({ ...tab, store: { ...tab.store, read: async (id) => { await rename(late, "Late"); return tab.store.read(id); } } });
+  await late.autosave.resume();
+  assert.deepEqual([late.model.song?.title, kept(late)], ["Late", ["Old ready"]]);
 });
 
 test("two tabs never write over each other", async () => {

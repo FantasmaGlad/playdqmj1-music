@@ -19,6 +19,16 @@ test("a song comes back after a reload, and in the next visit", async ({ studio,
   expect(await next.title()).toBe("MINE");
   await expect(next.kept).toBeHidden();
   await next.stores("MINE");
+  const unsaved = async (): Promise<boolean[]> => (await next.stored()).map((song) => song.unsaved);
+  await next.rename("MINE");
+  await next.quit();
+  expect(await unsaved()).toEqual([true]);
+  await next.open();
+  await next.request("view.set", { tool: "select" });
+  await next.page.waitForTimeout(1_500);
+  expect(await unsaved()).toEqual([true]);
+  await next.request("file.save", { kind: "project" });
+  await expect.poll(unsaved).toEqual([false]);
 });
 
 test("a page that waits for the ROM and closes leaves the song alone", async ({ studio, tab }) => {
@@ -80,6 +90,14 @@ test("each tab finds its own song after a reload", async ({ studio, tab }) => {
   await Promise.all([studio.page.reload(), second.page.reload()]);
   await Promise.all([studio.ready(), second.ready()]);
   expect([await studio.title(), await second.title()]).toEqual(["FIRST", "SECOND"]);
+  await second.page.waitForTimeout(1_500);
+  await second.rename("SECOND, LAST CHANGED");
+  await second.stores("FIRST", "SECOND, LAST CHANGED");
+  await second.page.close();
+  await studio.page.reload();
+  await studio.ready();
+  expect(await studio.title()).toBe("FIRST");
+  await expect(studio.kept).toContainText("“SECOND, LAST CHANGED”");
 });
 
 test("a change made just before leaving is kept", async ({ studio, tab }) => {
@@ -92,8 +110,15 @@ test("a change made just before leaving is kept", async ({ studio, tab }) => {
   await studio.rename("THREE");
   await studio.page.close({ runBeforeUnload: true });
   const next = await tab();
+  await next.page.addInitScript(() => window.addEventListener("beforeunload", (event) => event.stopImmediatePropagation(), { capture: true }));
   await next.open();
   expect(await next.title()).toBe("THREE");
+  await next.page.waitForTimeout(1_500);
+  await next.rename("FOUR");
+  await next.page.waitForTimeout(100);
+  await next.quit();
+  await next.page.waitForTimeout(300);
+  await next.stores("FOUR");
 });
 
 test("a song that cannot be read is left whole, saved as a file, and deleted only when asked", async ({ studio }) => {

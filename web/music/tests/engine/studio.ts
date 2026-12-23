@@ -1,4 +1,5 @@
 import type { Bank, Budget, ExportStatus, Note, Setting, Song, Track, Transport } from "../../src/engine/contract.ts";
+import { faultOfParams, faultOfResult } from "./contract.ts";
 import type { FakeSong, FakeTrack } from "./songs.ts";
 import { GAME_SONGS, gameSong } from "./songs.ts";
 
@@ -60,8 +61,16 @@ export class Studio {
     this.calls.push(method);
     const run = this.methods[method];
     if (!run) return JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32601, message: `no method ${method}` } });
+    const fault = faultOfParams(method, params);
+    if (fault) {
+      const error = fault.kind === "range" ? { code: -32000, message: fault.message, data: { reason: "out_of_range" } } : { code: -32602, message: fault.message };
+      return JSON.stringify({ jsonrpc: "2.0", id, error });
+    }
     try {
-      return JSON.stringify({ jsonrpc: "2.0", id, result: run(params) });
+      const result = run(params);
+      const wrong = faultOfResult(method, result);
+      if (wrong) throw new Error(`the false engine answers ${method} out of its contract: ${wrong.message}`);
+      return JSON.stringify({ jsonrpc: "2.0", id, result });
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
       return JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32000, message: error.message, data: { reason: error.reason } } });
@@ -103,18 +112,18 @@ export class Studio {
 
   private nextId = (): number => ++this.lastId;
   private steps = (): number => Math.max(0, ...this.song.tracks.map(({ steps }) => steps));
-  private status = (): unknown => ({ loaded: this.rom, region: this.rom ? "eur" : null, game_code: this.rom ? "AJRP" : null, songs: this.rom ? GAME_SONGS.length : 0 });
+  private status = (): unknown => ({ loaded: this.rom, region: this.rom ? "EUR" : null, game_code: this.rom ? "AJRP" : null, songs: this.rom ? GAME_SONGS.length : 0 });
 
-  private changed<T>(result: T): T {
+  private changed<T>(change: () => T): T {
     this.revision += 1;
     this.notify("song.changed");
-    return result;
+    return change();
   }
 
   private edit<T>(change: () => T): T {
     this.past.push(structuredClone(this.song));
     this.future = [];
-    return this.changed(change());
+    return this.changed(change);
   }
 
   private replace(song: FakeSong): Song {
@@ -123,7 +132,7 @@ export class Studio {
     this.future = [];
     this.transport = { ...this.transport, state: "stopped", at: 0 };
     this.notify("transport.changed");
-    return this.changed(this.current());
+    return this.changed(() => this.current());
   }
 
   private shown({ list, ...track }: FakeTrack): Track {
@@ -166,7 +175,7 @@ export class Studio {
     if (song) {
       to.push(this.song);
       this.song = song;
-      this.changed(null);
+      this.changed(() => undefined);
     }
     return { revision: this.revision, can_undo: this.past.length > 0, can_redo: this.future.length > 0 };
   }
@@ -205,12 +214,14 @@ export class Studio {
 
   private trackMethods(): Record<string, Method> {
     return {
-      "track.add": ({ name, program }) => this.edit(() => {
+      "track.add": ({ name, program }) => {
         if (this.song.tracks.length === 16) throw new Refusal("out_of_range");
-        const track = { id: this.nextId(), name, program, muted: false, solo: false, steps: DEFAULT_STEPS, loop_start: null, settings: [], list: [] };
-        this.song.tracks.push(track);
-        return this.shown(track);
-      }),
+        return this.edit(() => {
+          const track = { id: this.nextId(), name, program, muted: false, solo: false, steps: DEFAULT_STEPS, loop_start: null, settings: [], list: [] };
+          this.song.tracks.push(track);
+          return this.shown(track);
+        });
+      },
       "track.update": ({ track: id, ...change }) => {
         const track = this.track(id);
         return this.edit(() => this.shown(Object.assign(this.track(track.id), change)));
@@ -219,7 +230,7 @@ export class Studio {
         const removed = this.track(id);
         return this.edit(() => {
           this.song.tracks = this.song.tracks.filter((track) => track !== removed);
-          return { revision: this.revision + 1 };
+          return { revision: this.revision };
         });
       },
     };
@@ -254,7 +265,7 @@ export class Studio {
         return this.edit(() => {
           const target = this.track(id);
           target.list = target.list.filter((note) => !ids.includes(note.id));
-          return { revision: this.revision + 1 };
+          return { revision: this.revision };
         });
       },
       "setting.set": ({ track: id, ...setting }) => {
@@ -271,7 +282,7 @@ export class Studio {
         return this.edit(() => {
           const target = this.track(id);
           target.settings = target.settings.filter((setting) => !ids.includes(setting.id));
-          return { revision: this.revision + 1 };
+          return { revision: this.revision };
         });
       },
     };

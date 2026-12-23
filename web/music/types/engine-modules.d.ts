@@ -1,5 +1,6 @@
 declare module "playdqmj1-music-wasm" {
   export class AudioMessage {
+    private constructor();
     free(): void;
     tag(): number;
     take_payload(): Uint8Array;

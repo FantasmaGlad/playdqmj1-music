@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
+import music from "../../../crates/control/schema/music-v1.json" with { type: "json" };
 import { LANGUAGES } from "../../shared/languages.ts";
 import { HELP_KEYS } from "../locales/text.ts";
 import { MUSIC } from "../site.ts";
@@ -247,8 +246,8 @@ test("an answer without a song to open changes nothing", async () => {
 
 test("the ranges that the lane shows are values that the engine takes", () => {
   type Limits = { name: { const: string }; value?: { minimum: number; maximum: number } };
-  const schema = JSON.parse(readFileSync(join(import.meta.dirname, "../../../crates/control/schema/music-v1.json"), "utf8")) as { methods: { name: string; params: { oneOf: { properties: Limits }[] } }[] };
-  const set = schema.methods.find(({ name }) => name === "setting.set")?.params.oneOf ?? [];
+  const methods = music.methods as unknown as { name: string; params: { oneOf: { properties: Limits }[] } }[];
+  const set = methods.find(({ name }) => name === "setting.set")?.params.oneOf ?? [];
   const limits = new Map(set.flatMap(({ properties: { name, value } }) => (value ? [[name.const, value] as const] : [])));
   assert.deepEqual([...limits.keys()].sort(), [...SETTING_NAMES].sort());
   for (const [name, [low, high]] of Object.entries(SHOWN_RANGES)) {

@@ -4,6 +4,7 @@ import type { Api } from "../src/api.ts";
 import { pageApi } from "../src/api.ts";
 import { Autosave, OPENINGS } from "../src/autosave.ts";
 import type { Call } from "../src/engine/contract.ts";
+import type { Engine } from "../src/engine/session.ts";
 import { Session } from "../src/engine/session.ts";
 import type { FileSystem } from "../src/files.ts";
 import { Files } from "../src/files.ts";
@@ -18,7 +19,6 @@ import { Studio } from "./engine/studio.ts";
 export const ROM = Uint8Array.from("FAKE ROM", (char) => char.charCodeAt(0));
 
 export type Bench = {
-  readonly studio: Studio;
   readonly session: Session;
   readonly model: Model;
   readonly api: Api;
@@ -30,13 +30,12 @@ export type Bench = {
   readonly autosave: Autosave;
 };
 
-export async function bench(tab = new FakeBrowser().tab()): Promise<Bench> {
+export async function bench(tab = new FakeBrowser().tab(), engine: Engine = new Studio()): Promise<Bench> {
   const calls: Call[] = [];
   const chosen: string[] = [];
   const downloads: Bench["downloads"] = [];
   const kept: Blob[] = [];
-  const studio = new Studio();
-  const session = new Session(studio, () => undefined);
+  const session = new Session(engine, () => undefined);
   const model = new Model(session, new Frame(() => undefined));
   const system: FileSystem = { choose: (kind) => chosen.push(kind), download: (name, blob) => downloads.push({ name, blob }) };
   const files = new Files(session, model, system);
@@ -68,7 +67,7 @@ export async function bench(tab = new FakeBrowser().tab()): Promise<Bench> {
   for (const call of newSong(context)) session.request(call);
   model.savedRevision = model.song?.revision ?? null;
   autosave.begin();
-  return { studio, session, model, api, context, calls, chosen, downloads, kept, autosave };
+  return { session, model, api, context, calls, chosen, downloads, kept, autosave };
 }
 
 export async function gameBench(song = 1): Promise<Bench> {
