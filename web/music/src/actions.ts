@@ -114,10 +114,11 @@ export async function walkNotes({ api, model }: Context, forward: boolean, exten
   const { track, view } = model;
   if (!track) return nothing();
   const notes = model.notesOf(track.id);
-  const chosen = notes.flatMap(({ id }, index) => (view.selection.includes(id) ? [index] : []));
+  const selected = new Set(view.selection);
+  const chosen = notes.flatMap(({ id }, index) => (selected.has(id) ? [index] : []));
   const fromCursor = notes.findIndex(({ at }) => at >= view.cursor_at);
   const start = fromCursor < 0 ? notes.length : fromCursor;
-  const next = forward ? (chosen.length > 0 ? Math.max(...chosen) + 1 : start) : (chosen.length > 0 ? Math.min(...chosen) : start) - 1;
+  const next = forward ? (chosen.length > 0 ? (chosen.at(-1) ?? 0) + 1 : start) : (chosen[0] ?? start) - 1;
   const note = notes[next];
   if (!note) return nothing();
   return setView({ api }, { selection: extend ? [...view.selection, note.id] : [note.id], cursor_at: note.at, cursor_key: note.key });

@@ -1,6 +1,6 @@
 export type SettingRange = readonly [min: number, max: number];
 
-export const SETTING_RANGES = {
+export const SHOWN_RANGES = {
   volume: [0, 127],
   expression: [0, 127],
   pan: [0, 127],
@@ -27,5 +27,5 @@ export const SETTING_RANGES = {
   player_volume: [0, 127],
 } as const satisfies Record<string, SettingRange>;
 
-export type SettingName = keyof typeof SETTING_RANGES;
-export const SETTING_NAMES = Object.keys(SETTING_RANGES) as SettingName[];
+export type SettingName = keyof typeof SHOWN_RANGES;
+export const SETTING_NAMES = Object.keys(SHOWN_RANGES) as SettingName[];

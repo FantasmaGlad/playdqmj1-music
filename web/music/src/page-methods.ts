@@ -6,6 +6,7 @@ import type { Session } from "./engine/session.ts";
 import type { Files } from "./files.ts";
 import type { RomLoader } from "./rom/loader.ts";
 import type { Model } from "./view/model.ts";
+import type { View } from "./view/view.ts";
 import { checkedView, MAX_STEP, VIEW_RULES } from "./view/view.ts";
 
 const NOTHING = { type: "object", properties: {}, additionalProperties: false };
@@ -26,20 +27,25 @@ const invalid = (message: string): RequestError => new RequestError(-32602, mess
 type Projects = Pick<Autosave, "refresh" | "open" | "file" | "remove">;
 export type PageParts = { model: Model; session: Session; files: Files; roms: RomLoader; projects: Projects };
 
+const viewOf = ({ view }: Model): View => ({ ...view, selection: [...view.selection] });
+
 const viewMethods = (model: Model): PageMethods => ({
   "view.get": {
     help: "What the page shows: the track, the tool, the scroll, the selection.",
     params: NOTHING,
     result: VIEW,
     example: {},
-    run: () => model.view,
+    run: () => viewOf(model),
   },
   "view.set": {
     help: "Change what the page shows. A field left out keeps its value.",
     params: VIEW,
     result: VIEW,
     example: { tool: "select", left: 0 },
-    run: (params) => model.setView(checkedView(params)),
+    run: (params) => {
+      model.setView(checkedView(params));
+      return viewOf(model);
+    },
   },
 });
 
@@ -52,7 +58,7 @@ const clipboardMethods = (model: Model, session: Session): PageMethods => ({
     run: (): readonly Note[] => {
       const notes = model.selectedNotes();
       if (notes.length > 0) model.clipboard = notes;
-      return notes;
+      return structuredClone(notes);
     },
   },
   "clipboard.paste": {
@@ -78,7 +84,7 @@ const romMethods = (roms: RomLoader): PageMethods => ({
     help: "Open a ROM from a File, a Blob or an ArrayBuffer. It is kept in this browser and never sent.",
     params: { type: "object", properties: { file: { description: "A File, a Blob or an ArrayBuffer" } }, required: ["file"], additionalProperties: false },
     result: ROM,
-    example: {},
+    example: { file: new Blob(["the bytes of a ROM"]) },
     run: ({ file }) => {
       if (!(file instanceof Blob) && !(file instanceof ArrayBuffer)) throw invalid("file is a File, a Blob or an ArrayBuffer");
       return roms.open(file instanceof Blob ? file : new Blob([file]));

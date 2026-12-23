@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RequestError } from "../src/engine/contract.ts";
 import type { MethodHelp } from "../src/engine/contract.ts";
+import { pageMethods } from "../src/page-methods.ts";
 import { fileName } from "../src/files.ts";
 import { pianoKey } from "../src/shortcuts.ts";
 import { TEXTS } from "../locales/index.ts";
+import type { View } from "../src/view/view.ts";
+import { MAX_STEP } from "../src/view/view.ts";
 import { keyName, positionText, timeText } from "../src/view/time.ts";
 import { bench, gameBench, ROM } from "./bench.ts";
 
@@ -36,6 +39,36 @@ test("the view refuses an unknown field and a value out of range", async () => {
   assert.equal(model.view, before);
 });
 
+test("a program holds copies: what it changes in them changes nothing in the page", async () => {
+  const { api, model } = await gameBench();
+  const notes = model.notesOf(model.track?.id ?? -1);
+  const selection = notes.slice(0, 2).map(({ id }) => id);
+  const kept = [...selection];
+  const answers = [await api.request<View>({ method: "view.set", params: { selection } }), await api.request<View>({ method: "view.get" })];
+  selection.push(-1);
+  for (const view of answers) {
+    Object.assign(view, { tool: "bogus", left: -5 });
+    (view.selection as number[]).push(-1);
+  }
+  assert.deepEqual([model.view.tool, model.view.left, model.view.selection], ["draw", 0, kept]);
+  const [copied] = await api.request<{ key: number }[]>({ method: "clipboard.copy" });
+  const key = notes[0]?.key;
+  Object.assign(copied ?? {}, { key: -1 });
+  assert.deepEqual([model.clipboard[0]?.key, model.notesOf(model.track?.id ?? -1)[0]?.key], [key, key]);
+});
+
+test("the examples of the page are parameters that it takes", async () => {
+  const { api, context } = await gameBench();
+  const own = Object.entries(pageMethods({} as never));
+  assert.ok(own.length > 10);
+  for (const [method, { example }] of own) {
+    if (method === "file.choose") continue;
+    const answer = await context.api.request({ method, params: example }).catch((error: unknown) => error);
+    if (answer instanceof RequestError) assert.ok(["invalid_file", "unknown_song"].includes(answer.reason ?? ""), `${method}: ${answer.message}`);
+  }
+  assert.ok((await api.describe()).length > own.length);
+});
+
 test("copied notes are added at the asked step, with their distances", async () => {
   const { api, model } = await gameBench();
   const track = model.track?.id ?? -1;
@@ -45,7 +78,7 @@ test("copied notes are added at the asked step, with their distances", async () 
   await api.request({ method: "clipboard.paste", params: { at: 1_000 } });
   const start = chosen[0]?.at ?? 0;
   assert.deepEqual(model.selectedNotes().map(({ at, key }) => [at, key]), chosen.map(({ at, key }) => [at - start + 1_000, key]));
-  await assert.rejects(api.request({ method: "clipboard.paste", params: { at: -1 } }), refused("out_of_range"));
+  for (const at of [-1, MAX_STEP + 1, 0.5, "0"]) await assert.rejects(api.request({ method: "clipboard.paste", params: { at } }), refused("out_of_range"));
 });
 
 test("the ROM opens, is kept, and leaves the browser when asked", async () => {
@@ -105,6 +138,17 @@ test("a listener hears the changes until it is removed", async () => {
   assert.equal(heard, 1);
 });
 
+test("a listener that fails stops neither the command nor the others", async (context) => {
+  const { api, model } = await bench();
+  const logged = context.mock.method(console, "error", () => undefined);
+  let heard = 0;
+  api.on("song.changed", () => { throw new Error("a fault of the program"); });
+  api.on("song.changed", () => { heard += 1; });
+  await api.request({ method: "song.rename", params: { title: "Mine" } });
+  assert.deepEqual([model.song?.title, heard, logged.mock.callCount()], ["Mine", 1, 1]);
+  assert.throws(() => api.on("song.changed", null as never), refused(null));
+});
+
 test("texts for a person", () => {
   assert.equal(keyName(60, TEXTS.en.notes), "C4");
   assert.equal(positionText(48 * 5 + 7, 4), "2.2.07");
@@ -113,6 +157,8 @@ test("texts for a person", () => {
   assert.equal(pianoKey("Quote", 9), null);
   assert.equal(fileName("..."), "song");
   assert.equal(fileName("a".repeat(100)).length, 64);
+  assert.equal(fileName(`${"a".repeat(63)}\u{1f3b5}`), "a".repeat(63));
+  assert.equal(fileName(`${"a".repeat(62)}\u{1f3b5}`), `${"a".repeat(62)}\u{1f3b5}`);
 });
 
 function shape(value: unknown): unknown {

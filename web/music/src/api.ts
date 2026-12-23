@@ -44,7 +44,16 @@ export function pageApi(session: Session, methods: PageMethods, events: ApiEvent
       const page = Object.entries(methods).map(([name, { help, params, result, example }]) => ({ name, help, params, result, example }));
       return [...engine, ...page];
     },
-    on: (name: string, listener: (params: unknown) => void) => session.on(name, listener),
+    on: (name: string, listener: (params: unknown) => void) => {
+      if (typeof listener !== "function") throw new RequestError(-32602, "a listener is a function", null);
+      return session.on(name, (params) => {
+        try {
+          listener(structuredClone(params));
+        } catch (error) {
+          console.error(error);
+        }
+      });
+    },
     loadRom: (file: Blob | ArrayBuffer) => request({ method: "rom.load", params: { file } }),
     takeExport: () => request<Blob | null>({ method: "export.take" }),
   });

@@ -133,6 +133,26 @@ test("a drag in the lanes writes one strength and one value", async () => {
   assert.deepEqual(made.calls.at(-1)?.params, { track: made.model.track?.id, at: 96, name: "volume", value: 0 });
 });
 
+test("the strengths of a selection change together and stop at their ends", async () => {
+  const made = handed(await gameBench());
+  const lane = { ...made.hands, height: () => 60, show: () => undefined };
+  const track = made.model.track?.id ?? -1;
+  const [soft, loud] = made.model.notesOf(track);
+  assert.ok(soft && loud);
+  await made.api.request({ method: "note.update", params: { track, notes: [{ id: soft.id, velocity: 20 }, { id: loud.id, velocity: 120 }] } });
+  await made.api.request({ method: "view.set", params: { selection: [soft.id, loud.id] } });
+  const strengths = (): number[] => made.model.selectedNotes().map(({ velocity }) => velocity);
+  const bar = { x: xOf(made.model.view, soft.at) + 2, y: 30, button: 0, shift: false, alt: false };
+  drag(startOnVelocity(lane, bar), bar);
+  await made.settle();
+  const [middle = 0, highest] = strengths();
+  assert.ok(middle > 20 && middle < 127);
+  assert.equal(highest, 127);
+  drag(startOnVelocity(lane, bar), { ...bar, y: 60 });
+  await made.settle();
+  assert.deepEqual(strengths()[0], 1);
+});
+
 test("the wheel scrolls, and zooms around the pointer", async () => {
   const made = await gameBench();
   const wheel = { deltaX: 0, deltaY: 100, deltaMode: 0, ctrlKey: false, shiftKey: false, altKey: false };

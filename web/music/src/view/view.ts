@@ -144,5 +144,6 @@ export function checkedView(params: Record<string, unknown>): Partial<View> {
     if (!Object.hasOwn(VIEW_RULES, name)) throw new RequestError(-32602, `${name} is not a field of the view`, "unsupported");
     if (!accepts(VIEW_RULES[name as keyof View], value)) throw new RequestError(-32602, `${name} is out of range`, "out_of_range");
   }
-  return params as Partial<View>;
+  const view = params as Partial<View>;
+  return view.selection ? { ...view, selection: [...view.selection] } : { ...view };
 }

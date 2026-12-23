@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { LANGUAGES } from "../../shared/languages.ts";
 import { HELP_KEYS } from "../locales/text.ts";
 import { MUSIC } from "../site.ts";
 import type { ActionName } from "../src/actions.ts";
-import { ACTIONS } from "../src/actions.ts";
+import { ACTIONS, walkNotes } from "../src/actions.ts";
+import { SETTING_NAMES, SHOWN_RANGES } from "../src/engine/settings.ts";
 import type { FieldName } from "../src/fields.ts";
 import { FIELDS } from "../src/fields.ts";
 import type { Press } from "../src/shortcuts.ts";
@@ -232,4 +235,39 @@ test("a song with changes is not replaced before the answer", async () => {
   await ACTIONS.replace.run(made.context);
   assert.equal(made.model.song?.title, "LARGE_TUNE");
   assert.equal(made.model.view.dialog, "none");
+  assert.equal(made.model.unsaved, false);
+});
+
+test("an answer without a song to open changes nothing", async () => {
+  const made = await gameBench();
+  await made.api.request({ method: "song.rename", params: { title: "Mine" } });
+  await ACTIONS.replace.run(made.context);
+  assert.deepEqual([made.model.song?.title, made.model.unsaved], ["Mine", true]);
+});
+
+test("the ranges that the lane shows are values that the engine takes", () => {
+  type Limits = { name: { const: string }; value?: { minimum: number; maximum: number } };
+  const schema = JSON.parse(readFileSync(join(import.meta.dirname, "../../../crates/control/schema/music-v1.json"), "utf8")) as { methods: { name: string; params: { oneOf: { properties: Limits }[] } }[] };
+  const set = schema.methods.find(({ name }) => name === "setting.set")?.params.oneOf ?? [];
+  const limits = new Map(set.flatMap(({ properties: { name, value } }) => (value ? [[name.const, value] as const] : [])));
+  assert.deepEqual([...limits.keys()].sort(), [...SETTING_NAMES].sort());
+  for (const [name, [low, high]] of Object.entries(SHOWN_RANGES)) {
+    const { minimum, maximum } = limits.get(name) ?? assert.fail(name);
+    assert.ok(minimum <= low && low < high && high <= maximum, name);
+  }
+  const [slowest, fastest] = SHOWN_RANGES.tempo;
+  assert.ok(slowest <= 20 && fastest >= 300);
+});
+
+test("walking through a large selection stays quick", async () => {
+  const made = await gameBench(2);
+  const track = firstTrack(made);
+  const notes = Array.from({ length: 60_000 }, (_, index) => ({ at: index, key: 60, velocity: 90, length: 1 }));
+  await made.api.request({ method: "note.add", params: { track, notes } });
+  const all = made.model.notesOf(track).map(({ id }) => id);
+  let read = 0;
+  made.model.view = { ...made.model.view, selection: new Proxy(all.slice(0, -1), { get: (target, name) => { read += 1; return Reflect.get(target, name) as unknown; } }) };
+  await walkNotes(made.context, true, false);
+  assert.deepEqual(made.model.view.selection, all.slice(-1));
+  assert.ok(read < 4 * all.length, String(read));
 });

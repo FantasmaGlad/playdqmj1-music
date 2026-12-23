@@ -8,7 +8,7 @@ export type FileSystem = { choose(kind: FileKind): void; download(name: string, 
 const LONGEST_NAME = 64;
 
 export function fileName(title: string): string {
-  const name = title.normalize("NFC").replace(/[\s\p{Cc}\p{Cf}<>:"/\\|?*]+/gu, " ").trim().slice(0, LONGEST_NAME).replace(/[. ]+$/, "");
+  const name = title.normalize("NFC").replace(/[\s\p{Cc}\p{Cf}<>:"/\\|?*]+/gu, " ").trim().slice(0, LONGEST_NAME).replace(/[\ud800-\udbff]$/, "").replace(/[. ]+$/, "");
   return name === "" ? "song" : name;
 }
 

@@ -8,7 +8,7 @@ import type { Palette } from "./draw/palette.ts";
 import { trackColor } from "./draw/palette.ts";
 import { onResize, Surface } from "./draw/surface.ts";
 import type { Note, Setting, Track } from "./engine/contract.ts";
-import { SETTING_RANGES } from "./engine/settings.ts";
+import { SHOWN_RANGES } from "./engine/settings.ts";
 import { find } from "./ui/dom.ts";
 import type { Frame } from "./view/frame.ts";
 import { scrollLimits, xOf } from "./view/geometry.ts";
@@ -77,7 +77,7 @@ export class Stage {
     const focused = document.activeElement === surfaces["note-grid"].canvas;
     drawGrid(surfaces["note-grid"], palette, { view, track, notes, longest, lost, lostColor: model.losesMore ? palette.alert : palette.muted, draft, color, focused });
     drawVelocities(surfaces["velocity-lane"], palette, view, this.drafted(notes), color);
-    drawSettings(surfaces["setting-lane"], palette, view, this.shownSettings(track), SETTING_RANGES[view.setting], color, track?.steps ?? 0);
+    drawSettings(surfaces["setting-lane"], palette, view, this.shownSettings(track), SHOWN_RANGES[view.setting], color, track?.steps ?? 0);
     drawRuler(surfaces.ruler, palette, view);
   }
 

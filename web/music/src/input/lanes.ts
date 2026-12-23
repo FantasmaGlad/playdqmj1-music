@@ -2,7 +2,7 @@ import type { Context } from "../actions.ts";
 import { setView } from "../actions.ts";
 import { levelOf, POINT_RADIUS, valueAt, VELOCITY_RANGE } from "../draw/lanes.ts";
 import type { Note, Setting } from "../engine/contract.ts";
-import { SETTING_RANGES } from "../engine/settings.ts";
+import { SHOWN_RANGES } from "../engine/settings.ts";
 import { atOf, xOf } from "../view/geometry.ts";
 import { NO_DRAFT } from "../view/model.ts";
 import { snapDown } from "../view/time.ts";
@@ -17,11 +17,11 @@ export type LaneHands = {
 
 const REACH = 9;
 
-function nearest(notes: readonly Note[], x: number, position: (note: Note) => number, selection: readonly number[]): Note | null {
+function nearest(notes: readonly Note[], x: number, position: (note: Note) => number, selection: ReadonlySet<number>): Note | null {
   let found: Note | null = null;
   let distance = REACH;
   for (const note of notes) {
-    const away = Math.abs(position(note) - x) - (selection.includes(note.id) ? 0.5 : 0);
+    const away = Math.abs(position(note) - x) - (selection.has(note.id) ? 0.5 : 0);
     if (away < distance) [found, distance] = [note, away];
   }
   return found;
@@ -31,7 +31,7 @@ export function startOnVelocity({ context, run, height }: LaneHands, start: Poin
   const { api, model } = context;
   const { track, view } = model;
   if (!track || start.button !== 0) return null;
-  const note = nearest(model.notesOf(track.id), start.x, ({ at }) => xOf(view, at) + 2, view.selection);
+  const note = nearest(model.notesOf(track.id), start.x, ({ at }) => xOf(view, at) + 2, new Set(view.selection));
   if (!note) return null;
   if (!view.selection.includes(note.id)) run(setView(context, { selection: [note.id] }));
   const notes = model.selectedNotes();
@@ -58,7 +58,7 @@ export function startOnSetting({ context, run, height, show }: LaneHands, start:
   const { api, model } = context;
   const { track, view } = model;
   if (!track) return null;
-  const range = SETTING_RANGES[view.setting];
+  const range = SHOWN_RANGES[view.setting];
   const points = track.settings.filter(({ name }) => name === view.setting);
   const near = points.find(({ at }) => Math.abs(xOf(view, at) - start.x) <= REACH);
   if (start.button === 2 || view.tool === "erase") {
