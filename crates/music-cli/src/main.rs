@@ -7,8 +7,8 @@ use serde_json::Value;
 
 const USAGE: &str = "usage: playdqmj1-music [--rom <file>] [--export <file.wav>]
 
-Reads one JSON-RPC 2.0 request per line on the standard input and writes one
-response per line on the standard output. --export runs the export that the
+Reads one JSON-RPC 2.0 request per line on the standard input and writes the
+response to each request that has an id, one per line, on the standard output. --export runs the export that the
 requests started and writes the sound to a file.";
 const LONGEST_LINE: u64 = MAX_REQUEST as u64 + 1;
 
@@ -44,26 +44,38 @@ fn attach(session: &mut Session, path: &PathBuf) -> Result<(), String> {
     refusal(&session.attach_rom(&bytes)).map_or(Ok(()), Err)
 }
 
+fn next_line(input: &mut impl BufRead) -> std::io::Result<Option<Vec<u8>>> {
+    let mut line = Vec::new();
+    if input
+        .by_ref()
+        .take(LONGEST_LINE)
+        .read_until(b'\n', &mut line)?
+        == 0
+    {
+        return Ok(None);
+    }
+    if line.last() == Some(&b'\n') {
+        line.pop();
+    } else if line.len() > MAX_REQUEST {
+        input.skip_until(b'\n')?;
+    }
+    Ok(Some(line))
+}
+
 fn answer_all(session: &mut Session) -> Result<(), String> {
     let mut input = std::io::stdin().lock();
     let mut output = std::io::stdout().lock();
-    loop {
-        let mut line = String::new();
-        let read = input.by_ref().take(LONGEST_LINE).read_line(&mut line);
-        if read.map_err(|err| err.to_string())? == 0 {
-            return Ok(());
-        }
-        if line.len() > MAX_REQUEST && !line.ends_with('\n') {
-            input.skip_until(b'\n').map_err(|err| err.to_string())?;
-        }
-        if line.trim().is_empty() && line.len() <= MAX_REQUEST {
+    while let Some(line) = next_line(&mut input).map_err(|err| err.to_string())? {
+        if line.trim_ascii().is_empty() && line.len() <= MAX_REQUEST {
             continue;
         }
-        let answer = session.request(line.trim_end_matches('\n'));
-        writeln!(output, "{answer}").map_err(|err| err.to_string())?;
+        if let Some(answer) = session.answer(&line) {
+            writeln!(output, "{answer}").map_err(|err| err.to_string())?;
+        }
         while session.take_audio().is_some() {}
         while session.take_event().is_some() {}
     }
+    Ok(())
 }
 
 fn export(session: &mut Session, path: &PathBuf) -> Result<(), String> {
@@ -81,7 +93,10 @@ fn export(session: &mut Session, path: &PathBuf) -> Result<(), String> {
             .as_ref()
             .and_then(|a| a.get("result")?.get("state")?.as_str());
         if state != Some("running") {
-            return Err(String::from("no request started an export"));
+            let refused = session
+                .refused_export()
+                .unwrap_or("no request started an export");
+            return Err(refused.to_owned());
         }
     }
 }

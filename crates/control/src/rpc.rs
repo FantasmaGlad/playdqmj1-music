@@ -3,6 +3,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::fault::Fault;
+use crate::methods::present;
 
 pub const MAX_REQUEST: usize = 48 << 20;
 const MOST_VALUES: usize = 8 * MAX_EVENTS;
@@ -16,8 +17,8 @@ const REFUSED: i32 = -32_000;
 #[derive(Debug, Deserialize)]
 struct Request {
     jsonrpc: String,
-    #[serde(default)]
-    id: Value,
+    #[serde(default, deserialize_with = "present")]
+    id: Option<Value>,
     method: String,
     #[serde(default = "no_parameters")]
     params: Value,
@@ -29,7 +30,7 @@ fn no_parameters() -> Value {
 
 #[derive(Debug, PartialEq)]
 pub struct Call {
-    pub id: Value,
+    pub id: Option<Value>,
     pub method: String,
     pub params: Value,
 }
@@ -57,14 +58,16 @@ fn error(id: &Value, code: i32, message: &str) -> String {
     json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}).to_string()
 }
 
-pub fn read(text: &str) -> Result<Call, String> {
-    if text.len() > MAX_REQUEST {
+pub fn read(request: &[u8]) -> Result<Call, String> {
+    if request.len() > MAX_REQUEST {
         return Err(error(
             &Value::Null,
             INVALID_REQUEST,
             "the request is too large",
         ));
     }
+    let text = core::str::from_utf8(request);
+    let text = text.map_err(|err| error(&Value::Null, UNREADABLE, &err.to_string()))?;
     if values_at_most(text) > MOST_VALUES {
         let message = "the request holds too many values";
         return Err(error(&Value::Null, INVALID_REQUEST, message));

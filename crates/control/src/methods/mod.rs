@@ -5,6 +5,7 @@ mod song;
 mod sound;
 mod track;
 
+pub(crate) use parameters::present;
 use playdqmj1_song::Song;
 use serde::Serialize;
 use serde_json::Value;

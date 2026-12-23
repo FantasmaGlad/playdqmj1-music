@@ -9,29 +9,20 @@ use playdqmj1_song::wire::{Message, StudioReport};
 use playdqmj1_song::{Bank, Editor, Instruments, Pace, Player, Song};
 use serde_json::{Value, json};
 
+use crate::export::Export;
 use crate::fault::{Fault, Reason};
 use crate::game::{GameSounds, RomSource};
 use crate::methods;
 use crate::rpc;
 use crate::transport::{Held, Start, State, Transport};
-use crate::view::{ExportView, RomStatus, TransportView};
+use crate::view::{RomStatus, TransportView};
 use crate::voices::{Memory, Naming};
-
-const EXPORT_FRAMES: usize = 4_096;
 
 #[derive(Debug)]
 struct Loaded {
     bank: Bank,
     instruments: Instruments,
     is_current: bool,
-}
-
-#[derive(Debug)]
-enum Export {
-    Idle,
-    Running(Box<WavExport>),
-    Done { bytes: usize },
-    Failed(&'static str),
 }
 
 #[derive(Debug)]
@@ -44,8 +35,7 @@ pub struct Session {
     heard: Memory,
     pace: Pace,
     budget: Option<(u32, Budget)>,
-    export: Export,
-    exported: Option<Vec<u8>>,
+    pub(crate) export: Export,
     outbox: VecDeque<Message>,
     events: VecDeque<String>,
     is_awake: bool,
@@ -70,8 +60,7 @@ impl Session {
             names: VoiceNames::default(),
             heard: Memory::default(),
             budget: None,
-            export: Export::Idle,
-            exported: None,
+            export: Export::default(),
             outbox: VecDeque::new(),
             events: VecDeque::new(),
             is_awake: false,
@@ -80,19 +69,23 @@ impl Session {
     }
 
     pub fn request(&mut self, text: &str) -> String {
-        let call = match rpc::read(text) {
+        self.answer(text.as_bytes()).unwrap_or_default()
+    }
+
+    pub fn answer(&mut self, request: &[u8]) -> Option<String> {
+        let call = match rpc::read(request) {
             Ok(call) => call,
-            Err(refusal) => return refusal,
+            Err(refusal) => return Some(refusal),
         };
         let Some(method) = methods::find(&call.method) else {
-            return rpc::unknown_method(&call.id, &call.method);
+            return Some(rpc::unknown_method(&call.id?, &call.method));
         };
         let revision = self.editor.revision();
         let result = (method.run)(self, call.params);
         if self.editor.revision() != revision {
             self.edited();
         }
-        rpc::answer(&call.id, result)
+        Some(rpc::answer(&call.id?, result))
     }
 
     pub fn attach_rom(&mut self, source: &impl RomSource) -> String {
@@ -132,8 +125,12 @@ impl Session {
         }
     }
 
+    pub fn refused_export(&self) -> Option<&str> {
+        self.export.refusal()
+    }
+
     pub fn take_export(&mut self) -> Option<Vec<u8>> {
-        self.exported.take()
+        self.export.take()
     }
 
     pub fn take_event(&mut self) -> Option<String> {
@@ -167,7 +164,7 @@ impl Session {
     }
 
     fn export_changed(&mut self) {
-        let state = self.export_view().state;
+        let state = self.export.view().state;
         self.notify("export.changed", &json!({"state": state}));
     }
 
@@ -339,9 +336,7 @@ impl Session {
         &mut self,
         options: &playdqmj1_music_export::WavOptions,
     ) -> Result<(), Fault> {
-        if matches!(self.export, Export::Running(_)) {
-            return Err(Fault::new(Reason::Busy, "an export is already running"));
-        }
+        self.export.check_free()?;
         self.load(self.editor.song.bank)?;
         let Some(loaded) = &self.loaded else {
             return Err(Fault::no_rom());
@@ -352,50 +347,20 @@ impl Session {
         let sequence = sequence
             .ok_or_else(|| Fault::new(Reason::Unsupported, "the song is too large to play"))?;
         let export = WavExport::new(song, sequence, options)?;
-        self.export = Export::Running(Box::new(export));
-        self.exported = None;
+        self.export.start_wav(export);
         self.export_changed();
         Ok(())
     }
 
     pub(crate) fn advance_export(&mut self) {
-        let Export::Running(export) = &mut self.export else {
-            return;
-        };
-        export.advance(EXPORT_FRAMES);
-        if !export.is_done() {
-            return;
+        if self.export.advance() {
+            self.export_changed();
         }
-        let Export::Running(export) = core::mem::replace(&mut self.export, Export::Idle) else {
-            return;
-        };
-        self.exported = export.into_bytes();
-        self.export = match &self.exported {
-            Some(bytes) => Export::Done { bytes: bytes.len() },
-            None => Export::Failed(Reason::Unsupported.id()),
-        };
-        self.export_changed();
     }
 
     pub(crate) fn cancel_export(&mut self) {
-        self.export = Export::Idle;
-        self.exported = None;
+        self.export = Export::default();
         self.export_changed();
-    }
-
-    pub(crate) fn export_view(&self) -> ExportView {
-        let (state, progress, bytes, reason) = match &self.export {
-            Export::Idle => ("idle", 0.0, 0, None),
-            Export::Running(export) => ("running", export.progress(), export.byte_len(), None),
-            Export::Done { bytes } => ("done", 1.0, *bytes, None),
-            Export::Failed(reason) => ("failed", 0.0, 0, Some(*reason)),
-        };
-        ExportView {
-            state,
-            progress,
-            bytes,
-            reason,
-        }
     }
 }
 
