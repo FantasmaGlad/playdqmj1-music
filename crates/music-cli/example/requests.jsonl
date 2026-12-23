@@ -1,0 +1,5 @@
+{"jsonrpc":"2.0","method":"song.new","params":{"title":"Two notes","bank":{"source":"console"}}}
+{"jsonrpc":"2.0","id":1,"method":"track.add","params":{"name":"Lead","program":2}}
+{"jsonrpc":"2.0","id":2,"method":"note.add","params":{"track":1,"notes":[{"at":0,"key":60,"velocity":100,"length":48},{"at":48,"key":67,"velocity":100,"length":96}]}}
+{"jsonrpc":"2.0","method":"track.update","params":{"track":1,"steps":192}}
+{"jsonrpc":"2.0","id":3,"method":"export.start","params":{"format":"wav","sample_rate":48000,"loops":1,"fade_seconds":0}}

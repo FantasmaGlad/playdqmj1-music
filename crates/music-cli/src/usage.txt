@@ -1,0 +1,14 @@
+usage: playdqmj1-music [--rom <file>] [--export <file.wav>]
+       playdqmj1-music --help
+
+Reads one JSON-RPC 2.0 request per line on the standard input, and writes the
+response to each request that has an id, one per line, on the standard output.
+
+  --rom <file>         Open a ROM before the first request.
+  --export <file.wav>  After the last request, finish the export that
+                       export.start began and write its sound to this file.
+  --help               Show this text.
+
+Exit status: 0 on success, 1 when the arguments, the ROM, a file or the
+export is refused. A request that is refused has its error in its response
+and does not change the exit status.

@@ -133,6 +133,36 @@ fn an_export_is_written_to_its_file() -> Result<(), String> {
 }
 
 #[test]
+fn the_documented_export_answers_and_sounds_as_it_says() -> Result<(), String> {
+    const SECONDS_BEFORE_THE_END: usize = 2;
+    let name = format!("playdqmj1-music-{}-example.wav", std::process::id());
+    let file = std::env::temp_dir().join(name);
+    let output = run(
+        &[Path::new("--export"), &file],
+        include_str!("../example/requests.jsonl"),
+    )?;
+    assert!(output.status.success(), "{output:?}");
+    let answers = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert_eq!(answers, include_str!("../example/answers.jsonl"));
+    let sound = std::fs::read(&file).map_err(|err| err.to_string())?;
+    std::fs::remove_file(&file).map_err(|err| err.to_string())?;
+    assert!(sound.starts_with(b"RIFF") && sound.len() > 48_000 * 4 * SECONDS_BEFORE_THE_END);
+    assert!(sound[44..].iter().any(|byte| *byte != 0));
+    Ok(())
+}
+
+#[test]
+fn the_help_is_the_documented_one() -> Result<(), String> {
+    for arguments in [&["--help"][..], &["--rom", "/absent", "--help"]] {
+        let arguments: Vec<&Path> = arguments.iter().map(Path::new).collect();
+        let output = run(&arguments, "")?;
+        assert!(output.status.success() && output.stderr.is_empty());
+        assert_eq!(output.stdout, include_bytes!("../src/usage.txt"));
+    }
+    Ok(())
+}
+
+#[test]
 fn a_wrong_use_is_refused_with_its_cause() -> Result<(), String> {
     for (arguments, cause) in [
         (&["--other"][..], "usage:"),
