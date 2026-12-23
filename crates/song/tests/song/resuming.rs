@@ -41,6 +41,19 @@ const PIECES: &[(&str, &[u8])] = &[
         ],
     ),
     (
+        "a first note that slides, from the key that the console starts with",
+        &[
+            0xC7, 0, 0x81, 2, 0xCF, 50, 0xCE, 1, 84, 100, 100, 0x80, 110, 0xFF,
+        ],
+    ),
+    (
+        "a loop that ends on another transposition than it starts with",
+        &[
+            0xC7, 0, 0x81, 2, 0xCF, 40, 0xCE, 1, 0x80, 20, 60, 100, 40, 0x80, 48, 0xC3, 12, 0x94,
+            8, 0, 0,
+        ],
+    ),
+    (
         "a track that ends before its note, beside one that goes on",
         &[
             0xFE, 3, 0, 0x93, 1, 18, 0, 0, 0xC7, 0, 0x81, 2, 60, 100, 90, 0x80, 30, 0xFF, 0xC7, 0,
@@ -111,7 +124,7 @@ fn the_keys_of_a_step_are_those_that_sound() -> Result<(), String> {
     ];
     assert_eq!(keys, expected);
     assert_eq!(keys_at(track, 124), [(3, 60)]);
-    let ended = opened(PIECES[5].1).map_err(|err| err.to_string())?;
+    let ended = opened(PIECES[7].1).map_err(|err| err.to_string())?;
     let at = |step| [0, 1].map(|rank| keys_at(&ended.tracks[rank], step).len());
     assert_eq!(
         [at(29), at(30), at(119), at(120)],

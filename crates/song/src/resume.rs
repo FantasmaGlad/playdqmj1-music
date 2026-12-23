@@ -10,6 +10,7 @@ use crate::song::{Event, MAX_EVENTS, Note, Song, Track};
 
 const PITCH_PER_KEY: i32 = 64;
 const SLIDE_SHIFT: u32 = 11;
+const FIRST_SLIDE_KEY: i32 = 60;
 
 const LAUNCHED: [(Name, i32); 9] = [
     (Name::Program, 0),
@@ -73,6 +74,7 @@ fn slide_of(chase: &Chase, launch: Launch, key: u8) -> i32 {
     let is_on = chase.get(Name::Portamento) == Some(Value::Fixed(1));
     let keys = match chase.get(Name::PortamentoKey) {
         Some(Value::Fixed(from)) if is_on => from - i32::from(key),
+        None if is_on => FIRST_SLIDE_KEY - i32::from(key),
         _ => 0,
     };
     let is_known = launch.fixed(Name::PortamentoTime).is_some();

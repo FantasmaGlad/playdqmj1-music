@@ -16,12 +16,12 @@ impl Chase {
         let end = |at| track.first_at(at);
         match place {
             None => chase.follow(&track.events),
-            Some(Place {
-                at,
-                has_looped: false,
-            }) => chase.follow(&track.events[..end(at)]),
-            Some(Place { at, .. }) => {
+            Some(Place { at, loops: 0 }) => chase.follow(&track.events[..end(at)]),
+            Some(Place { at, loops }) => {
                 chase.follow(&track.events);
+                if loops > 1 {
+                    chase.follow(&track.events[start..]);
+                }
                 chase.follow(&track.events[start..end(at)]);
             }
         }
