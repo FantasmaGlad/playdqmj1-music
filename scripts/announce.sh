@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
-endpoint=${1:-https://api.indexnow.org/indexnow}
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-files=$(find "$root/web/music/public" -maxdepth 1 -type f -regextype posix-extended -regex '.*/[0-9a-f]{32}\.txt' -printf '%f\n')
+host=$1
+public=$2
+endpoint=${3:-https://api.indexnow.org/indexnow}
+files=$(find "$public" -maxdepth 1 -type f -regextype posix-extended -regex '.*/[0-9a-f]{32}\.txt' -printf '%f\n')
 key=${files%.txt}
-if ! [[ "$key" =~ ^[0-9a-f]{32}$ ]] || [ "$(cat "$root/web/music/public/$key.txt")" != "$key" ]; then
-  echo "web/music/public/ must hold one IndexNow key file, named after its content" >&2
+if ! [[ "$key" =~ ^[0-9a-f]{32}$ ]] || [ "$(cat "$public/$key.txt")" != "$key" ]; then
+  echo "$public must hold one IndexNow key file, named after its content" >&2
   exit 1
 fi
 
-body=$(jq --null-input --raw-input --arg key "$key" '{host: "music.dqmj1.wiki", key: $key, urlList: [inputs | select(. != "")]}')
+body=$(jq --null-input --raw-input --arg host "$host" --arg key "$key" '{host: $host, key: $key, urlList: [inputs | select(. != "")]}')
 if [ "$(jq '.urlList | length' <<<"$body")" -eq 0 ]; then
   echo "no address changed"
   exit 0

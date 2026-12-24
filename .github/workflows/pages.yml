@@ -82,7 +82,7 @@ jobs:
       - name: Give the changed addresses to the search engines
         env:
           CHANGED: ${{ needs.build.outputs.changed }}
-        run: scripts/announce.sh <<< "$CHANGED"
+        run: scripts/announce.sh music.dqmj1.wiki web/music/public <<< "$CHANGED"
 
   prune:
     name: prune

@@ -60,6 +60,7 @@ done
 serve
 site="http://127.0.0.1:$(cat "$work/port")"
 changed() { "$root/scripts/changed-addresses.sh" "$work/built" "$site"; }
+announce() { "$root/scripts/announce.sh" music.dqmj1.wiki "$root/web/music/public" "$site/indexnow"; }
 
 expect "another digest alone" "" "$(changed)"
 page "$work/built/fr" other NEWNEWNE
@@ -70,11 +71,13 @@ touch "$work/broken"
 if changed > /dev/null 2>&1; then echo "a site that fails is read as unchanged" >&2 && exit 1; fi
 rm "$work/broken"
 
-"$root/scripts/announce.sh" "$site/indexnow" <<< $'https://music.dqmj1.wiki/\nhttps://music.dqmj1.wiki/fr/' > /dev/null
+announce <<< $'https://music.dqmj1.wiki/\nhttps://music.dqmj1.wiki/fr/' > /dev/null
 expect "the announced host" music.dqmj1.wiki "$(jq --raw-output .host "$work/posted")"
 expect "the announced addresses" '["https://music.dqmj1.wiki/","https://music.dqmj1.wiki/fr/"]' "$(jq --compact-output .urlList "$work/posted")"
 expect "the announced key" "$(jq --raw-output .key "$work/posted")" "$(cat "$root/web/music/public/$(jq --raw-output .key "$work/posted").txt")"
 rm "$work/posted"
-"$root/scripts/announce.sh" "$site/indexnow" < /dev/null > /dev/null
+announce < /dev/null > /dev/null
 [ ! -e "$work/posted" ] || { echo "nothing to announce is announced" >&2 && exit 1; }
+grep --quiet --fixed-strings 'run: scripts/announce.sh music.dqmj1.wiki web/music/public <<<' "$root/.github/workflows/pages.yml" \
+  || { echo "the publication does not announce music.dqmj1.wiki" >&2 && exit 1; }
 echo "the changed addresses are found and announced"
