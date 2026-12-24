@@ -27,7 +27,7 @@ export function renderFooter({ documents, texts }: Site, language: Language, pat
     [`${GAME}${home}status`, game.status],
   ];
   const projects: Link[] = [
-    [`${PROJECT}${home}`, "dqmj1.wiki"],
+    [`${PROJECT}${home}project/`, project.about],
     [SOURCE, project.source],
     [COPY, project.copy],
     [`${ROM_MAP}${home}`, project.decompilation],
