@@ -7,14 +7,15 @@ import { robots, siteName, sitemap } from "../shared/crawlers.ts";
 import { escape } from "../shared/escape.ts";
 import { LANGUAGES, pathOf } from "../shared/languages.ts";
 import { CONTRIBUTING, COPY, GAME, PROJECT, ROM_MAP, SECURITY, SOURCE } from "../shared/links.ts";
-import { renderMissing, renderPage } from "../shared/page.ts";
+import { renderDocument, renderMissing, renderPage } from "../shared/page.ts";
 import { urlOf } from "../shared/site.ts";
 
 const read = (path: string): string => readFileSync(join(import.meta.dirname, "../..", path), "utf8");
 const ASSETS = ["/assets/style-A.css", "/assets/main-B.js"];
 const SITES = [MUSIC];
 const PAGES = SITES.flatMap((site) => LANGUAGES.map((language) => ({ site, language, html: renderPage(site, language, ASSETS) })));
-const EVERY = [...PAGES.map(({ html }) => html), ...SITES.map((site) => renderMissing(site, ASSETS.slice(0, 1)))];
+const DOCUMENTS = SITES.flatMap((site) => site.documents.pages.map((page) => ({ site, page, html: renderDocument(site, page, ["/assets/documents-C.css"]) })));
+const EVERY = [...PAGES.map(({ html }) => html), ...DOCUMENTS.map(({ html }) => html), ...SITES.map((site) => renderMissing(site, ASSETS.slice(0, 1)))];
 
 test("each page may be indexed, and the one of an absent address may not", () => {
   for (const { html } of PAGES) assert.doesNotMatch(html, /noindex/i);
@@ -24,7 +25,8 @@ test("each page may be indexed, and the one of an absent address may not", () =>
 test("the sitemap gives each address once, and robots.txt names it", () => {
   for (const site of SITES) {
     const listed = [...sitemap(site).matchAll(/<url><loc>([^<]+)<\/loc><\/url>/g)].map(([, url]) => url);
-    assert.deepEqual(listed, LANGUAGES.map((language) => urlOf(site, language)));
+    assert.deepEqual(listed, [...LANGUAGES.map((language) => urlOf(site, language)), ...site.documents.pages.map(({ path }) => `https://${site.host}${path}`)]);
+    assert.deepEqual(site.documents.pages.map(({ path }) => path), ["/api/", "/cli/"]);
     assert.equal(robots(site), `User-agent: *\nAllow: /\n\nSitemap: https://${site.host}/sitemap.xml\n`);
   }
 });
@@ -89,6 +91,26 @@ test("a title and a description have the length that a search engine shows", () 
 test("each language of a site has a title and a description of its own", () => {
   for (const { texts } of SITES) {
     for (const part of ["title", "description"] as const) assert.equal(new Set(LANGUAGES.map(({ code }) => texts[code][part])).size, LANGUAGES.length, part);
+  }
+});
+
+test("a document is in English, has one address, and every page leads to it", () => {
+  for (const { site, page, html } of DOCUMENTS) {
+    const { title, description, path, labels } = page;
+    assert.ok(html.startsWith('<!doctype html>\n<html lang="en">\n'));
+    assert.ok(html.includes(`<title>${escape(title)}</title>`) && html.includes(`<link rel="canonical" href="https://${site.host}${path}">`));
+    assert.doesNotMatch(html, /rel="alternate"|noindex|<script/);
+    assert.ok(title.length <= 60 && description.length >= 50 && description.length <= 160, `${path}: ${title.length}, ${description.length}`);
+    assert.equal(html.match(/<h1[ >]/g)?.length, 1);
+    assert.deepEqual([...html.matchAll(/<a href="([^"]+)"[^>]* aria-current="page"/g)].map(([, href]) => href), [path]);
+    for (const { language, html: from } of PAGES) assert.ok(from.includes(`<a href="${path}" hreflang="en">${labels[language.code]}</a>`), `${language.code}: ${path}`);
+  }
+});
+
+test("a page and a document name the descriptions of the commands", () => {
+  for (const html of [...PAGES, ...DOCUMENTS].map((each) => each.html)) {
+    const links = [...html.matchAll(/<link rel="(service-[a-z]+|api-catalog)" type="([^"]+)" href="([^"]+)">/g)].map(([, ...parts]) => parts);
+    assert.deepEqual(links, [["service-desc", "application/json", "/openrpc.json"], ["service-doc", "text/html", "/api/"], ["api-catalog", "application/linkset+json", "/.well-known/api-catalog"]]);
   }
 });
 

@@ -5,7 +5,7 @@ pub const MOST_PLAYED: u64 = 1 << 20;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Place {
     pub at: u32,
-    pub has_looped: bool,
+    pub loops: u64,
 }
 
 pub fn place_of(track: &Track, step: u64) -> Option<Place> {
@@ -21,13 +21,13 @@ pub fn place_of(track: &Track, step: u64) -> Option<Place> {
                 } else {
                     start + passed as u32
                 },
-                has_looped: turns > 0 || !is_at_the_end,
+                loops: turns + u64::from(!is_at_the_end),
             })
         }
         None if step > steps => None,
         _ => Some(Place {
             at: step as u32,
-            has_looped: false,
+            loops: 0,
         }),
     }
 }

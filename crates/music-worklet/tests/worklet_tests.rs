@@ -141,6 +141,30 @@ fn a_silence_cuts_what_fades_and_keeps_the_settings() -> Result<(), String> {
 }
 
 #[test]
+fn a_silence_forgets_the_start_that_waits() -> Result<(), String> {
+    for is_silenced in [false, true] {
+        let mut player = WorkletPlayer::new(48_000)?;
+        for (serial, frame) in [(1, 0), (2, 3 * MAX_FRAMES as u64)] {
+            let (tag, payload) = play(serial, frame, &HELD_NOTE)?;
+            assert!(player.apply(tag, payload));
+            player.render(MAX_FRAMES);
+        }
+        if is_silenced {
+            let (tag, payload) = Message::Audio(AudioCommand::StopAll).into_parts();
+            assert!(player.apply(tag, payload));
+        }
+        for _ in 0..6 {
+            player.render(MAX_FRAMES);
+        }
+        let later = report(&mut player)?;
+        let is_heard = later.voices.iter().any(|voice| voice.is_busy);
+        let expected = if is_silenced { (false, 1) } else { (true, 2) };
+        assert_eq!((is_heard, later.serial), expected);
+    }
+    Ok(())
+}
+
+#[test]
 fn a_song_that_the_driver_halts_stays_counted_after_a_silence() -> Result<(), String> {
     let mut player = WorkletPlayer::new(48_000)?;
     let (tag, payload) = play(1, 0, &[0x94, 0, 0, 0])?;

@@ -16,17 +16,17 @@ export class StudioPage {
   readonly page: Page;
   readonly notice: Locator;
   readonly kept: Locator;
-  private readonly url: string;
+  readonly address: string;
 
   constructor(page: Page, site: Site) {
     this.page = page;
-    this.url = site.url;
+    this.address = site.url;
     this.notice = page.locator("#notice");
     this.kept = page.locator("#kept");
   }
 
   async open(path = ""): Promise<void> {
-    await this.page.goto(this.url + path);
+    await this.page.goto(this.address + path);
     await this.ready();
   }
 
@@ -39,7 +39,7 @@ export class StudioPage {
   }
 
   async start(): Promise<void> {
-    await this.page.goto(this.url);
+    await this.page.goto(this.address);
     await this.page.waitForFunction(() => window.playdqmj1Music !== undefined);
   }
 
@@ -48,7 +48,7 @@ export class StudioPage {
   }
 
   async quit(): Promise<void> {
-    await this.page.goto(`${this.url}robots.txt`);
+    await this.page.goto(`${this.address}robots.txt`);
   }
 
   request<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {

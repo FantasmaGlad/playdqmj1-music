@@ -293,7 +293,7 @@ export class Studio {
     const playing = state !== "playing" ? [] : this.song.tracks.flatMap((track) =>
       track.muted ? [] : track.list.filter((note) => note.at <= at && at < note.at + note.length).map(({ key, velocity }) => ({ track: track.id, key, level: velocity / 127 })));
     const voices = this.held ? [...playing, { ...this.held, level: 1 }] : playing;
-    return { ...this.transport, seconds: at / STEPS_PER_SECOND, voices: voices.slice(0, 16).map((voice, channel) => ({ channel, ...voice })), lost_notes: 0, stolen_voices: 0, malformed_reports: 0 };
+    return { ...this.transport, seconds: at / STEPS_PER_SECOND, voices: voices.slice(0, 16).map((voice, channel) => ({ channel, ...voice })), lost_notes: 0, stolen_voices: 0, malformed_reports: 0, refused_orders: 0 };
   }
 
   private move(change: Partial<Transport>): Transport {
@@ -337,7 +337,7 @@ export class Studio {
 
   private otherMethods(): Record<string, Method> {
     return {
-      describe: () => Object.keys(this.methods).map((name) => ({ name, help: name, params: {}, result: {}, example: {} })),
+      describe: () => Object.keys(this.methods).map((name) => ({ name, help: name, params: {}, result: {}, example: {}, reasons: [], events: [] })),
       "rom.status": () => this.status(),
       "rom.songs": () => GAME_SONGS,
       "rom.instruments": () => [

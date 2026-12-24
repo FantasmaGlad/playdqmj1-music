@@ -17,6 +17,8 @@ media_type() {
     *.js) echo '(text|application)/javascript' ;;
     *.wasm) echo application/wasm ;;
     *.png) echo image/png ;;
+    *.json) echo application/json ;;
+    .well-known/api-catalog) echo 'application/linkset\+json; profile="https://www\.rfc-editor\.org/info/rfc9727"' ;;
     *) echo '[a-z]+/[a-z0-9.+-]+' ;;
   esac
 }

@@ -1,0 +1,3 @@
+{"id":1,"jsonrpc":"2.0","result":{"id":1,"loop_start":null,"muted":false,"name":"Lead","notes":0,"program":2,"settings":[{"at":0,"id":2,"name":"program","value":2}],"solo":false,"steps":768}}
+{"id":2,"jsonrpc":"2.0","result":[{"at":0,"id":3,"key":60,"length":48,"velocity":100},{"at":48,"id":4,"key":67,"length":96,"velocity":100}]}
+{"id":3,"jsonrpc":"2.0","result":{"bytes":44,"progress":0.0,"state":"running"}}

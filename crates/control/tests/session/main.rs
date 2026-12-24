@@ -5,6 +5,7 @@ mod desk;
 mod game;
 mod keys;
 mod manual;
+mod refusals;
 mod requests;
 mod roms;
 mod sound;

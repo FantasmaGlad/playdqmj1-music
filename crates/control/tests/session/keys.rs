@@ -116,6 +116,35 @@ fn nothing_that_fades_outlives_a_stop_a_new_song_or_a_new_start() -> Result<(), 
 }
 
 #[test]
+fn a_pause_cuts_a_note_whose_track_has_ended() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    fading_slowly(&mut desk)?;
+    let long = another_track(&mut desk)?;
+    desk.call("track.update", &json!({"track": long, "steps": 4_800}))?;
+    desk.call("transport.play", &json!({}))?;
+    desk.hear(0.7);
+    let playing = desk.call("transport.status", &json!({}))?;
+    assert_eq!(
+        (&playing["state"], voices(&mut desk)?),
+        (&json!("playing"), 1)
+    );
+    let paused = desk.call("transport.pause", &json!({}))?;
+    desk.hear(0.1);
+    assert_eq!(voices(&mut desk)?, 0);
+    let still = desk.call("transport.status", &json!({}))?;
+    assert_eq!(
+        (&still["state"], &still["at"]),
+        (&json!("paused"), &paused["at"])
+    );
+    assert!(still["at"].as_i64().is_some_and(|at| at > 50), "{still}");
+    desk.call("transport.play", &json!({}))?;
+    desk.hear(0.2);
+    let resumed = desk.call("transport.status", &json!({}))?;
+    assert!(resumed["at"].as_i64() > still["at"].as_i64(), "{resumed}");
+    Ok(())
+}
+
+#[test]
 fn a_song_starts_on_time_after_the_sound_was_cut() -> Result<(), String> {
     let mut desk = Desk::new()?;
     fading_slowly(&mut desk)?;

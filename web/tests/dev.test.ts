@@ -13,7 +13,7 @@ mkdirSync(join(folder, "public"), { recursive: true });
 writeFileSync(join(folder, "main.ts"), "console.log(1);\n");
 writeFileSync(join(work, "secret.txt"), "secret");
 const { modules: _, workers: __, ...plain } = MUSIC;
-const server = await serve({ ...plain, folder, entries: ["main.ts"] }, join(work, "out"), 0, [folder]);
+const server = await serve({ ...plain, folder, entries: ["main.ts"], documents: { styles: [], pages: [] } }, join(work, "out"), 0, [folder]);
 after(async () => {
   await server.close();
   rmSync(work, { recursive: true, force: true });

@@ -1,14 +1,9 @@
 import type { Call, MethodHelp } from "./engine/contract.ts";
 import { RequestError } from "./engine/contract.ts";
 import type { Session } from "./engine/session.ts";
+import type { Manual } from "./page-manual.ts";
 
-export type PageMethod = {
-  readonly help: string;
-  readonly params: { readonly type: string; readonly properties: object; readonly required?: readonly string[]; readonly additionalProperties?: boolean };
-  readonly result: object;
-  readonly example: Record<string, unknown>;
-  run(params: Record<string, unknown>): unknown;
-};
+export type PageMethod = Manual & { run(params: Record<string, unknown>): unknown };
 export type PageMethods = Readonly<Record<string, PageMethod>>;
 
 export type Api = {
@@ -17,7 +12,10 @@ export type Api = {
   on(name: string, listener: (params: unknown) => void): () => void;
   loadRom(file: Blob | ArrayBuffer): Promise<unknown>;
   takeExport(): Promise<Blob | null>;
+  readonly ready: Promise<void>;
 };
+
+export const ANNOUNCEMENT = "playdqmj1music";
 
 type ApiEvents = { before(method: string): void; after(method: string): void };
 
@@ -32,7 +30,7 @@ function onlyKnown(name: string, { params: { properties } }: PageMethod, given: 
   for (const each of Object.keys(given)) if (!Object.hasOwn(properties, each)) throw new RequestError(-32602, `${name} takes no ${each}`, "unsupported");
 }
 
-export function pageApi(session: Session, methods: PageMethods, events: ApiEvents): Api {
+export function pageApi(session: Session, methods: PageMethods, events: ApiEvents, ready: Promise<void> = Promise.resolve()): Api {
   const request = async <T>(value: Call): Promise<T> => {
     const { method, params } = checkedCall(value);
     events.before(method);
@@ -46,7 +44,7 @@ export function pageApi(session: Session, methods: PageMethods, events: ApiEvent
     request,
     describe: async () => {
       const engine = session.request<MethodHelp[]>({ method: "describe" });
-      const page = Object.entries(methods).map(([name, { help, params, result, example }]) => ({ name, help, params, result, example }));
+      const page = Object.entries(methods).map(([name, { run: _, ...manual }]) => ({ name, ...manual }));
       return [...engine, ...page];
     },
     on: (name: string, listener: (params: unknown) => void) => {
@@ -61,6 +59,7 @@ export function pageApi(session: Session, methods: PageMethods, events: ApiEvent
     },
     loadRom: (file: Blob | ArrayBuffer) => request({ method: "rom.load", params: { file } }),
     takeExport: () => request<Blob | null>({ method: "export.take" }),
+    ready,
   });
 }
 

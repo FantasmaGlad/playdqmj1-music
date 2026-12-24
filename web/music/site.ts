@@ -1,6 +1,9 @@
 import { escape } from "../shared/escape.ts";
-import type { Site } from "../shared/site.ts";
+import type { Document, Site } from "../shared/site.ts";
 import { musicContent, NAME } from "./content.ts";
+import { apiPage } from "./docs/api-page.ts";
+import { cliPage } from "./docs/cli-page.ts";
+import { apiCatalog, openrpc, PATHS, requestSchema } from "./docs/standards.ts";
 import { TEXTS } from "./locales/index.ts";
 import type { Text } from "./locales/text.ts";
 import { keysText } from "./locales/text.ts";
@@ -8,6 +11,23 @@ import { SHORTCUTS } from "./src/shortcuts.ts";
 
 const shortcutRows = (text: Text): [string, string][] =>
   SHORTCUTS.map(({ keys, help }) => [keys.split(", ").map((each) => `<kbd>${escape(keysText(text, each))}</kbd>`).join(" "), text.help.keys[help]]);
+
+const DOCUMENTS: readonly Document[] = [
+  {
+    path: PATHS.api,
+    title: `API | ${NAME}`,
+    description: "Commands of the PlayDQMJ1 music workshop for a script of the page: parameters, limits, results, refusals, events and examples.",
+    labels: { en: "API", fr: "API", ja: "API" },
+    content: apiPage,
+  },
+  {
+    path: PATHS.cli,
+    title: `Command line | ${NAME}`,
+    description: "playdqmj1-music runs the commands of the PlayDQMJ1 music workshop in a terminal and exports a song to a WAV file, without a browser.",
+    labels: { en: "Command line", fr: "Ligne de commande", ja: "コマンドライン" },
+    content: cliPage,
+  },
+];
 
 export const MUSIC: Site = {
   folder: import.meta.dirname,
@@ -44,5 +64,12 @@ export const MUSIC: Site = {
       tools: { title: "音楽", home: "作曲ツール" },
     },
   },
+  documents: { styles: ["documents.css"], pages: DOCUMENTS },
+  relations: [
+    { rel: "service-desc", type: "application/json", href: PATHS.openrpc },
+    { rel: "service-doc", type: "text/html", href: PATHS.api },
+    { rel: "api-catalog", type: "application/linkset+json", href: PATHS.catalog },
+  ],
+  files: { [PATHS.openrpc]: openrpc, [PATHS.schema]: requestSchema, [PATHS.catalog]: apiCatalog },
   content: ({ code }) => musicContent(TEXTS[code], shortcutRows(TEXTS[code])),
 };

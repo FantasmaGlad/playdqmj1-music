@@ -5,17 +5,14 @@ use std::process::ExitCode;
 use playdqmj1_music_control::{MAX_REQUEST, Session};
 use serde_json::Value;
 
-const USAGE: &str = "usage: playdqmj1-music [--rom <file>] [--export <file.wav>]
-
-Reads one JSON-RPC 2.0 request per line on the standard input and writes the
-response to each request that has an id, one per line, on the standard output. --export runs the export that the
-requests started and writes the sound to a file.";
+const USAGE: &str = include_str!("usage.txt");
 const LONGEST_LINE: u64 = MAX_REQUEST as u64 + 1;
 
 #[derive(Debug, Default)]
 struct Options {
     rom: Option<PathBuf>,
     export: Option<PathBuf>,
+    helps: bool,
 }
 
 fn options(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<Options, String> {
@@ -25,9 +22,13 @@ fn options(arguments: impl Iterator<Item = std::ffi::OsString>) -> Result<Option
         let place = match argument.to_str() {
             Some("--rom") => &mut options.rom,
             Some("--export") => &mut options.export,
-            _ => return Err(USAGE.to_owned()),
+            Some("--help") => {
+                options.helps = true;
+                return Ok(options);
+            }
+            _ => return Err(USAGE.trim_end().to_owned()),
         };
-        let path = arguments.next().ok_or(USAGE)?;
+        let path = arguments.next().ok_or(USAGE.trim_end())?;
         *place = Some(PathBuf::from(path));
     }
     Ok(options)
@@ -103,6 +104,10 @@ fn export(session: &mut Session, path: &PathBuf) -> Result<(), String> {
 
 fn run() -> Result<(), String> {
     let options = options(std::env::args_os().skip(1))?;
+    if options.helps {
+        let written = std::io::stdout().write_all(USAGE.as_bytes());
+        return written.map_err(|err| err.to_string());
+    }
     let mut session = Session::new();
     if let Some(rom) = &options.rom {
         attach(&mut session, rom)?;

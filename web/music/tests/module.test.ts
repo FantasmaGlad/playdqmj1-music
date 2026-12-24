@@ -5,12 +5,14 @@ import { basename, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { LANGUAGES } from "../../shared/languages.ts";
+import { ENGINE_COMMANDS, ERRORS, EVENTS, PAGE_COMMANDS, REASONS, SHAPES, VERSION } from "../docs/commands.ts";
+import { openrpc } from "../docs/standards.ts";
 import { MUSIC } from "../site.ts";
 import type { ActionName } from "../src/actions.ts";
 import { ACTIONS } from "../src/actions.ts";
 import type { MethodHelp, Song, Transport } from "../src/engine/contract.ts";
 import { RequestError } from "../src/engine/contract.ts";
-import type { AudioMessage, Engine } from "../src/engine/session.ts";
+import type { AudioMessage } from "../src/engine/session.ts";
 import { Session } from "../src/engine/session.ts";
 import type { FieldName } from "../src/fields.ts";
 import { FIELDS } from "../src/fields.ts";
@@ -19,32 +21,8 @@ import type { Bench } from "./bench.ts";
 import { bench } from "./bench.ts";
 import { syntheticRom } from "./browser/rom.ts";
 import { faultOfResult, METHOD_NAMES } from "./engine/contract.ts";
-import { FakeBrowser } from "./storage.ts";
-
-type ModuleName = "playdqmj1-music-wasm" | "playdqmj1-music-worklet";
-
-function built(name: ModuleName | `${ModuleName}-binary`): string {
-  const path = join(MUSIC.folder, MUSIC.modules?.[name] ?? "");
-  assert.ok(existsSync(path), `${path} is absent: build the engine modules first, with scripts/build-wasm.sh`);
-  return path;
-}
-
-const binary = (name: ModuleName): Buffer => readFileSync(built(`${name}-binary`));
-const load = async (name: ModuleName): Promise<Record<string, unknown>> => (await import(pathToFileURL(built(name)).href)) as Record<string, unknown>;
-
-async function realEngine(): Promise<Engine> {
-  const { default: init, Studio } = (await load("playdqmj1-music-wasm")) as { default: (options: { module_or_path: Buffer }) => Promise<unknown>; Studio: new () => Engine };
-  await init({ module_or_path: binary("playdqmj1-music-wasm") });
-  return new Studio();
-}
-
-async function realBench(game: boolean): Promise<Bench> {
-  const made = await bench(new FakeBrowser().tab(), await realEngine());
-  if (!game) return made;
-  await made.api.loadRom(new Blob([syntheticRom(64) as Uint8Array<ArrayBuffer>]));
-  await made.api.request({ method: "song.open_game", params: { id: made.model.songs[0]?.id ?? -1 } });
-  return made;
-}
+import type { ModuleName } from "./real.ts";
+import { binary, built, ENGINE_REFUSALS, load, PAGE_REFUSALS, pageBench, realBench, realEngine, refusingBench } from "./real.ts";
 
 function writtenMethods(name: ModuleName): Map<string, string[]> {
   const types = readFileSync(join(MUSIC.folder, "types/engine-modules.d.ts"), "utf8");
@@ -74,6 +52,67 @@ test("the engine describes the methods of its contract, and no other", async () 
   const session = new Session(await realEngine(), () => undefined);
   const described = session.request<MethodHelp[]>({ method: "describe" });
   assert.deepEqual(described.map(({ name }) => name).sort(), [...METHOD_NAMES].sort());
+});
+
+function expanded(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(expanded);
+  if (typeof value !== "object" || value === null) return value;
+  const { $ref } = value as { $ref?: string };
+  if ($ref !== undefined) return expanded(SHAPES[$ref]);
+  return Object.fromEntries(Object.entries(value).map(([name, each]) => [name, expanded(each)]));
+}
+
+test("the published reference is the contract of the engine and of the page", async () => {
+  const session = new Session(await realEngine(), () => undefined);
+  assert.deepEqual(session.request({ method: "describe" }), expanded(ENGINE_COMMANDS));
+  assert.deepEqual(session.request({ method: "contract" }), { version: VERSION, events: EVENTS, errors: ERRORS, reasons: REASONS });
+  const { api } = await bench();
+  assert.deepEqual((await api.describe()).slice(-PAGE_COMMANDS.length), PAGE_COMMANDS);
+});
+
+async function busy(): Promise<[code: number, reason: string | null]> {
+  const { api } = await pageBench();
+  const [first] = await Promise.allSettled([1, 2].map(() => api.loadRom(new Blob([syntheticRom(64) as Uint8Array<ArrayBuffer>]))));
+  const error: unknown = first?.status === "rejected" ? first.reason : null;
+  return error instanceof RequestError ? [error.code, error.reason] : assert.fail("the first ROM is not refused");
+}
+
+test("a command is refused with the code and for the reasons that the published documents give, and no other", async () => {
+  const { methods } = JSON.parse(openrpc()) as { methods: { name: string; errors?: { code: number; data: { reason: string[] } }[] }[] };
+  const told = new Map(methods.map(({ name, errors = [] }) => [name, errors.flatMap(({ code, data }) => data.reason.map((reason) => `${code} ${reason}`)).sort()]));
+  const found = new Map<string, string[]>([["rom.load", [(await busy()).join(" ")]]]);
+  for (const refusal of [...PAGE_REFUSALS, ...ENGINE_REFUSALS]) {
+    const { method, code, reason, params } = refusal;
+    const { api } = await refusingBench(refusal);
+    const error: unknown = await api.request({ method, params }).then(() => null, (cause: unknown) => cause);
+    assert.ok(error instanceof RequestError, `${method}: ${reason}`);
+    assert.deepEqual([error.code, error.reason], [code, reason], method);
+    assert.ok(told.get(method)?.includes(`${code} ${reason}`), `${method}: ${code} ${reason}`);
+    found.set(method, [...(found.get(method) ?? []), `${code} ${reason}`]);
+  }
+  for (const { name, reasons } of PAGE_COMMANDS) {
+    assert.deepEqual((found.get(name) ?? []).sort(), told.get(name), name);
+    assert.deepEqual([...new Set(told.get(name)?.map((each) => each.split(" ")[1]))].sort(), [...reasons].sort(), name);
+  }
+  for (const { name, reasons } of ENGINE_COMMANDS) assert.deepEqual(told.get(name), reasons.map((reason) => `-32000 ${reason}`).sort(), name);
+});
+
+const TAKEN: Readonly<Record<string, Record<string, unknown>>> = {
+  "rom.load": { file: new Blob([syntheticRom(64) as Uint8Array<ArrayBuffer>]) }, "project.open": { id: "ready" }, "project.save": { id: "ready" }, "project.delete": { id: "ready" },
+};
+
+test("a command of the page causes the events that the reference gives, and no other", async () => {
+  for (const { name, events, example } of PAGE_COMMANDS) {
+    const { api, model } = await pageBench();
+    const track = model.track?.id ?? -1;
+    const [note] = await api.request<{ id: number }[]>({ method: "note.add", params: { track, notes: [{ at: 0, key: 60, velocity: 90, length: 24 }] } });
+    await api.request({ method: "view.set", params: { selection: [note?.id ?? -1] } });
+    await api.request({ method: "clipboard.copy" });
+    const heard = new Set<string>();
+    for (const { name: event } of EVENTS) api.on(event, () => heard.add(event));
+    await api.request({ method: name, params: TAKEN[name] ?? { ...example } });
+    assert.deepEqual([...heard].sort(), [...events], name);
+  }
 });
 
 test("the licenses of what the modules link are listed, and each one is there", () => {

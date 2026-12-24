@@ -15,10 +15,13 @@ const TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
   ".png": "image/png",
   ".txt": "text/plain; charset=utf-8",
   ".wasm": "application/wasm",
 };
+const CATALOG = "/.well-known/api-catalog";
+const CATALOG_TYPE = 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"';
 const RELOAD = "/dev/reload.js";
 const CHANGES = "/dev/changes";
 const RELOAD_SCRIPT = `const changes = new EventSource("${CHANGES}");
@@ -47,7 +50,7 @@ function sendFile(folder: string, request: IncomingMessage, response: ServerResp
   const address = URL.parse(request.url ?? "/", `http://${HOST}`);
   const file = address && fileIn(folder, address.pathname);
   const status = file === null ? 404 : 200;
-  const type = TYPES[extname(file ?? ".html")] ?? "application/octet-stream";
+  const type = file?.endsWith(CATALOG) ? CATALOG_TYPE : (TYPES[extname(file ?? ".html")] ?? "application/octet-stream");
   response.writeHead(status, { ...HEADERS, "Content-Type": type });
   response.write(readFileSync(file ?? join(folder, "404.html")));
   response.end(type.startsWith("text/html") ? `<script type="module" src="${RELOAD}"></script>\n` : undefined);

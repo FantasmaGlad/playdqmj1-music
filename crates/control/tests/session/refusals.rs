@@ -1,0 +1,281 @@
+use std::collections::BTreeMap;
+
+use serde_json::{Value, json};
+
+use crate::cartridge::cartridge;
+use crate::cartridges::sounds;
+use crate::desk::{Desk, attached};
+use crate::manual::list;
+
+const FIRST_TRACK: i64 = -1;
+
+#[derive(Debug, Clone, Copy)]
+enum Before {
+    Nothing,
+    Track,
+    Exporting,
+    European,
+    Playing,
+    American,
+    Damaged,
+    Missing,
+}
+
+type Case = (Before, &'static str, Value);
+
+fn damaged_bank(mut archive: Vec<u8>) -> Vec<u8> {
+    let bank = archive.windows(4).position(|bytes| bytes == b"SBNK");
+    if let Some(at) = bank {
+        archive[at..at + 4].copy_from_slice(b"none");
+    }
+    archive
+}
+
+fn missing_bank(mut archive: Vec<u8>) -> Vec<u8> {
+    const INFO: usize = 0x40;
+    const BANKS: usize = INFO + 16;
+    let list = archive[BANKS..].first_chunk().copied();
+    let first = INFO + list.map_or(0, u32::from_le_bytes) as usize + 4;
+    archive[first..first + 4].fill(0);
+    archive
+}
+
+fn set_up(desk: &mut Desk, before: Before) -> Result<(), String> {
+    let rom = |desk: &mut Desk, region: u8, sounds: &[u8]| {
+        drop(attached(desk, &cartridge(region, sounds)));
+    };
+    match before {
+        Before::Nothing => {}
+        Before::Track | Before::Exporting => {
+            let note = json!({"at": 0, "key": 60, "velocity": 90, "length": 9});
+            desk.song_with(&json!([note]))?;
+        }
+        _ => rom(desk, b'P', &sounds()),
+    }
+    match before {
+        Before::Exporting => drop(desk.call("export.start", &wav("wav", 1))?),
+        Before::Playing | Before::American | Before::Damaged | Before::Missing => {
+            desk.call("song.open_game", &json!({"id": 0}))?;
+            desk.call("transport.play", &json!({}))?;
+        }
+        _ => {}
+    }
+    match before {
+        Before::American => rom(desk, b'E', &sounds()),
+        Before::Damaged => rom(desk, b'P', &damaged_bank(sounds())),
+        Before::Missing => rom(desk, b'P', &missing_bank(sounds())),
+        _ => {}
+    }
+    Ok(())
+}
+
+fn wav(format: &str, loops: i64) -> Value {
+    json!({"format": format, "sample_rate": 32_768, "loops": loops, "fade_seconds": 0})
+}
+
+fn saved(id: i64) -> Value {
+    let bank = json!({"source": "rom", "region": "EUR", "id": id});
+    let player = json!({"volume": 127, "voice_priority": 64, "voices": 65_535});
+    let song = json!({"format": "playdqmj1-song", "version": 1, "title": "", "bank": bank,
+        "player": player, "tracks": []});
+    json!({"file": song.to_string()})
+}
+
+fn of_songs() -> Vec<Case> {
+    let bank = |id: i64| json!({"bank": {"source": "rom", "id": id}});
+    let new = |id: i64| json!({"title": "", "bank": {"source": "rom", "id": id}});
+    vec![
+        (Before::Nothing, "rom.songs", json!({"kind": "all"})),
+        (Before::Nothing, "rom.instruments", bank(0)),
+        (Before::European, "rom.instruments", bank(9)),
+        (Before::Damaged, "rom.instruments", bank(0)),
+        (Before::Nothing, "song.new", new(0)),
+        (Before::European, "song.new", new(9)),
+        (Before::Damaged, "song.new", new(0)),
+        (Before::Nothing, "song.open_game", json!({"id": 0})),
+        (Before::European, "song.open_game", json!({"id": 9})),
+        (Before::European, "song.open_game", json!({"id": 2})),
+        (Before::Damaged, "song.open_game", json!({"id": 0})),
+        (Before::Nothing, "song.open", saved(0)),
+        (Before::European, "song.open", saved(9)),
+        (Before::Nothing, "song.open", json!({"file": "{}"})),
+        (Before::Track, "song.rename", json!({"title": "\u{7}"})),
+        (Before::Track, "song.loop", json!({"start": -1})),
+    ]
+}
+
+fn of_tracks() -> Vec<Case> {
+    let pan = |track: i64, at: i64| json!({"track": track, "at": at, "name": "pan", "value": 1});
+    let waits = json!({"track": 1, "at": 0, "name": "notes_wait", "value": 1});
+    let note = json!({"at": -1, "key": 60, "velocity": 90, "length": 9});
+    let changed = |note: Value| json!({"track": 1, "notes": [note]});
+    vec![
+        (
+            Before::Track,
+            "track.add",
+            json!({"name": "", "program": -1}),
+        ),
+        (
+            Before::Track,
+            "track.update",
+            json!({"track": 1, "steps": -1}),
+        ),
+        (Before::Track, "track.update", json!({"track": 99})),
+        (Before::Track, "track.remove", json!({"track": 99})),
+        (Before::Track, "note.list", json!({"track": 1, "from": -1})),
+        (Before::Track, "note.list", json!({"track": 99})),
+        (Before::Track, "note.add", changed(note)),
+        (Before::Track, "note.add", json!({"track": 99, "notes": []})),
+        (Before::Track, "note.update", changed(json!({"id": 900}))),
+        (
+            Before::Track,
+            "note.update",
+            changed(json!({"id": 1, "at": -1})),
+        ),
+        (
+            Before::Track,
+            "note.update",
+            json!({"track": 99, "notes": []}),
+        ),
+        (
+            Before::Track,
+            "note.remove",
+            json!({"track": 1, "ids": [900]}),
+        ),
+        (
+            Before::Track,
+            "note.remove",
+            json!({"track": 99, "ids": []}),
+        ),
+        (Before::Track, "setting.set", pan(1, -1)),
+        (Before::Track, "setting.set", pan(99, 0)),
+        (Before::Track, "setting.set", waits),
+        (
+            Before::Track,
+            "setting.remove",
+            json!({"track": 1, "ids": [900]}),
+        ),
+        (
+            Before::Track,
+            "setting.remove",
+            json!({"track": 99, "ids": []}),
+        ),
+    ]
+}
+
+fn of_sounds() -> Vec<Case> {
+    let key = |track: i64, key: i64| json!({"track": track, "key": key, "velocity": 90});
+    let mut cases: Vec<Case> = vec![
+        (Before::Track, "transport.play", json!({"from": -1})),
+        (Before::Track, "transport.seek", json!({"at": -1})),
+        (Before::Track, "transport.preview", key(1, 128)),
+        (Before::Track, "transport.preview", key(99, 60)),
+        (Before::Track, "transport.set", json!({"volume": 101})),
+        (Before::Track, "export.start", wav("wav", 0)),
+        (Before::Track, "export.start", wav("midi", 1)),
+        (Before::Exporting, "export.start", wav("wav", 1)),
+        (Before::Missing, "budget.get", json!({})),
+    ];
+    for (method, params) in [
+        ("transport.play", json!({"from": 0})),
+        ("transport.seek", json!({"at": 0})),
+        ("transport.preview", key(FIRST_TRACK, 60)),
+        ("export.start", wav("wav", 1)),
+        ("budget.get", json!({})),
+    ] {
+        cases.push((Before::American, method, params.clone()));
+        cases.push((Before::Damaged, method, params));
+    }
+    cases
+}
+
+fn words(value: &Value) -> Vec<String> {
+    let words = list(value).iter().filter_map(Value::as_str);
+    let mut words: Vec<String> = words.map(str::to_owned).collect();
+    words.sort_unstable();
+    words
+}
+
+#[test]
+fn each_method_is_refused_for_the_reasons_that_the_manual_gives_and_no_other() -> Result<(), String>
+{
+    let mut found: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
+    for (setup, method, mut params) in [of_songs(), of_tracks(), of_sounds()].concat() {
+        let mut desk = Desk::new()?;
+        set_up(&mut desk, setup)?;
+        if params["track"] == FIRST_TRACK {
+            params["track"] = desk.call("song.get", &json!({}))?["tracks"][0]["id"].take();
+        }
+        let reason = desk.reason(method, &params);
+        assert!(reason.is_string(), "{method} {params}");
+        found.entry(method).or_default().push(reason);
+    }
+    let manual = Desk::new()?.call("describe", &json!({}))?;
+    for method in list(&manual) {
+        let name = method["name"].as_str().unwrap_or_default();
+        let mut provoked = words(&json!(found.remove(name).unwrap_or_default()));
+        provoked.dedup();
+        assert_eq!(provoked, words(&method["reasons"]), "{name}");
+    }
+    assert!(found.is_empty(), "{found:?}");
+    Ok(())
+}
+
+fn before(desk: &mut Desk, method: &str) -> Result<Value, String> {
+    let setup = match method {
+        "rom.songs" | "song.open_game" => Before::European,
+        "transport.pause" | "transport.stop" | "transport.seek" => Before::Playing,
+        "export.status" | "export.cancel" => Before::Exporting,
+        _ => Before::Track,
+    };
+    set_up(desk, setup)?;
+    if matches!(method, "song.undo" | "song.redo") {
+        desk.call("song.rename", &json!({"title": "b"}))?;
+    }
+    if method == "song.redo" {
+        desk.call("song.undo", &json!({}))?;
+    }
+    if method == "setting.remove" {
+        let setting = json!({"track": 1, "at": 0, "name": "pan", "value": 3});
+        return Ok(desk.call("setting.set", &setting)?["id"].take());
+    }
+    if matches!(method, "note.update" | "note.remove") {
+        return Ok(desk.call("note.list", &json!({"track": 1}))?[0]["id"].take());
+    }
+    Ok(Value::Null)
+}
+
+fn caused(desk: &mut Desk, method: &str, params: &Value) -> Result<Vec<String>, String> {
+    const MOST_TURNS: usize = 1_000;
+    for _ in 0..MOST_TURNS {
+        desk.call(method, params)?;
+        let mut events = desk.events();
+        events.sort_unstable();
+        events.dedup();
+        if method != "export.status" || !events.is_empty() {
+            return Ok(events);
+        }
+    }
+    Err(format!("{method} causes nothing"))
+}
+
+#[test]
+fn each_method_causes_the_events_that_the_manual_gives_and_no_other() -> Result<(), String> {
+    let manual = Desk::new()?.call("describe", &json!({}))?;
+    for method in list(&manual) {
+        let name = method["name"].as_str().unwrap_or_default();
+        let mut desk = Desk::new()?;
+        let id = before(&mut desk, name)?;
+        let mut params = method["example"].clone();
+        match name {
+            "song.open_game" => params["id"] = json!(0),
+            "note.remove" | "setting.remove" => params["ids"] = json!([id]),
+            "note.update" => params["notes"][0]["id"] = id,
+            _ => {}
+        }
+        desk.events();
+        let events = caused(&mut desk, name, &params)?;
+        assert_eq!(events, words(&method["events"]), "{name}");
+    }
+    Ok(())
+}

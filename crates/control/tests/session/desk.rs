@@ -32,6 +32,9 @@ fn check_answer(method: &str, answer: &Value) {
         if let Some(data) = error.get("data") {
             let reason = entry(&CONTRACT["reasons"], "reason", &data["reason"]);
             assert!(reason.is_some(), "{method}: {error}");
+            let known = entry(&METHODS, "name", &json!(method));
+            let told = known.is_some_and(|known| list(&known["reasons"]).contains(&data["reason"]));
+            assert!(told, "{method} does not tell {error}");
         }
         return;
     }

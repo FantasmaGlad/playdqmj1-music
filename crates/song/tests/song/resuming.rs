@@ -1,6 +1,7 @@
 use playdqmj1_song::chase::Chase;
 use playdqmj1_song::repeat::place_of;
 use playdqmj1_song::resume::{Listener, keys_at, resumed};
+use playdqmj1_song::song::{Event, Kind, MAX_STEPS, Note};
 use playdqmj1_song::{Name, Pace, Song, Value};
 
 use crate::bench::{Bench, Heard};
@@ -38,6 +39,19 @@ const PIECES: &[(&str, &[u8])] = &[
         &[
             0xC7, 0, 0x81, 2, 60, 100, 90, 0x80, 10, 0xC1, 60, 0xC4, 40, 0x80, 10, 0xC2, 80, 0xD5,
             100, 0x80, 10, 0x81, 6, 0xC3, 7, 64, 90, 40, 0x80, 70, 0xFF,
+        ],
+    ),
+    (
+        "a first note that slides, from the key that the console starts with",
+        &[
+            0xC7, 0, 0x81, 2, 0xCF, 50, 0xCE, 1, 84, 100, 100, 0x80, 110, 0xFF,
+        ],
+    ),
+    (
+        "a loop that ends on another transposition than it starts with",
+        &[
+            0xC7, 0, 0x81, 2, 0xCF, 40, 0xCE, 1, 0x80, 20, 60, 100, 40, 0x80, 48, 0xC3, 12, 0x94,
+            8, 0, 0,
         ],
     ),
     (
@@ -111,7 +125,7 @@ fn the_keys_of_a_step_are_those_that_sound() -> Result<(), String> {
     ];
     assert_eq!(keys, expected);
     assert_eq!(keys_at(track, 124), [(3, 60)]);
-    let ended = opened(PIECES[5].1).map_err(|err| err.to_string())?;
+    let ended = opened(PIECES[7].1).map_err(|err| err.to_string())?;
     let at = |step| [0, 1].map(|rank| keys_at(&ended.tracks[rank], step).len());
     assert_eq!(
         [at(29), at(30), at(119), at(120)],
@@ -141,6 +155,54 @@ fn a_song_followed_step_by_step_has_the_keys_of_each_step() -> Result<(), String
             }
         }
     }
+    Ok(())
+}
+
+#[test]
+fn a_note_without_settings_is_resumed_with_those_of_a_track_that_starts() -> Result<(), String> {
+    let song = opened(&[0xC7, 0, 60, 100, 90, 0x80, 100, 0xFF]).map_err(|err| err.to_string())?;
+    let resumed = resumed(&song, 40);
+    let [(_, sounding)] = resumed.as_slice() else {
+        return Err(format!("{resumed:?}"));
+    };
+    let settings: Vec<(Name, Value)> = sounding.launch.settings().collect();
+    let expected = [
+        (Name::Program, 0),
+        (Name::Transpose, 0),
+        (Name::Priority, 64),
+        (Name::Attack, 255),
+        (Name::Decay, 255),
+        (Name::Sustain, 255),
+        (Name::Release, 255),
+        (Name::PortamentoTime, 0),
+        (Name::Sweep, 0),
+    ];
+    assert_eq!(
+        settings,
+        expected.map(|(name, value)| (name, Value::Fixed(value)))
+    );
+    Ok(())
+}
+
+#[test]
+fn a_loop_of_one_step_full_of_settings_is_followed_in_a_bounded_time() -> Result<(), String> {
+    let mut song = opened(&[0xC7, 0, 60, 100, 1, 0xFF]).map_err(|err| err.to_string())?;
+    let track = &mut song.tracks[0];
+    track.head.steps = 1;
+    let event = |id, kind| Event { id, at: 0, kind };
+    let pan = Kind::Setting {
+        name: Name::Pan,
+        value: Value::Fixed(64),
+    };
+    let long = Kind::Note(Note {
+        key: 60,
+        velocity: 100,
+        length: MAX_STEPS,
+    });
+    track.events = vec![event(1, Kind::Loop), event(2, long)];
+    track.events.extend((3..60_000).map(|id| event(id, pan)));
+    let keys = keys_at(track, u64::from(MAX_STEPS) * 8);
+    assert!(!keys.is_empty() && keys.iter().all(|key| *key == (0, 60)));
     Ok(())
 }
 
