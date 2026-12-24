@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://music.dqmj1.wiki"><b>music.dqmj1.wiki</b></a> ·
-  <a href="https://play.dqmj1.wiki"><b>Play</b></a> ·
+  <a href="https://play.dqmj1.wiki"><b>Open the viewer</b></a> ·
   <a href="docs/SECURITY.md">Security</a>
 </p>
 
@@ -29,7 +29,7 @@
 
 No game data is included: visitors open their own ROM, which stays in their browser.
 
-Apart from the cover art, no byte of the ROM, text, image or sound of the game is in this repository.
+Apart from the cover art and the icon of the game, no data, text, image or sound of the game is in this repository.
 
 ## Contributing
 
@@ -51,4 +51,4 @@ Read the [contributing guide](docs/CONTRIBUTING.md) and the [code of conduct](do
 
 ## License
 
-MIT: [LICENSE](LICENSE). It covers neither the cover art nor the game Dragon Quest Monsters: Joker: all rights to both, and to the music, belong to ARMOR PROJECT, BIRD STUDIO, SQUARE ENIX and SUGIYAMA KOBO. PlayDQMJ1 is an unofficial fan project, not affiliated with SQUARE ENIX. The logos belong to their owners.
+MIT: [LICENSE](LICENSE). It covers neither the cover art, nor the icon of the game, nor the game Dragon Quest Monsters: Joker: all rights to them, and to the music, belong to ARMOR PROJECT, BIRD STUDIO, SQUARE ENIX and SUGIYAMA KOBO. PlayDQMJ1 is an unofficial fan project, not affiliated with SQUARE ENIX. The logos belong to their owners.

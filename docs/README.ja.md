@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://music.dqmj1.wiki/ja/"><b>music.dqmj1.wiki</b></a> ·
-  <a href="https://play.dqmj1.wiki/ja/"><b>遊ぶ</b></a> ·
+  <a href="https://play.dqmj1.wiki/ja/"><b>ビューアを開く</b></a> ·
   <a href="https://security.dqmj1.wiki/ja/">セキュリティ</a>
 </p>
 
@@ -29,7 +29,7 @@
 
 ゲームのデータは含まれていません。ご自身の ROM を開いて使います。その ROM がブラウザの外に出ることはありません。
 
-パッケージ画像を除き、このリポジトリに ROM のデータやゲームのテキスト、画像、音声は一切含まれていません。
+パッケージ画像とゲームのアイコンを除き、このリポジトリにゲームのデータ、テキスト、画像、音声は一切含まれていません。
 
 ## 開発に参加する
 
@@ -51,4 +51,4 @@
 
 ## ライセンス
 
-MIT：[LICENSE](../LICENSE)。パッケージ画像とゲーム『ドラゴンクエストモンスターズ ジョーカー』は、このライセンスの対象外です。その権利と音楽の権利は、すべて ARMOR PROJECT、BIRD STUDIO、SQUARE ENIX、SUGIYAMA KOBO に帰属します。PlayDQMJ1 はファンによる非公式のプロジェクトであり、SQUARE ENIX とは関係ありません。各ロゴの権利は、それぞれの所有者に帰属します。
+MIT：[LICENSE](../LICENSE)。パッケージ画像、ゲームのアイコン、ゲーム『ドラゴンクエストモンスターズ ジョーカー』は、このライセンスの対象外です。これらの権利と音楽の権利は、すべて ARMOR PROJECT、BIRD STUDIO、SQUARE ENIX、SUGIYAMA KOBO に帰属します。PlayDQMJ1 はファンによる非公式のプロジェクトであり、SQUARE ENIX とは関係ありません。各ロゴの権利は、それぞれの所有者に帰属します。

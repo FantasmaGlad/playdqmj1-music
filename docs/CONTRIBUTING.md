@@ -2,7 +2,7 @@
 
 The rules are those of PlayDQMJ1: [FantasmaGlad/playdqmj1-client, CONTRIBUTING.md](https://github.com/FantasmaGlad/playdqmj1-client/blob/main/docs/CONTRIBUTING.md). Contributions are accepted under the [MIT license](../LICENSE). Vulnerabilities: [SECURITY.md](SECURITY.md).
 
-No byte of the ROM, text, image or sound of the game enters this repository, apart from the cover art of the readme and of the share images. The ROM of a visitor stays in the browser: no page sends it, or a part of it, to a server.
+No data, text, image or sound of the game enters this repository, apart from the cover art of the readme and of the share images, and the icon that a browser shows beside the title of a page. The ROM of a visitor stays in the browser: no page sends it, or a part of it, to a server.
 
 ## Checks
 
