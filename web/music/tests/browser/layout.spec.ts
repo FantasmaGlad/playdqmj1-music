@@ -26,6 +26,26 @@ for (const [language, path] of [["English", ""], ["French", "fr/"], ["Japanese",
   });
 }
 
+for (const path of ["", "fr/", "ja/"]) {
+  test(`no dialog of the page /${path} cuts its fields on a phone`, async ({ studio }) => {
+    await studio.page.setViewportSize({ width: 390, height: 844 });
+    await studio.open(path);
+    for (const dialog of ["new", "export", "help", "replace", "delete"]) {
+      await studio.request("view.set", { dialog });
+      await expect(studio.page.locator(`#${dialog}-dialog`)).toBeVisible();
+      const cut = await studio.page.locator(`#${dialog}-dialog .body`).evaluate((body) => {
+        const { left, right } = body.getBoundingClientRect();
+        const out = [...body.querySelectorAll("*")].filter((each) => each.checkVisibility()).filter((each) => {
+          const box = each.getBoundingClientRect();
+          return box.left < left || box.right > right;
+        });
+        return [...(body.scrollWidth > body.clientWidth ? [`${body.scrollWidth} px in ${body.clientWidth}`] : []), ...out.map((each) => each.id || each.localName)];
+      });
+      expect(cut, dialog).toEqual([]);
+    }
+  });
+}
+
 test("a button that is on shows it by more than its color", async ({ studio }) => {
   await studio.open();
   const [track] = (await studio.request<{ tracks: { id: number }[] }>("song.get")).tracks;
