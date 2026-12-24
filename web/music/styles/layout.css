@@ -125,7 +125,7 @@ canvas { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0;
   .studio:not([data-songs="open"]) .songs { visibility: hidden; translate: -100%; }
   .songs-tab { z-index: 2; }
   [data-songs="open"] .songs-tab { translate: var(--drawer); }
-  .tracks { grid-template-columns: minmax(0, 1fr); }
+  .tracks { grid-template-columns: minmax(0, 1fr); overscroll-behavior: auto; }
   .overview { display: none; }
 }
 @media (max-width: 56rem) and (prefers-reduced-motion: no-preference) {

@@ -64,6 +64,43 @@ test("a list that is cut fades on the side that goes on, and the wheel and the k
   expect(await pageTop(studio)).toBe(0);
 });
 
+async function swipeUp(studio: StudioPage, { x, y }: { x: number; y: number }, by: number): Promise<void> {
+  const input = await studio.page.context().newCDPSession(studio.page);
+  for (const moved of [0, 40, 80, 120, 160, by]) {
+    await input.send("Input.dispatchTouchEvent", { type: moved === 0 ? "touchStart" : "touchMove", touchPoints: [{ x, y: y - moved }] });
+  }
+  await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+for (const width of [390, 800]) {
+  test(`the page of a screen of ${width} pixels scrolls from the tracks, with the wheel and with a finger`, async ({ browserName, studio }) => {
+    await studio.page.setViewportSize({ width, height: 844 });
+    await studio.open();
+    await longSong(studio);
+    for (const hand of browserName === "chromium" ? ["wheel", "finger"] : ["wheel"]) {
+      await studio.quit();
+      await studio.open();
+      await expect(studio.page.locator(".track")).toHaveCount(16);
+      await studio.drawn();
+      const name = await box(studio.page.locator(".track-name").nth(8));
+      const place = { x: name.x + 20, y: name.y + 10 };
+      await studio.page.mouse.move(place.x, place.y);
+      if (hand === "wheel") await studio.page.mouse.wheel(0, 200);
+      else await swipeUp(studio, place, 200);
+      await expect.poll(() => pageTop(studio), hand).toBeGreaterThan(100);
+    }
+  });
+}
+
+test("the page scrolls from a list that has nothing more to show", async ({ studio }) => {
+  await studio.page.setViewportSize({ width: 1_440, height: 900 });
+  await studio.open();
+  await expect(studio.page.locator("#tracks")).toHaveAttribute("data-cut", "");
+  await studio.page.locator("#track-list").hover();
+  await studio.page.mouse.wheel(0, 200);
+  await expect.poll(() => pageTop(studio)).toBeGreaterThan(100);
+});
+
 test("the help is read to its end with the keyboard, and its title and its answers stay in place", async ({ studio }) => {
   await studio.page.setViewportSize({ width: 900, height: 420 });
   await studio.open();
