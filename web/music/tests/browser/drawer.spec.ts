@@ -81,6 +81,31 @@ test("on a phone the songs slide over the tracks, which wait, and leave with Esc
   await expect(songs).toBeVisible();
 });
 
+test("on a phone the keyboard goes into the songs that it opens, and Escape brings it back to the tab", async ({ studio }) => {
+  await studio.page.setViewportSize(PHONE);
+  await studio.open();
+  const [tab, songs] = [studio.page.locator("#show-songs"), studio.page.locator("#songs")];
+  for (const back of [false, true]) {
+    await tab.focus();
+    await studio.page.keyboard.press("Enter");
+    await expect(songs).toBeVisible();
+    await expect(studio.page.locator("#songs-title")).toBeFocused();
+    await studio.page.keyboard.press("Tab");
+    await expect(studio.page.locator("#invite-choose-rom")).toBeFocused();
+    if (back) await tab.focus();
+    await studio.page.keyboard.press("Escape");
+    await expect(songs).toBeHidden();
+    await expect(tab).toBeFocused();
+  }
+  await studio.request("view.set", { songs: true });
+  await expect(songs).toBeVisible();
+  await studio.request("view.set", { songs: false });
+  await studio.page.locator("#title").focus();
+  await studio.request("view.set", { songs: true });
+  await expect(songs).toBeVisible();
+  await expect(studio.page.locator("#title")).toBeFocused();
+});
+
 test("the songs slide, unless the visitor refuses what moves", async ({ studio }) => {
   await studio.page.setViewportSize(PHONE);
   const slides = async (): Promise<number> => {

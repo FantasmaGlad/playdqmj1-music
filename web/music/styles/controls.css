@@ -122,7 +122,7 @@ dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap:
 .body:focus-visible { outline-offset: 3px; }
 dialog::backdrop { background: var(--veil); }
 dialog h2 { font-size: 1.0625rem; }
-dialog h2:focus { outline: 0; }
+dialog h2:focus, #songs-title:focus { outline: 0; }
 .answers { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .labelled { display: grid; grid-template-columns: 14rem minmax(0, 1fr); align-items: center; }
 table { width: 100%; border-collapse: collapse; text-align: start; }

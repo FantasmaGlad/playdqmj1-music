@@ -122,7 +122,7 @@ function songs(text: Text): string {
   const tab = `<span class="tab-label">${icon("caret-down", "caret")}${icon("music-notes")}<span class="name">${labelOf(text, "show_songs")}</span></span>`;
   return `<button type="button" id="show-songs" class="songs-tab" data-action="show_songs" aria-expanded="true" aria-controls="songs">${tab}</button>
 <section class="songs" id="songs" aria-labelledby="songs-title">
-<h2 id="songs-title">${escape(text.regions.songs)}</h2>
+<h2 id="songs-title" tabindex="-1">${escape(text.regions.songs)}</h2>
 <div class="filters" id="song-filters">
 ${select(text, "songs_kind", Object.entries(text.options.kind), "boxed")}
 ${input(text, "songs_search", `type="search" maxlength="64" placeholder="${escape(text.fields.songs_search)}"`, "boxed")}

@@ -26,12 +26,16 @@ function remember(isOpen: boolean): void {
 export class Drawer {
   private readonly root: HTMLElement;
   private readonly covered: readonly HTMLElement[];
+  private readonly tab: HTMLElement;
+  private readonly title: HTMLElement;
   private readonly narrow: MediaQueryList;
   private isOpen: boolean;
 
   constructor(root: HTMLElement, set: (change: Partial<View>) => void) {
     this.root = root;
     this.covered = COVERED.map((id) => find(root, id, HTMLElement));
+    this.tab = find(root, "show-songs", HTMLElement);
+    this.title = find(root, "songs-title", HTMLElement);
     this.narrow = matchMedia(NARROW);
     this.isOpen = remembered() ?? !this.narrow.matches;
     this.narrow.addEventListener("change", ({ matches }) => {
@@ -42,20 +46,23 @@ export class Drawer {
     root.addEventListener("click", ({ target }) => {
       if (target === root && this.covers()) close();
     });
-    const tab = find(root, "show-songs", HTMLElement);
-    find(root, "songs", HTMLElement).addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || !this.covers()) return;
-      event.stopPropagation();
-      close();
-      tab.focus();
-    });
+    for (const part of [this.tab, find(root, "songs", HTMLElement)]) {
+      part.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !this.covers()) return;
+        event.stopPropagation();
+        close();
+        this.tab.focus();
+      });
+    }
     set({ songs: this.isOpen });
   }
 
   refresh({ songs }: View): void {
-    if (songs !== this.isOpen) remember(songs);
+    const changes = songs !== this.isOpen;
+    if (changes) remember(songs);
     this.isOpen = songs;
     this.show();
+    if (changes && this.covers() && document.activeElement === this.tab) this.title.focus();
   }
 
   private covers(): boolean {
