@@ -1,8 +1,8 @@
 import type { Session } from "./engine/session.ts";
 import type { Model } from "./view/model.ts";
 
-export type FileKind = "rom" | "project";
-export type SavedFile = { name: string; bytes: number };
+type FileKind = "rom" | "project";
+type SavedFile = { name: string; bytes: number };
 export type FileSystem = { choose(kind: FileKind): void; download(name: string, blob: Blob): void };
 
 const LONGEST_NAME = 64;

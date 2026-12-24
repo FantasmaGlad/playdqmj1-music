@@ -1,9 +1,9 @@
 import type { Code, Language } from "./languages.ts";
 import { pathOf } from "./languages.ts";
 
-export type PageText = { title: string; description: string; share: readonly string[]; tools: { title: string; home: string } };
+type PageText = { title: string; description: string; share: readonly string[]; tools: { title: string; home: string } };
 
-export type Relation = { readonly rel: string; readonly type: string; readonly href: string };
+type Relation = { readonly rel: string; readonly type: string; readonly href: string };
 
 export type Document = {
   readonly path: string;

@@ -2,7 +2,7 @@
 
 | File | Content |
 | :--- | :--- |
-| `playdqmj1-studio-@VERSION@.tar.zst` | The site, the licenses, `version.json` and the checksum of every file |
+| `playdqmj1-music-@VERSION@.tar.zst` | The site, the licenses, `version.json` and the checksum of every file |
 | `*.cdx.json` | CycloneDX bill of materials of the WebAssembly modules |
 | `*.sigstore.json` | Provenance attestation of the archive and of the bill of materials |
 | `SHA256SUMS`, `SHA256SUMS.asc` | Checksums and their signature by the release key |
@@ -14,7 +14,7 @@ No game data is part of the release.
 ```bash
 repo=@REPOSITORY@
 tag=v@VERSION@
-file=playdqmj1-studio-@VERSION@.tar.zst
+file=playdqmj1-music-@VERSION@.tar.zst
 base=https://github.com/$repo/releases/download/$tag
 for name in "$file" "$file.sigstore.json" SHA256SUMS SHA256SUMS.asc; do
   curl -fsSLO "$base/$name"

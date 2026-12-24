@@ -11,8 +11,8 @@ tag=$2
 commit=$3
 export LC_ALL=C
 identity="https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@refs/tags/$tag"
-archive="playdqmj1-studio-${tag#v}.tar.zst"
-subjects=("playdqmj1-studio-${tag#v}.cdx.json" "$archive")
+archive="playdqmj1-music-${tag#v}.tar.zst"
+subjects=("playdqmj1-music-${tag#v}.cdx.json" "$archive")
 
 fail() {
   echo "ERROR: $1" >&2

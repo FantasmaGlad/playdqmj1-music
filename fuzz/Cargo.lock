@@ -173,6 +173,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "playdqmj1-music-fuzz"
+version = "0.0.0"
+dependencies = [
+ "libfuzzer-sys",
+ "playdqmj1-music-control",
+ "playdqmj1-song",
+]
+
+[[package]]
 name = "playdqmj1-nds"
 version = "0.1.0"
 source = "git+https://github.com/FantasmaGlad/playdqmj1-core?rev=1610bcfd31432609b3d6c1875f5a714d583d2c1c#1610bcfd31432609b3d6c1875f5a714d583d2c1c"
@@ -213,15 +222,6 @@ dependencies = [
  "playdqmj1-core",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "playdqmj1-studio-fuzz"
-version = "0.0.0"
-dependencies = [
- "libfuzzer-sys",
- "playdqmj1-music-control",
- "playdqmj1-song",
 ]
 
 [[package]]

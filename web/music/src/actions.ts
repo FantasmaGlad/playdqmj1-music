@@ -77,7 +77,7 @@ async function removeNotes({ api, model }: Context): Promise<unknown> {
   return setView({ api }, { selection: [] });
 }
 
-export type NoteChange = Pick<Note, "id"> & Partial<NewNote>;
+type NoteChange = Pick<Note, "id"> & Partial<NewNote>;
 
 export async function updateNotes({ api, model }: Context, change: (notes: readonly Note[]) => NoteChange[]): Promise<unknown> {
   const { track } = model;

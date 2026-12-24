@@ -63,7 +63,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for file in "playdqmj1-studio-${TAG#v}.tar.zst" "playdqmj1-studio-${TAG#v}.cdx.json"; do
+          for file in "playdqmj1-music-${TAG#v}.tar.zst" "playdqmj1-music-${TAG#v}.cdx.json"; do
             gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$RUNNER_TEMP/published"
             sha256sum "$RUNNER_TEMP/published/$file" "$RUNNER_TEMP/rebuilt/$file"
             cmp "$RUNNER_TEMP/published/$file" "$RUNNER_TEMP/rebuilt/$file"

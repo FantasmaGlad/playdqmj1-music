@@ -65,7 +65,7 @@ async function replaceSite(site: Site, folder: string): Promise<void> {
   rmSync(last, { recursive: true, force: true });
 }
 
-export type DevServer = { url: string; close: () => Promise<void> };
+type DevServer = { url: string; close: () => Promise<void> };
 
 export async function serve(site: Site, folder: string, port: number, watched: readonly string[]): Promise<DevServer> {
   const pages = new Set<ServerResponse>();

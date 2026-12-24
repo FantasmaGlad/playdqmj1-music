@@ -14,12 +14,13 @@ Canonical: https://play.dqmj1.wiki/.well-known/security.txt
 Canonical: https://dqmj1.wiki/.well-known/security.txt
 Canonical: https://reverse.dqmj1.wiki/.well-known/security.txt
 Canonical: https://music.dqmj1.wiki/.well-known/security.txt
+Canonical: https://packages.dqmj1.wiki/.well-known/security.txt
 Policy: https://security.dqmj1.wiki/
 Policy: https://github.com/FantasmaGlad/playdqmj1-client/security/policy
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQTuUwMalqzzekZQZm7l4uNo8qH3BgUCaywGLQAKCRDl4uNo8qH3
-BoP7AP45qItf3GlTI5k0aYCZjrhDU6TLTGFJEJkpI35iUX6dCgD/eMmiPvXLiG6i
-cBBZIovfN5Q5f9/uAETzFeIZs1Vnfwo=
-=gwjW
+iHUEARYKAB0WIQTuUwMalqzzekZQZm7l4uNo8qH3BgUCayxIMQAKCRDl4uNo8qH3
+Bh5vAQCTfazYdiOCq1uslmO+w/CO2EMTCXbO8Mu4771vpbuzNwD+NolLdHUENZmb
+nGr01++ZpatIvYUgjqGleU7KyQwL9wA=
+=yCQ0
 -----END PGP SIGNATURE-----

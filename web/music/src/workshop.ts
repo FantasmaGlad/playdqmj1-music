@@ -41,7 +41,7 @@ const BUDGET_DELAY_MS = 300;
 const EXPORT_TURN_MS = 8;
 const MAX_PROJECT_BYTES = 16 << 20;
 
-export type WorkshopAssets = { readonly audio: AudioAssets; readonly romWorkerUrl: string };
+type WorkshopAssets = { readonly audio: AudioAssets; readonly romWorkerUrl: string };
 
 export class Notice {
   private readonly message: HTMLElement;

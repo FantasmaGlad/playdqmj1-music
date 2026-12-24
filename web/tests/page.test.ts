@@ -6,7 +6,7 @@ import { MUSIC } from "../music/site.ts";
 import { robots, siteName, sitemap } from "../shared/crawlers.ts";
 import { escape } from "../shared/escape.ts";
 import { LANGUAGES, pathOf } from "../shared/languages.ts";
-import { CONTRIBUTING, COPY, GAME, PROJECT, ROM_MAP, SECURITY, SOURCE } from "../shared/links.ts";
+import { CONTRIBUTING, COPY, GAME, PACKAGES, PROJECT, ROM_MAP, SECURITY, SOURCE } from "../shared/links.ts";
 import { renderDocument, renderMissing, renderPage } from "../shared/page.ts";
 import { urlOf } from "../shared/site.ts";
 
@@ -127,7 +127,7 @@ test("a page says whom the rights belong to and where to report a flaw", () => {
     const titles = [game.title, project.title, MUSIC.texts[language.code].tools.title, languages];
     assert.deepEqual([...foot.matchAll(/<h2>([^<]+)<\/h2>/g)].map(([, title]) => title), titles);
     const own = pathOf(language);
-    for (const site of [PROJECT, GAME, ROM_MAP, SECURITY]) assert.ok(foot.includes(`<a href="${site}${own}"`), `${language.code}: ${site}`);
+    for (const site of [PROJECT, GAME, ROM_MAP, PACKAGES, SECURITY]) assert.ok(foot.includes(`<a href="${site}${own}"`), `${language.code}: ${site}`);
     for (const page of ["leaderboards", "replays", "status"]) assert.ok(foot.includes(`<a href="${GAME}${own}${page}"`), page);
     assert.ok(foot.includes(`<a href="${CONTRIBUTING}">${project.contribute}</a>`));
     assert.ok(foot.includes(`<a href="${own}" aria-current="page">`));

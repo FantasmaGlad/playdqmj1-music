@@ -14,7 +14,7 @@ import { checkedView, MAX_STEP } from "./view/view.ts";
 const invalid = (message: string): RequestError => new RequestError(-32602, message, "out_of_range");
 
 type Projects = Pick<Autosave, "refresh" | "open" | "file" | "remove">;
-export type PageParts = { model: Model; session: Session; files: Files; roms: RomLoader; projects: Projects };
+type PageParts = { model: Model; session: Session; files: Files; roms: RomLoader; projects: Projects };
 
 const viewOf = ({ view }: Model): View => ({ ...view, selection: [...view.selection] });
 

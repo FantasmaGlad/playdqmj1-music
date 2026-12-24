@@ -5,7 +5,7 @@ import type { Palette } from "./palette.ts";
 import { trackColor } from "./palette.ts";
 import type { Surface } from "./surface.ts";
 
-export type OverviewScene = {
+type OverviewScene = {
   readonly song: Song;
   readonly view: View;
   readonly shownTrack: number | null;

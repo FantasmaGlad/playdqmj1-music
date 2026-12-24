@@ -2,7 +2,7 @@
   <img src="docs/cover.png" width="240" alt="Cover art of Dragon Quest Monsters: Joker">
 </p>
 
-<h1 align="center">playdqmj1-studio</h1>
+<h1 align="center">playdqmj1-music</h1>
 
 <p align="center">
   <b>English</b> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.ja.md">日本語</a>
@@ -19,11 +19,11 @@
 </p>
 
 <p align="center">
-  <a href="https://codeberg.org/FantasmaGlad/playdqmj1-studio"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/codeberg-white.svg"><img src="docs/icons/codeberg.svg" width="16" height="16" valign="middle" alt="Codeberg"></picture></a>&nbsp;Backup copy:&nbsp;<a href="https://codeberg.org/FantasmaGlad/playdqmj1-studio">codeberg.org/FantasmaGlad/playdqmj1-studio</a>
+  <a href="https://codeberg.org/FantasmaGlad/playdqmj1-music"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/codeberg-white.svg"><img src="docs/icons/codeberg.svg" width="16" height="16" valign="middle" alt="Codeberg"></picture></a>&nbsp;Backup copy:&nbsp;<a href="https://codeberg.org/FantasmaGlad/playdqmj1-music">codeberg.org/FantasmaGlad/playdqmj1-music</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/FantasmaGlad/playdqmj1-studio/actions/workflows/ci.yml"><img src="https://github.com/FantasmaGlad/playdqmj1-studio/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/FantasmaGlad/playdqmj1-music/actions/workflows/ci.yml"><img src="https://github.com/FantasmaGlad/playdqmj1-music/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License: MIT"></a>
 </p>
 
@@ -45,6 +45,7 @@ Read the [contributing guide](docs/CONTRIBUTING.md) and the [code of conduct](do
 | [playdqmj1-core](https://github.com/FantasmaGlad/playdqmj1-core) | Formats, battles and protocol |
 | [playdqmj1-reverse](https://github.com/FantasmaGlad/playdqmj1-reverse) | ROM tools and verification |
 | [playdqmj1-decomp](https://github.com/FantasmaGlad/playdqmj1-decomp) | [reverse.dqmj1.wiki](https://reverse.dqmj1.wiki) |
+| [playdqmj1-packages](https://github.com/FantasmaGlad/playdqmj1-packages) | [packages.dqmj1.wiki](https://packages.dqmj1.wiki) |
 | [playdqmj1-security](https://github.com/FantasmaGlad/playdqmj1-security) | Vulnerability reports and release keys |
 | [playdqmj1-wiki](https://github.com/FantasmaGlad/playdqmj1-wiki) | [dqmj1.wiki](https://dqmj1.wiki) |
 

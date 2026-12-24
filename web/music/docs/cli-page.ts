@@ -10,7 +10,7 @@ const CRATE = join(import.meta.dirname, "../../../crates/music-cli");
 const read = (path: string): string => readFileSync(join(CRATE, path), "utf8");
 
 const BUILD = `git clone ${SOURCE}.git
-cd playdqmj1-studio
+cd playdqmj1-music
 cargo build --release --locked -p playdqmj1-music-cli
 target/release/playdqmj1-music --help`;
 
