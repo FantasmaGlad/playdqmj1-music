@@ -1,2 +1,6 @@
+const SIGNS: Readonly<Record<string, string>> = { "&quot;": '"', "&lt;": "<", "&gt;": ">", "&amp;": "&" };
+
 export const plainText = (html: string): string =>
-  html.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
+  Array.from(html.matchAll(/>([^<]+)/g), ([, text = ""]) => text)
+    .join("")
+    .replace(/&(?:quot|lt|gt|amp);/g, (sign) => SIGNS[sign] ?? sign);
