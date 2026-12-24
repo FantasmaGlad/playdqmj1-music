@@ -80,7 +80,7 @@ export const ja: Text = {
     out_of_range: "値が範囲外です。", invalid_file: "このファイルは読み込めません。", busy: "ほかの処理を実行中です。", unsupported: "本体ではできません。", in_use: "この曲は別のタブで開いています。", other: "実行できませんでした：{cause}",
   },
   cursor: { empty: "{key}、{bar} 小節目、{beat} 拍目", note: "{key}、{bar} 小節目、{beat} 拍目：音符", selected: "選択中の音符：{count}" },
-  coming: "未対応：MIDI ファイルと MIDI キーボード、タッチ操作、ゲーム機のファイル形式、FLAC、Opus、MP3。",
+  coming: "未対応：MIDI ファイルと MIDI キーボード、タッチ操作、本体のファイル形式、FLAC、Opus、MP3。",
   icons: "アイコン：Phosphor 2.1.1、MIT ライセンス",
   licenses: "音源エンジンとライブラリのライセンス",
   keys: { Space: "スペース", Up: "上", Down: "下", Left: "左", Right: "右" },

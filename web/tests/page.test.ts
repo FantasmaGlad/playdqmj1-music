@@ -127,13 +127,29 @@ test("a page says whom the rights belong to and where to report a flaw", () => {
     const titles = [game.title, project.title, MUSIC.texts[language.code].tools.title, languages];
     assert.deepEqual([...foot.matchAll(/<h2>([^<]+)<\/h2>/g)].map(([, title]) => title), titles);
     const own = pathOf(language);
-    for (const site of [PROJECT, GAME, ROM_MAP, PACKAGES, SECURITY]) assert.ok(foot.includes(`<a href="${site}${own}"`), `${language.code}: ${site}`);
-    for (const page of ["leaderboards", "replays", "status"]) assert.ok(foot.includes(`<a href="${GAME}${own}${page}"`), page);
-    assert.ok(foot.includes(`<a href="${CONTRIBUTING}">${project.contribute}</a>`));
+    const links = [...foot.matchAll(/<a href="(https:[^"]+)">([^<]+)<\/a>/g)].map(([, href, label]) => [href, label]);
+    assert.deepEqual(links, [
+      [`${GAME}${own}`, game.play],
+      [`${GAME}${own}leaderboards`, game.leaderboards],
+      [`${GAME}${own}replays`, game.replays],
+      [`${GAME}${own}status`, game.status],
+      [`${PROJECT}${own}project/`, project.about],
+      [SOURCE, project.source],
+      [COPY, project.copy],
+      [`${ROM_MAP}${own}`, project.decompilation],
+      [`${PACKAGES}${own}`, project.packages],
+      [CONTRIBUTING, project.contribute],
+      [`${SECURITY}${own}`, project.report],
+    ]);
     assert.ok(foot.includes(`<a href="${own}" aria-current="page">`));
   }
   assert.equal(SOURCE, /^repository = "([^"]+)"$/m.exec(read("Cargo.toml"))?.[1]);
   assert.ok(read("README.md").includes(`"${COPY}"`));
+});
+
+test("the link to the client says in each language that it opens a viewer", () => {
+  const labels = PAGES.map(({ language, html }) => new RegExp(`<a href="${GAME}${pathOf(language)}">([^<]+)</a>`).exec(html)?.[1]);
+  assert.deepEqual(labels, ["Open the viewer", "Ouvrir la visionneuse", "ビューアを開く"]);
 });
 
 test("a page holds no inline script or style, which its policy refuses", () => {
