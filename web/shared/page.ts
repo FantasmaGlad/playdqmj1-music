@@ -1,5 +1,6 @@
 import { siteName } from "./crawlers.ts";
 import { escape } from "./escape.ts";
+import { FAVICON } from "./favicon.ts";
 import { renderFooter } from "./footer.ts";
 import type { Language } from "./languages.ts";
 import { DEFAULT_LANGUAGE, LANGUAGES, pathOf } from "./languages.ts";
@@ -17,6 +18,7 @@ function head(title: string, extra: readonly string[], assets: readonly string[]
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escape(title)}</title>`,
+    ...FAVICON,
     ...extra,
     ...assets.map(asset),
     "</head>",

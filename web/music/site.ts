@@ -57,7 +57,7 @@ export const MUSIC: Site = {
       tools: { title: "Musique", home: "Atelier de musique" },
     },
     ja: {
-      title: `${NAME} | ドラゴンクエストモンスターズ ジョーカー`,
+      title: `${NAME} | ドラゴンクエストモンスターズ ジョーカーの作曲ツール`,
       share: ["ドラゴンクエストモンスターズ ジョーカー", "ゲームの楽器で作曲"],
       description:
         "『ドラゴンクエストモンスターズ ジョーカー』の楽器を使い、ご自身の ROM から作曲できます。ROM がブラウザの外へ送られることはありません。ファンによる非公式のプロジェクトです。",
