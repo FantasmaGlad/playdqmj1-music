@@ -438,7 +438,10 @@ test("a list asked while songs are written has each of them that no tab holds", 
   const made = await bench({
     ...tab,
     store: { ...store, all: async () => { const all = await store.all(); isWriting = false; return all; } },
-    locks: { ...locks, taken: async () => new Set([...(await locks.taken()), ...(isWriting ? ["other"] : [])]) },
+    locks: { ...locks, taken: () => {
+      const writing = isWriting ? ["other"] : [];
+      return locks.taken().then((held) => new Set([...held, ...writing]));
+    } },
   });
   browser.records.set("other", { title: "Other", file: "{}", unsaved: true, opening: { from: "new", lost: 0 }, changed: 1 });
   await made.api.request({ method: "project.list" });
