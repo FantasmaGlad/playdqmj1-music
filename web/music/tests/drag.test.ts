@@ -50,6 +50,12 @@ test("a second finger gives the gesture up for the one of two fingers, and a mou
   canvas.send("pointerup", 4, 30, "touch");
   canvas.send("pointermove", 1, 70, "touch");
   assert.deepEqual(seen, ["one at 0", "one given up", "two at 10", "two to 30", "two ends"]);
+  canvas.send("pointerdown", 6, 30, "touch");
+  canvas.send("pointercancel", 6, 30, "touch");
+  canvas.send("pointerdown", 7, 30, "touch");
+  canvas.send("pointerup", 7, 30, "touch");
+  canvas.send("pointerup", 1, 70, "touch");
+  assert.deepEqual(seen.slice(5), ["two at 40", "two given up", "two at 40", "two ends"]);
   assert.equal(drags.cancel(), false);
 });
 

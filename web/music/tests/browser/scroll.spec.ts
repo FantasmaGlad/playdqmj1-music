@@ -262,6 +262,34 @@ test("two fingers scroll the notes and write none", async ({ studio }) => {
   expect(await written()).toBe(notes);
 });
 
+test("a finger that comes back while the other one stays writes no note", async ({ browserName, studio }) => {
+  await studio.page.addInitScript(() => { Element.prototype.setPointerCapture = () => undefined; });
+  await studio.open();
+  await longSong(studio);
+  const { x, y } = await box(studio.page.locator("#note-grid"));
+  const written = async (): Promise<number> => (await studio.request<Song>("song.get")).tracks[0]?.notes ?? 0;
+  const [notes, before] = [await written(), await view(studio)];
+  const steps = [["down", 1, 300, 60], ["down", 2, 360, 60], ["up", 2, 360, 60], ["down", 2, 360, 60], ["move", 2, 300, 60], ["up", 2, 300, 60], ["up", 1, 300, 60]] as const;
+  if (browserName === "chromium") {
+    const input = await studio.page.context().newCDPSession(studio.page);
+    const held = new Map<number, { x: number; y: number; id: number }>();
+    for (const [type, id, left, top] of steps) {
+      if (type === "up") held.delete(id);
+      else held.set(id, { x: x + left, y: y + top, id });
+      await input.send("Input.dispatchTouchEvent", { type: type === "down" ? "touchStart" : type === "move" ? "touchMove" : "touchEnd", touchPoints: [...held.values()] });
+    }
+  } else {
+    await studio.page.locator("#note-grid").evaluate((grid, [given, at]) => {
+      for (const [type, pointerId, left, top] of given) {
+        grid.dispatchEvent(new PointerEvent(`pointer${type}`, { pointerId, pointerType: "touch", clientX: at.x + left, clientY: at.y + top, bubbles: true }));
+      }
+    }, [steps, { x, y }] as const);
+  }
+  await studio.drawn();
+  expect(await written()).toBe(notes);
+  expect((await view(studio)).left).toBeGreaterThan(before.left);
+});
+
 test("the page of a phone keeps its width when the songs of a ROM are listed", async ({ studio }) => {
   await studio.page.setViewportSize({ width: 390, height: 844 });
   await studio.open();

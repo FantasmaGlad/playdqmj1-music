@@ -4,6 +4,8 @@ export type Gesture = { move(point: Point): void; end(point: Point): void; cance
 type Start = (point: Point) => Gesture | null;
 type Held = { readonly target: HTMLElement; readonly points: Map<number, Point>; gesture: Gesture };
 
+const AT_REST: Gesture = { move: () => undefined, end: () => undefined, cancel: () => undefined };
+
 function middle(points: ReadonlyMap<number, Point>, last: Point): Point {
   const all = [...points.values()];
   const mean = (axis: "x" | "y"): number => all.reduce((sum, point) => sum + point[axis], 0) / all.length;
@@ -17,6 +19,15 @@ export class Drags {
     const pointOf = (event: PointerEvent): Point => {
       const { left, top } = target.getBoundingClientRect();
       return { x: event.clientX - left, y: event.clientY - top, button: event.button, shift: event.shiftKey, alt: event.altKey };
+    };
+    const lifted = (event: PointerEvent, finish: (gesture: Gesture, point: Point) => void): void => {
+      const { held, point } = followed(event) ?? {};
+      if (!held || !point) return;
+      const { gesture } = held;
+      held.points.delete(event.pointerId);
+      held.gesture = AT_REST;
+      if (held.points.size === 0) this.current = null;
+      finish(gesture, point);
     };
     const followed = (event: PointerEvent): { held: Held; point: Point } | null => {
       const held = this.current;
@@ -34,15 +45,8 @@ export class Drags {
       const { held, point } = followed(event) ?? {};
       if (point) held?.gesture.move(point);
     });
-    target.addEventListener("pointerup", (event) => {
-      const { held, point } = followed(event) ?? {};
-      if (!held || !point) return;
-      this.current = null;
-      held.gesture.end(point);
-    });
-    target.addEventListener("pointercancel", (event) => {
-      if (this.current?.points.has(event.pointerId)) this.cancel();
-    });
+    target.addEventListener("pointerup", (event) => lifted(event, (gesture, point) => gesture.end(point)));
+    target.addEventListener("pointercancel", (event) => lifted(event, (gesture) => gesture.cancel()));
   }
 
   cancel(): boolean {
