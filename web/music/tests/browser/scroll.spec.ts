@@ -101,6 +101,23 @@ test("the page scrolls from a list that has nothing more to show", async ({ stud
   await expect.poll(() => pageTop(studio)).toBeGreaterThan(100);
 });
 
+test("the notes fade on each side that goes on, and on no other", async ({ studio }) => {
+  await studio.open();
+  await longSong(studio);
+  const grid = studio.page.locator("#note-grid");
+  const faded = (): Promise<Record<string, number>> => grid.evaluate((canvas) => {
+    const style = getComputedStyle(canvas);
+    return Object.fromEntries(["above", "below", "before", "after"].map((side) => [side, Number.parseFloat(style.getPropertyValue(`--${side}`))]));
+  });
+  const all = await faded();
+  for (const [side, size] of Object.entries(all)) expect(size, side).toBeGreaterThan(0);
+  await studio.request("view.set", { left: 0, top: 128 });
+  await studio.drawn();
+  expect(await faded()).toEqual({ above: 0, below: all["below"], before: 0, after: all["after"] });
+  const mask = await grid.evaluate((canvas) => getComputedStyle(canvas).maskImage);
+  expect(mask).toMatch(/0(?:px|rem).*calc\(100% - (?:20px|1\.25rem)\)/);
+});
+
 test("the help is read to its end with the keyboard, and its title and its answers stay in place", async ({ studio }) => {
   await studio.page.setViewportSize({ width: 900, height: 420 });
   await studio.open();

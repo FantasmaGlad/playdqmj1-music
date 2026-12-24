@@ -79,7 +79,7 @@ output { font-variant-numeric: tabular-nums; }
 .menu:focus { outline: 0; }
 .scroller { overflow-y: auto; }
 :where(.scroller[data-cut]:not([data-cut=""])), .menu, .body { overscroll-behavior: contain; }
-.scroller, #note-grid {
+:where(.scroller, #note-grid) {
   --above: 0px;
   --below: 0px;
   --before: 0px;
