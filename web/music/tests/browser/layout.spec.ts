@@ -4,6 +4,7 @@ const WIDTHS = [2_560, 1_920, 1_600, 1_440, 1_400, 1_380, 1_366, 1_345, 1_344, 1
 
 for (const [language, path] of [["English", ""], ["French", "fr/"], ["Japanese", "ja/"]] as const) {
   test(`no control of a bar hides another one or leaves the page, at any width, in ${language}`, async ({ studio }) => {
+    await studio.page.emulateMedia({ reducedMotion: "reduce" });
     await studio.open(path);
     await studio.request("view.set", { settings: true });
     const hidden: string[] = [];
@@ -25,6 +26,26 @@ for (const [language, path] of [["English", ""], ["French", "fr/"], ["Japanese",
   });
 }
 
+for (const path of ["", "fr/", "ja/"]) {
+  test(`no dialog of the page /${path} cuts its fields on a phone`, async ({ studio }) => {
+    await studio.page.setViewportSize({ width: 390, height: 844 });
+    await studio.open(path);
+    for (const dialog of ["new", "export", "help", "replace", "delete"]) {
+      await studio.request("view.set", { dialog });
+      await expect(studio.page.locator(`#${dialog}-dialog`)).toBeVisible();
+      const cut = await studio.page.locator(`#${dialog}-dialog .body`).evaluate((body) => {
+        const { left, right } = body.getBoundingClientRect();
+        const out = [...body.querySelectorAll("*")].filter((each) => each.checkVisibility()).filter((each) => {
+          const box = each.getBoundingClientRect();
+          return box.left < left || box.right > right;
+        });
+        return [...(body.scrollWidth > body.clientWidth ? [`${body.scrollWidth} px in ${body.clientWidth}`] : []), ...out.map((each) => each.id || each.localName)];
+      });
+      expect(cut, dialog).toEqual([]);
+    }
+  });
+}
+
 test("a button that is on shows it by more than its color", async ({ studio }) => {
   await studio.open();
   const [track] = (await studio.request<{ tracks: { id: number }[] }>("song.get")).tracks;
@@ -34,7 +55,7 @@ test("a button that is on shows it by more than its color", async ({ studio }) =
     const drawing = [...button.querySelectorAll("svg")].findIndex((each) => each.checkVisibility());
     return JSON.stringify([boxShadow === "none", backgroundColor, drawing]);
   });
-  for (const id of ["#loop", `#track-${track?.id}-solo`, `#track-${track?.id}-mute`, "#show-settings", "#show-songs", "#tool-select", "#play"]) {
+  for (const id of ["#loop", `#track-${track?.id}-solo`, `#track-${track?.id}-mute`, "#show-settings", "#tool-select", "#play"]) {
     const button = studio.page.locator(id);
     const looks = new Map<string | null, string>();
     for (let turn = 0; turn < 2; turn += 1) {

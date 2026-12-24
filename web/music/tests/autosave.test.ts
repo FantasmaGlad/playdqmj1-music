@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { ACTIONS } from "../src/actions.ts";
 import type { StoredProject } from "../src/autosave.ts";
 import { RequestError } from "../src/engine/contract.ts";
-import { askToLast } from "../src/project-store.ts";
+import { askToLast, SlowStorage } from "../src/project-store.ts";
 import type { Bench } from "./bench.ts";
 import { bench, ROM } from "./bench.ts";
 import type { FakeTab } from "./storage.ts";
@@ -413,6 +413,39 @@ test("a refused storage warns, asks before leaving, tries again, and stops warni
   await pause();
   assert.deepEqual([made.model.keeping.failure, made.autosave.leaving()], [null, true]);
   assert.deepEqual(browser.titles(), ["Lost?", "Next, changed"]);
+});
+
+test("a storage that answers late stops the warning once it has written", async (context) => {
+  const pause = quiet(context);
+  const browser = new FakeBrowser();
+  const made = await bench(browser.tab());
+  const { promise, resolve } = Promise.withResolvers<void>();
+  browser.refusal = new SlowStorage(promise);
+  await rename(made, "Mine");
+  await pause();
+  assert.equal(made.model.keeping.failure, "the browser storage does not answer");
+  browser.refusal = null;
+  resolve();
+  await settle();
+  assert.deepEqual([made.model.keeping.failure, browser.titles()], [null, ["Mine"]]);
+});
+
+test("a list asked while songs are written has each of them that no tab holds", async () => {
+  const browser = new FakeBrowser();
+  const tab = browser.tab();
+  const { locks, store } = tab;
+  let isWriting = true;
+  const made = await bench({
+    ...tab,
+    store: { ...store, all: async () => { const all = await store.all(); isWriting = false; return all; } },
+    locks: { ...locks, taken: () => {
+      const writing = isWriting ? ["other"] : [];
+      return locks.taken().then((held) => new Set([...held, ...writing]));
+    } },
+  });
+  browser.records.set("other", { title: "Other", file: "{}", unsaved: true, opening: { from: "new", lost: 0 }, changed: 1 });
+  await made.api.request({ method: "project.list" });
+  assert.deepEqual(kept(made), ["Other ready"]);
 });
 
 test("a song saved in a file may be left without a question", async (context) => {

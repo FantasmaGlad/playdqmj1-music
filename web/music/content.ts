@@ -3,7 +3,7 @@ import { icon } from "./icons.ts";
 import type { NamedAction, Text } from "./locales/text.ts";
 import { fill, keysText } from "./locales/text.ts";
 import { QUALITIES } from "./src/actions.ts";
-import { VOICES } from "./src/engine/contract.ts";
+import { KEYS, STEPS_PER_BEAT, VOICES } from "./src/engine/contract.ts";
 import { SETTING_NAMES } from "./src/engine/settings.ts";
 import type { FieldName } from "./src/fields.ts";
 import { keysOf } from "./src/shortcuts.ts";
@@ -55,7 +55,7 @@ function choices(text: Text, action: "quality" | "beats", entries: readonly Choi
 
 const LINE = "<hr>";
 const menuPanel = (name: Menu, label: string, items: readonly string[]): string =>
-  `<div id="menu-${name}-panel" class="menu" role="menu" tabindex="-1" aria-label="${label}" popover="manual">\n${items.join("\n")}\n</div>`;
+  `<div id="menu-${name}-panel" class="menu scroller" role="menu" tabindex="-1" aria-label="${label}" popover="manual">\n${items.join("\n")}\n</div>`;
 const opening = (name: Menu): string => ` aria-haspopup="menu" aria-expanded="false" aria-controls="menu-${name}-panel"`;
 
 function menu(text: Text, name: Exclude<Menu, "none" | "track">, drawing: string, look: string, items: readonly string[]): string {
@@ -83,9 +83,7 @@ function projectBar(text: Text): string {
     item(text, "new_song", "file-plus"), item(text, "choose_project", "folder-open"), item(text, "save_project", "floppy-disk"), LINE,
     item(text, "show_export", "export"), LINE, item(text, "choose_rom", "game-controller"), item(text, "forget_rom", "trash"),
   ];
-  return `<h1>${NAME}</h1>
-${menu(text, "project", "folder-open", "tool", items)}
-${button(text, "show_songs", { icon: icon("music-notes"), look: "tool folding", extra: ' aria-controls="songs"' })}
+  return `${menu(text, "project", "folder-open", "tool", items)}
 ${RULE}
 ${input(text, "title", 'type="text" maxlength="64"', "quiet title")}
 ${iconButton(text, "undo", "arrow-counter-clockwise")}
@@ -121,20 +119,22 @@ const keptAnswers = (text: Text): string =>
   ].join("");
 
 function songs(text: Text): string {
-  return `<section class="songs" id="songs" aria-labelledby="songs-title">
-<h2 id="songs-title">${escape(text.regions.songs)}</h2>
+  const tab = `<span class="tab-label">${icon("caret-down", "caret")}${icon("music-notes")}<span class="name">${labelOf(text, "show_songs")}</span></span>`;
+  return `<button type="button" id="show-songs" class="songs-tab" data-action="show_songs" aria-expanded="true" aria-controls="songs">${tab}</button>
+<section class="songs" id="songs" aria-labelledby="songs-title">
+<h2 id="songs-title" tabindex="-1">${escape(text.regions.songs)}</h2>
 <div class="filters" id="song-filters">
 ${select(text, "songs_kind", Object.entries(text.options.kind), "boxed")}
 ${input(text, "songs_search", `type="search" maxlength="64" placeholder="${escape(text.fields.songs_search)}"`, "boxed")}
 </div>
 <div id="song-invite" class="invite"><p>${escape(text.rom.invite)}</p>${button(text, "choose_rom", { icon: icon("game-controller"), id: "invite-choose-rom", look: "tool main" })}</div>
-<ul id="song-list" class="song-list"></ul>
+<ul id="song-list" class="song-list scroller"></ul>
 <p id="song-none" hidden>${escape(text.song.none)}</p>
 </section>`;
 }
 
 function tracks(text: Text): string {
-  return `<section class="tracks" id="tracks" aria-labelledby="tracks-title">
+  return `<section class="tracks scroller" id="tracks" aria-labelledby="tracks-title">
 <h2 id="tracks-title" class="unseen">${escape(text.regions.tracks)}</h2>
 <div><ol id="track-list" class="track-list"></ol>${button(text, "add_track", { icon: icon("plus") })}</div>
 <div class="overview"><canvas id="overview" role="img" aria-label="${escape(text.canvas.overview)}"></canvas><div id="overview-head" class="playhead"></div></div>
@@ -178,22 +178,24 @@ ${button(text, "remove_setting")}`;
 function editor(text: Text): string {
   const canvas = (name: keyof Text["canvas"], id: string = name, role = "img", extra = ""): string =>
     `<canvas id="${id}" role="${role}" aria-label="${escape(text.canvas[name])}"${extra}></canvas>`;
-  return `<section class="editor" aria-labelledby="editor-title">
+  const steer = (name: "left" | "top", most: number, step: number): string =>
+    `<input id="${name}" data-field="${name}" class="steer" type="range" min="0" max="${most}" step="${step}" aria-label="${escape(text.fields[name])}" aria-controls="note-grid">`;
+  return `<section class="editor" id="editor" aria-labelledby="editor-title">
 <div class="grid-bar">
 ${toolbar(text.regions.tools, "left", noteTools(text))}
 <h2 id="editor-title"><span class="unseen">${escape(text.regions.editor)} </span><span id="editor-track"></span></h2>
 ${toolbar(text.regions.display, "right", viewTools(text))}
 </div>
 <div class="roll" id="roll">
+${steer("left", STEPS_PER_BEAT, STEPS_PER_BEAT)}
 ${canvas("ruler")}
+${steer("top", KEYS, 1)}
 ${canvas("keys")}
 <div class="grid">${canvas("grid", "note-grid", "application", ' tabindex="0" aria-describedby="cursor"')}<div id="grid-head" class="playhead"></div></div>
-<input id="top" data-field="top" class="scroll-top" type="range" min="0" max="128" step="any" aria-label="${escape(text.fields.top)}">
 <span class="lane-name">${escape(text.fields.velocity)}</span>
 ${canvas("velocity", "velocity-lane")}
 <div id="setting-bar" class="setting-bar">${toolbar(text.regions.setting, "left", settingTools(text))}</div>
 ${canvas("setting", "setting-lane")}
-<input id="left" data-field="left" class="scroll-left" type="range" min="0" max="1" step="any" aria-label="${escape(text.fields.left)}">
 </div>
 </section>`;
 }
@@ -201,7 +203,9 @@ ${canvas("setting", "setting-lane")}
 function dialog(id: string, title: string, body: string, actions: string): string {
   return `<dialog id="${id}-dialog" aria-labelledby="${id}-title">
 <h2 id="${id}-title" tabindex="-1" autofocus>${escape(title)}</h2>
+<div class="body scroller" role="group" aria-labelledby="${id}-title">
 ${body}
+</div>
 <div class="answers">${actions}</div>
 </dialog>`;
 }
@@ -263,6 +267,7 @@ ${row("menu_track", icon("dots-three-vertical"), "tool bare opener", opening("tr
 
 export function musicContent(text: Text, shortcuts: readonly (readonly [string, string])[]): string {
   return `<div id="studio" class="studio">
+<h1 class="unseen">${NAME}</h1>
 <div class="bar">
 ${toolbar(text.regions.project, "left", projectBar(text))}
 ${toolbar(text.regions.player, "center", playerBar(text))}

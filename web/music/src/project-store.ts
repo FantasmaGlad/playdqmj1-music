@@ -24,9 +24,18 @@ function completed(transaction: IDBTransaction): Promise<void> {
   });
 }
 
+export class SlowStorage extends Error {
+  readonly work: Promise<unknown>;
+
+  constructor(work: Promise<unknown>) {
+    super("the browser storage does not answer");
+    this.work = work;
+  }
+}
+
 async function inTime<T>(work: Promise<T>): Promise<T> {
   const { promise, reject } = Promise.withResolvers<never>();
-  const timer = setTimeout(() => reject(new Error("the browser storage does not answer")), ANSWER_WITHIN_MS);
+  const timer = setTimeout(() => reject(new SlowStorage(work)), ANSWER_WITHIN_MS);
   try {
     return await Promise.race([work, promise]);
   } finally {

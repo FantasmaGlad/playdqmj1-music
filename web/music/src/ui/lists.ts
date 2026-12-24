@@ -125,7 +125,6 @@ const matches = ({ name, id, kind }: GameSong, wantedKind: string, search: strin
 export class SongList {
   private readonly model: Model;
   private readonly text: Text;
-  private readonly panel: HTMLElement;
   private readonly list: HTMLElement;
   private readonly none: HTMLElement;
   private readonly invite: HTMLElement;
@@ -138,7 +137,6 @@ export class SongList {
   constructor(root: HTMLElement, model: Model, text: Text) {
     this.model = model;
     this.text = text;
-    this.panel = find(root, "songs", HTMLElement);
     this.list = find(root, "song-list", HTMLUListElement);
     this.none = find(root, "song-none", HTMLElement);
     this.filters = find(root, "song-filters", HTMLElement);
@@ -149,7 +147,6 @@ export class SongList {
 
   refresh(): void {
     const { view, songs } = this.model;
-    this.panel.hidden = !view.songs;
     this.invite.hidden = songs.length > 0;
     this.filters.hidden = songs.length === 0;
     this.list.hidden = songs.length === 0;

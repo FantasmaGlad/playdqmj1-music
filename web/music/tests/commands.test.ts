@@ -179,9 +179,9 @@ const PRESSES: readonly (readonly [Press, string])[] = [
   [press("3", "Digit3"), "view.set"],
   [press("o", "KeyO", ctrl), "file.choose"],
   [press("e", "KeyE", ctrl), "view.set"],
-  [press("ArrowUp", "", shift), "note.update"],
+  [press("ArrowUp", "", shift), "note.update view.set"],
   [press("ArrowRight", "", shift), "note.update"],
-  [press("ArrowDown"), "note.update"],
+  [press("ArrowDown"), "note.update view.set"],
   [press("Enter"), "note.add view.set"],
   [press("Delete"), "note.remove view.set"],
   [press("PageDown"), "view.set"],
@@ -230,6 +230,45 @@ test("every drawing and every key of a menu is named for a screen reader", () =>
     const items = [...page.matchAll(/<button[^>]*role="menuitem[^>]*>.*?<\/button>/g)].map(([item]) => item);
     assert.ok(items.filter((item) => item.includes("<kbd")).length > 9);
     for (const item of items) assert.equal(/aria-keyshortcuts="[^"]+"/.test(item), item.includes("<kbd"), item);
+  }
+});
+
+test("the arrows keep the moved notes in view, and leave the view alone while one of them is there", async () => {
+  const made = await gameBench();
+  const { api, context, model } = made;
+  const track = firstTrack(made);
+  const notes = [{ at: 0, key: 60, velocity: 90, length: 12 }, { at: 1_200, key: 60, velocity: 90, length: 12 }];
+  const added = await api.request<{ id: number }[]>({ method: "note.add", params: { track, notes } });
+  const walk = async (ids: readonly number[], key: string, times: number): Promise<void> => {
+    await api.request({ method: "view.set", params: { selection: ids } });
+    const arrow = SHORTCUTS.find(({ test: isIts }) => isIts(press(key)));
+    for (let turn = 0; turn < times; turn += 1) await arrow?.run(context, press(key));
+  };
+  const [near = -1, far = -1] = added.map(({ id }) => id);
+  const { width, height } = context.gridSize();
+  const inView = (id: number): boolean => {
+    const { left, top, step_width, key_height } = model.view;
+    const note = model.notesOf(track).find((each) => each.id === id) ?? assert.fail();
+    return note.at >= left && note.at < left + width / step_width && note.key < top && note.key >= top - height / key_height;
+  };
+  await api.request({ method: "view.set", params: { top: 70 } });
+  await walk([near], "ArrowUp", 20);
+  assert.ok(inView(near) && model.view.top > 70, String(model.view.top));
+  await walk([near, far], "ArrowRight", 4);
+  assert.deepEqual([inView(near), model.view.left], [true, 0]);
+  await walk([near, far], "ArrowRight", 60);
+  assert.ok(inView(far) && model.view.left > 0);
+});
+
+test("a song is not played from its end, unless it loops", async () => {
+  const made = await gameBench();
+  await made.api.request({ method: "view.set", params: { cursor_at: made.model.song?.steps ?? 0 } });
+  for (const [isLooped, expected] of [[true, "transport.play"], [false, ""]] as const) {
+    made.calls.length = 0;
+    await made.api.request({ method: "song.loop", params: { start: isLooped ? 0 : null } });
+    assert.equal(ACTIONS.play_here.enabled(made.model), isLooped);
+    await ACTIONS.play_here.run(made.context);
+    assert.equal(names(made), expected);
   }
 });
 

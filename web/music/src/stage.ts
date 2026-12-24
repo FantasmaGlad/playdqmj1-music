@@ -8,11 +8,16 @@ import type { Palette } from "./draw/palette.ts";
 import { trackColor } from "./draw/palette.ts";
 import { onResize, Surface } from "./draw/surface.ts";
 import type { Note, Setting, Track } from "./engine/contract.ts";
+import { KEYS, STEPS_PER_BEAT } from "./engine/contract.ts";
 import { SHOWN_RANGES } from "./engine/settings.ts";
+import type { Text } from "../locales/text.ts";
+import { fill } from "../locales/text.ts";
 import { find } from "./ui/dom.ts";
+import { showCut } from "./ui/edges.ts";
 import type { Frame } from "./view/frame.ts";
 import { scrollLimits, xOf } from "./view/geometry.ts";
 import type { Model } from "./view/model.ts";
+import { keyName, positionText } from "./view/time.ts";
 
 const SURFACES = ["overview", "ruler", "keys", "note-grid", "velocity-lane", "setting-lane"] as const;
 type SurfaceName = (typeof SURFACES)[number];
@@ -25,14 +30,14 @@ export class Stage {
   private readonly model: Model;
   private readonly palette: Palette;
   private readonly root: HTMLElement;
-  private readonly names: readonly string[];
+  private readonly text: Text;
   private readonly heads: Readonly<Record<"overview" | "grid", HTMLElement>>;
   private readonly scroll: Readonly<Record<"left" | "top", HTMLInputElement>>;
   private setting: Setting | null = null;
   private sounding = "";
 
-  constructor(root: HTMLElement, model: Model, palette: Palette, names: readonly string[]) {
-    this.names = names;
+  constructor(root: HTMLElement, model: Model, palette: Palette, text: Text) {
+    this.text = text;
     this.root = root;
     this.model = model;
     this.palette = palette;
@@ -111,7 +116,7 @@ export class Stage {
     const shown = JSON.stringify([keys, view.top, view.key_height, width, height]);
     if (shown === this.sounding) return;
     this.sounding = shown;
-    drawKeys(this.surfaces.keys, this.palette, view, new Set(keys), this.names);
+    drawKeys(this.surfaces.keys, this.palette, view, new Set(keys), this.text.notes);
   }
 
   private moveHeads(): void {
@@ -129,10 +134,15 @@ export class Stage {
   private limitScroll(): void {
     const { view, track } = this.model;
     const { left, bottom } = scrollLimits(view, this.gridSize(), track?.steps ?? 0);
-    this.scroll.left.max = String(Math.max(left, view.left, 1));
-    this.scroll.top.min = String(bottom);
+    const { width } = this.gridSize();
+    showCut(this.surfaces["note-grid"].canvas, { above: view.top < KEYS, below: view.top > bottom, before: view.left > 0, after: view.left + width / view.step_width < (track?.steps ?? 0) });
+    this.scroll.left.max = String(Math.max(1, Math.ceil(Math.max(left, view.left) / STEPS_PER_BEAT)) * STEPS_PER_BEAT);
+    this.scroll.top.min = String(Math.floor(bottom));
     this.scroll.left.value = String(view.left);
     this.scroll.top.value = String(view.top);
+    const [bar = "", beat = ""] = positionText(view.left, view.beats).split(".");
+    const place = fill(this.text.cursor.empty, { key: keyName(Math.max(0, Math.ceil(view.top) - 1), this.text.notes), bar, beat });
+    for (const scroll of Object.values(this.scroll)) scroll.setAttribute("aria-valuetext", place);
     this.root.dataset["tool"] = view.tool;
   }
 

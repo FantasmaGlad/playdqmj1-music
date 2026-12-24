@@ -1,12 +1,11 @@
 import { siteName } from "./crawlers.ts";
 import { escape } from "./escape.ts";
+import { renderFooter } from "./footer.ts";
 import type { Language } from "./languages.ts";
 import { DEFAULT_LANGUAGE, LANGUAGES, pathOf } from "./languages.ts";
-import { COPY, PROJECT, SECURITY, SOURCE } from "./links.ts";
+import { shareImage } from "./share.ts";
 import type { Site } from "./site.ts";
 import { urlOf } from "./site.ts";
-
-const anchor = (href: string, label: string): string => `<li><a href="${href}">${escape(label)}</a></li>`;
 
 function asset(url: string): string {
   return url.endsWith(".css") ? `<link rel="stylesheet" href="${url}">` : `<script type="module" src="${url}"></script>`;
@@ -48,35 +47,9 @@ function shared(site: Site, language: Language): string[] {
   return facts.map(([property, content]) => `<meta property="${property}" content="${escape(content)}">`);
 }
 
-function column(title: string, items: readonly string[]): string {
-  return `<div>\n<h2>${escape(title)}</h2>\n<ul>\n${items.join("\n")}\n</ul>\n</div>`;
-}
-
-function footer(language: Language): string {
-  const { label, rights, project, source, copy, report, languages } = language.footer;
-  const home = pathOf(language);
-  const links = [
-    anchor(`${PROJECT}${home}`, "dqmj1.wiki"),
-    anchor(SOURCE, source),
-    anchor(COPY, copy),
-    anchor(`${SECURITY}${home}`, report),
-  ];
-  const others = LANGUAGES.map((other) => {
-    const here = other === language ? ' aria-current="page"' : "";
-    return `<li><a href="${pathOf(other)}" lang="${other.code}" hreflang="${other.code}"${here}>${escape(other.name)}</a></li>`;
-  });
-  return `<footer>
-<p>${escape(rights)}</p>
-<nav aria-label="${escape(label)}">
-${column(project, links)}
-${column(languages, others)}
-</nav>
-</footer>`;
-}
-
 export function renderPage(site: Site, language: Language, assets: readonly string[]): string {
   const { title, description } = site.texts[language.code];
-  const extra = [`<meta name="description" content="${escape(description)}">`, ...addresses(site, language), ...shared(site, language), siteName(site)];
+  const extra = [`<meta name="description" content="${escape(description)}">`, ...addresses(site, language), ...shared(site, language), ...shareImage(site, language), siteName(site)];
   return `<!doctype html>
 <html lang="${language.code}">
 ${head(title, extra, assets)}
@@ -84,7 +57,7 @@ ${head(title, extra, assets)}
 <main>
 ${site.content(language)}
 </main>
-${footer(language)}
+${renderFooter(site, language)}
 </body>
 </html>
 `;

@@ -16,6 +16,7 @@ media_type() {
     *.css) echo text/css ;;
     *.js) echo '(text|application)/javascript' ;;
     *.wasm) echo application/wasm ;;
+    *.png) echo image/png ;;
     *) echo '[a-z]+/[a-z0-9.+-]+' ;;
   esac
 }

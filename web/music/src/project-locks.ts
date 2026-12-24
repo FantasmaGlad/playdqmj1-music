@@ -3,9 +3,18 @@ const LAST_SONG = "playdqmj1-music.song";
 
 export class ProjectLocks {
   private readonly held = new Map<string, () => Promise<unknown>>();
+  private readonly asked = new Map<string, Promise<boolean>>();
 
-  async claim(id: string, patience: number): Promise<boolean> {
-    if (this.held.has(id)) return true;
+  claim(id: string, patience: number): Promise<boolean> {
+    if (this.held.has(id)) return Promise.resolve(true);
+    const known = this.asked.get(id);
+    if (known) return known;
+    const asked = this.ask(id, patience).finally(() => this.asked.delete(id));
+    this.asked.set(id, asked);
+    return asked;
+  }
+
+  private async ask(id: string, patience: number): Promise<boolean> {
     const { promise, resolve } = Promise.withResolvers<boolean>();
     const options: LockOptions = patience > 0 ? { signal: AbortSignal.timeout(patience) } : { ifAvailable: true };
     const kept: Promise<unknown> = navigator.locks.request(PREFIX + id, options, (lock) => {
@@ -26,6 +35,7 @@ export class ProjectLocks {
   }
 
   async release(id: string): Promise<void> {
+    await Promise.allSettled([this.asked.get(id)]);
     const release = this.held.get(id);
     this.held.delete(id);
     await release?.();
