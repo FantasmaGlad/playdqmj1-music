@@ -26,6 +26,8 @@ const kinds = (...names: string[]) => ({ type: "object", properties: { kind: { t
 
 export const PAGE_REASONS = [{ reason: "in_use", help: "The kept song is open in this tab or in another one." }] as const;
 
+export const PLACED_BY_THE_ENGINE: readonly string[] = ["clipboard.paste", "project.open"];
+
 export type Manual = Omit<MethodHelp, "name" | "params"> & {
   readonly params: { readonly type: string; readonly properties: object; readonly required?: readonly string[]; readonly additionalProperties?: boolean };
   readonly example: Record<string, unknown>;

@@ -6,12 +6,13 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { LANGUAGES } from "../../shared/languages.ts";
 import { ENGINE_COMMANDS, ERRORS, EVENTS, PAGE_COMMANDS, REASONS, SHAPES, VERSION } from "../docs/commands.ts";
+import { openrpc } from "../docs/standards.ts";
 import { MUSIC } from "../site.ts";
 import type { ActionName } from "../src/actions.ts";
 import { ACTIONS } from "../src/actions.ts";
 import type { MethodHelp, Song, Transport } from "../src/engine/contract.ts";
 import { RequestError } from "../src/engine/contract.ts";
-import type { AudioMessage, Engine } from "../src/engine/session.ts";
+import type { AudioMessage } from "../src/engine/session.ts";
 import { Session } from "../src/engine/session.ts";
 import type { FieldName } from "../src/fields.ts";
 import { FIELDS } from "../src/fields.ts";
@@ -20,32 +21,8 @@ import type { Bench } from "./bench.ts";
 import { bench } from "./bench.ts";
 import { syntheticRom } from "./browser/rom.ts";
 import { faultOfResult, METHOD_NAMES } from "./engine/contract.ts";
-import { FakeBrowser } from "./storage.ts";
-
-type ModuleName = "playdqmj1-music-wasm" | "playdqmj1-music-worklet";
-
-function built(name: ModuleName | `${ModuleName}-binary`): string {
-  const path = join(MUSIC.folder, MUSIC.modules?.[name] ?? "");
-  assert.ok(existsSync(path), `${path} is absent: build the engine modules first, with scripts/build-wasm.sh`);
-  return path;
-}
-
-const binary = (name: ModuleName): Buffer => readFileSync(built(`${name}-binary`));
-const load = async (name: ModuleName): Promise<Record<string, unknown>> => (await import(pathToFileURL(built(name)).href)) as Record<string, unknown>;
-
-async function realEngine(): Promise<Engine> {
-  const { default: init, Studio } = (await load("playdqmj1-music-wasm")) as { default: (options: { module_or_path: Buffer }) => Promise<unknown>; Studio: new () => Engine };
-  await init({ module_or_path: binary("playdqmj1-music-wasm") });
-  return new Studio();
-}
-
-async function realBench(game: boolean): Promise<Bench> {
-  const made = await bench(new FakeBrowser().tab(), await realEngine());
-  if (!game) return made;
-  await made.api.loadRom(new Blob([syntheticRom(64) as Uint8Array<ArrayBuffer>]));
-  await made.api.request({ method: "song.open_game", params: { id: made.model.songs[0]?.id ?? -1 } });
-  return made;
-}
+import type { ModuleName } from "./real.ts";
+import { binary, built, ENGINE_REFUSALS, load, PAGE_REFUSALS, pageBench, realBench, realEngine, refusingBench } from "./real.ts";
 
 function writtenMethods(name: ModuleName): Map<string, string[]> {
   const types = readFileSync(join(MUSIC.folder, "types/engine-modules.d.ts"), "utf8");
@@ -93,48 +70,31 @@ test("the published reference is the contract of the engine and of the page", as
   assert.deepEqual((await api.describe()).slice(-PAGE_COMMANDS.length), PAGE_COMMANDS);
 });
 
-const stored = (file: string) => ({ title: "Kept", file, unsaved: true, opening: { from: "new", lost: 0 }, changed: 1 });
-const FROM_THE_ROM = JSON.stringify({ format: "playdqmj1-song", version: 1, title: "Kept", bank: { source: "rom", region: "EUR", id: 0 }, player: { volume: 127, voice_priority: 64, voices: 65_535 }, tracks: [] });
-
-async function pageBench(): Promise<Bench> {
-  const browser = new FakeBrowser();
-  const other = await bench(browser.tab(), await realEngine());
-  await other.api.request({ method: "song.rename", params: { title: "Held" } });
-  other.autosave.now();
-  browser.records.set("damaged", { ...stored("{}"), file: 1 });
-  browser.records.set("of-the-rom", stored(FROM_THE_ROM));
-  const made = await bench(browser.tab(), await realEngine());
-  const { file } = await made.api.request<{ file: string }>({ method: "song.save" });
-  browser.records.set("ready", stored(file));
-  return made;
+async function busy(): Promise<[code: number, reason: string | null]> {
+  const { api } = await pageBench();
+  const [first] = await Promise.allSettled([1, 2].map(() => api.loadRom(new Blob([syntheticRom(64) as Uint8Array<ArrayBuffer>]))));
+  const error: unknown = first?.status === "rejected" ? first.reason : null;
+  return error instanceof RequestError ? [error.code, error.reason] : assert.fail("the first ROM is not refused");
 }
 
-const REFUSED: Readonly<Record<string, readonly (readonly [reason: string, params: Record<string, unknown>])[]>> = {
-  "view.set": [["out_of_range", { left: -1 }]],
-  "clipboard.paste": [["out_of_range", { at: -1 }]],
-  "rom.load": [["out_of_range", { file: 1 }], ["invalid_file", { file: new Blob(["zz"]) }]],
-  "project.open": [["out_of_range", { id: 1 }], ["unknown_song", { id: "absent" }], ["invalid_file", { id: "damaged" }], ["no_rom", { id: "of-the-rom" }], ["in_use", { id: "song-1" }]],
-  "project.save": [["out_of_range", { id: 1 }], ["unknown_song", { id: "absent" }]],
-  "project.delete": [["out_of_range", { id: 1 }], ["in_use", { id: "song-1" }]],
-  "file.choose": [["out_of_range", { kind: "other" }]],
-  "file.save": [["out_of_range", { kind: "other" }]],
-};
-
-test("a command of the page is refused for the reasons that the reference gives, and no other", async () => {
-  for (const { name, reasons } of PAGE_COMMANDS) {
-    const provoked = [];
-    for (const [reason, params] of REFUSED[name] ?? []) {
-      const { api } = await pageBench();
-      await assert.rejects(api.request({ method: name, params }), (error: unknown) => error instanceof RequestError && error.reason === reason, `${name}: ${reason}`);
-      provoked.push(reason);
-    }
-    if (name === "rom.load") {
-      const { api } = await pageBench();
-      const [first] = await Promise.allSettled([1, 2].map(() => api.loadRom(new Blob([syntheticRom(64) as Uint8Array<ArrayBuffer>]))));
-      if (first?.status === "rejected" && first.reason instanceof RequestError) provoked.push(first.reason.reason);
-    }
-    assert.deepEqual(provoked.sort(), [...reasons].sort(), name);
+test("a command is refused with the code and for the reasons that the published documents give, and no other", async () => {
+  const { methods } = JSON.parse(openrpc()) as { methods: { name: string; errors?: { code: number; data: { reason: string[] } }[] }[] };
+  const told = new Map(methods.map(({ name, errors = [] }) => [name, errors.flatMap(({ code, data }) => data.reason.map((reason) => `${code} ${reason}`)).sort()]));
+  const found = new Map<string, string[]>([["rom.load", [(await busy()).join(" ")]]]);
+  for (const refusal of [...PAGE_REFUSALS, ...ENGINE_REFUSALS]) {
+    const { method, code, reason, params } = refusal;
+    const { api } = await refusingBench(refusal);
+    const error: unknown = await api.request({ method, params }).then(() => null, (cause: unknown) => cause);
+    assert.ok(error instanceof RequestError, `${method}: ${reason}`);
+    assert.deepEqual([error.code, error.reason], [code, reason], method);
+    assert.ok(told.get(method)?.includes(`${code} ${reason}`), `${method}: ${code} ${reason}`);
+    found.set(method, [...(found.get(method) ?? []), `${code} ${reason}`]);
   }
+  for (const { name, reasons } of PAGE_COMMANDS) {
+    assert.deepEqual((found.get(name) ?? []).sort(), told.get(name), name);
+    assert.deepEqual([...new Set(told.get(name)?.map((each) => each.split(" ")[1]))].sort(), [...reasons].sort(), name);
+  }
+  for (const { name, reasons } of ENGINE_COMMANDS) assert.deepEqual(told.get(name), reasons.map((reason) => `-32000 ${reason}`).sort(), name);
 });
 
 const TAKEN: Readonly<Record<string, Record<string, unknown>>> = {

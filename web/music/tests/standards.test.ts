@@ -8,7 +8,7 @@ import { MUSIC } from "../site.ts";
 import { faultsOf, OPENRPC } from "./standards/validate.ts";
 
 type Descriptor = { readonly name: string; readonly required: boolean; readonly schema: Record<string, unknown> };
-type Method = { readonly name: string; readonly params: readonly Descriptor[]; readonly errors?: readonly { data: { reason: string[] } }[]; readonly "x-events": readonly string[] };
+type Method = { readonly name: string; readonly params: readonly Descriptor[]; readonly errors?: readonly { code: number; data: { reason: string[] } }[]; readonly "x-events": readonly string[] };
 type Definitions = { readonly $defs: Readonly<Record<string, object>>; readonly $id: string };
 
 const DOCUMENT = JSON.parse(openrpc()) as { methods: Method[] };
@@ -30,7 +30,8 @@ test("the OpenRPC document has each command once, with its fields, its refusals 
     assert.deepEqual(method.params.map((each) => each.name).sort(), [...new Set(variants.flatMap(({ properties = {} }) => Object.keys(properties)))].sort(), name);
     for (const field of method.params) assert.equal(field.required, variants.every(({ required = [] }) => required.includes(field.name)), `${name}.${field.name}`);
     assert.deepEqual(method.params.map(({ required }) => required), method.params.map(({ required }) => required).sort((a, b) => Number(b) - Number(a)), name);
-    assert.deepEqual(method.errors?.flatMap(({ data }) => data.reason) ?? [], [...reasons], name);
+    assert.deepEqual([...new Set(method.errors?.flatMap(({ data }) => data.reason))].sort(), [...reasons].sort(), name);
+    assert.equal(new Set(method.errors?.map(({ code }) => code)).size, method.errors?.length, name);
     assert.deepEqual(method["x-events"], [...events], name);
   }
 });

@@ -1,3 +1,4 @@
+import { PLACED_BY_THE_ENGINE } from "../src/page-manual.ts";
 import type { Command, Schema } from "./commands.ts";
 import { ENGINE_COMMANDS, ERRORS, EVENTS, fieldsOf, PAGE_COMMANDS, SHAPES, VERSION } from "./commands.ts";
 
@@ -63,9 +64,18 @@ function parameter({ name, isRequired, schemas }: ReturnType<typeof fieldsOf>[nu
   return { name, required: isRequired, schema: { ...schema, ...examples } };
 }
 
+function refusalsOf(tag: string, { name, reasons }: Command): Json[] {
+  const isWrong = (reason: string): boolean => tag === "page" && reason === "out_of_range";
+  const wrong = reasons.filter(isWrong);
+  const refused = reasons.filter((reason) => !isWrong(reason) || PLACED_BY_THE_ENGINE.includes(name));
+  return [
+    { code: INVALID_PARAMETERS, message: "A parameter is refused.", data: { reason: wrong } },
+    { code: REFUSED, message: "The command refused.", data: { reason: refused } },
+  ].filter(({ data }) => data.reason.length > 0);
+}
+
 function methodOf(tag: string, command: Command, base: string): Json {
-  const { name, help, params, example, reasons, events } = command;
-  const refusal = { code: tag === "page" ? INVALID_PARAMETERS : REFUSED, message: "The command refused.", data: { reason: reasons } };
+  const { name, help, params, example, events } = command;
   return {
     name,
     description: help,
@@ -73,7 +83,7 @@ function methodOf(tag: string, command: Command, base: string): Json {
     paramStructure: "by-name",
     params: fieldsOf(params).map((field) => parameter(field, example[field.name], base)),
     result: { name: "result", schema: { $ref: `${base}${name}.result` } },
-    ...(reasons.length > 0 && { errors: [refusal] }),
+    errors: refusalsOf(tag, command),
     "x-events": events,
     "x-params": { $ref: `${base}${name}.params` },
   };
