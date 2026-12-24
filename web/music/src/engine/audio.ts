@@ -4,7 +4,7 @@ import { describe } from "../rom/protocol.ts";
 import { FASTEST_OUTPUT_HZ, SYNTH_PROCESSOR } from "./synth-protocol.ts";
 
 export type AudioAssets = { readonly scriptUrl: string; readonly moduleUrl: string };
-export type AudioEvents = { report(words: Uint32Array): void; failed(error: SoundFailure): void };
+type AudioEvents = { report(words: Uint32Array): void; failed(error: SoundFailure): void };
 
 export class SoundFailure extends Error {}
 

@@ -2,7 +2,7 @@ import { KEYS, MAX_VELOCITY, RequestError } from "../engine/contract.ts";
 import type { SettingName } from "../engine/settings.ts";
 import { SETTING_NAMES } from "../engine/settings.ts";
 
-export const TOOLS = ["select", "draw", "erase"] as const;
+const TOOLS = ["select", "draw", "erase"] as const;
 export const MENUS = ["none", "project", "sound", "keyboard", "more", "track"] as const;
 export const DIALOGS = ["none", "new", "export", "help", "replace", "delete"] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -10,7 +10,7 @@ export type Menu = (typeof MENUS)[number];
 export type Dialog = (typeof DIALOGS)[number];
 
 export const MAX_STEP = 1 << 20;
-export const MAX_SELECTION = 65_536;
+const MAX_SELECTION = 65_536;
 
 export type View = {
   track: number | null;

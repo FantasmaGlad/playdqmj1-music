@@ -12,7 +12,7 @@ export type Engine = {
   take_event(): string | undefined;
 };
 
-export type Notification = { method: string; params: unknown };
+type Notification = { method: string; params: unknown };
 type Response = { result?: unknown; error?: { code: number; message: string; data?: { reason?: string } } };
 type Listener = (params: unknown) => void;
 

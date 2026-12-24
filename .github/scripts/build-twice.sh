@@ -28,5 +28,5 @@ build "$second"
 
 diff --recursive "$first" "$second/dist/release"
 mkdir -p "$out"
-cp "$first"/playdqmj1-studio-* "$out/"
-(cd "$out" && sha256sum -- playdqmj1-studio-*)
+cp "$first"/playdqmj1-music-* "$out/"
+(cd "$out" && sha256sum -- playdqmj1-music-*)

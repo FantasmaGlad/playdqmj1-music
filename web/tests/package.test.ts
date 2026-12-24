@@ -72,10 +72,10 @@ test("the package holds the site, its license, its origin and the checksum of ea
 });
 
 test("the bill of materials names every crate, its license and the revisions", () => {
-  const materials = billOfMaterials("playdqmj1-studio", ORIGIN, DATE, "playdqmj1-song\t0.1.0\tMIT\nserde\t1.0.0\tMIT/Apache-2.0\n");
+  const materials = billOfMaterials("playdqmj1-music", ORIGIN, DATE, "playdqmj1-song\t0.1.0\tMIT\nserde\t1.0.0\tMIT/Apache-2.0\n");
   const { component, timestamp } = materials.metadata;
   assert.equal(timestamp, "2023-11-14T22:13:20.000Z");
-  assert.equal(component.purl, `pkg:github/fantasmaglad/playdqmj1-studio@${ORIGIN.commit}`);
+  assert.equal(component.purl, `pkg:github/fantasmaglad/playdqmj1-music@${ORIGIN.commit}`);
   assert.deepEqual(component.properties.map(({ value }) => value), [ORIGIN.core, ORIGIN.client]);
   assert.deepEqual(materials.components.map(({ purl, licenses }) => [purl, licenses[0]?.expression]), [
     [undefined, "MIT"],
@@ -83,7 +83,7 @@ test("the bill of materials names every crate, its license and the revisions", (
   ]);
   assert.deepEqual(materials.dependencies[0]?.dependsOn, ["playdqmj1-song@0.1.0", "serde@1.0.0"]);
   for (const line of ["serde\t1.0.0\t\n", "serde 1.0.0 MIT\n", "serde\t1.0.0\tMIT\tmore\n", ""]) {
-    assert.throws(() => billOfMaterials("playdqmj1-studio", ORIGIN, DATE, line), /is not a crate, a version and a license/);
+    assert.throws(() => billOfMaterials("playdqmj1-music", ORIGIN, DATE, line), /is not a crate, a version and a license/);
   }
 });
 

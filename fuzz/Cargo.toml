@@ -1,7 +1,7 @@
 [workspace]
 
 [package]
-name = "playdqmj1-studio-fuzz"
+name = "playdqmj1-music-fuzz"
 version = "0.0.0"
 edition = "2024"
 publish = false

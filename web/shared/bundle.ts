@@ -1,7 +1,7 @@
 import { join, relative } from "node:path";
 import { build } from "esbuild";
 
-export type BundleOptions = {
+type BundleOptions = {
   workers?: Readonly<Record<string, string>>;
   modules?: Readonly<Record<string, string>>;
 };

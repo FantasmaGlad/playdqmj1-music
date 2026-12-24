@@ -4,11 +4,11 @@ set -euo pipefail
 scripts=$(dirname "$(realpath "$0")")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-export WORK="$work" GITHUB_REPOSITORY=owner/playdqmj1-studio PATH="$work/bin:$PATH"
-identity=https://github.com/owner/playdqmj1-studio/.github/workflows/release.yml@refs/tags/v1.0.0
+export WORK="$work" GITHUB_REPOSITORY=owner/playdqmj1-music PATH="$work/bin:$PATH"
+identity=https://github.com/owner/playdqmj1-music/.github/workflows/release.yml@refs/tags/v1.0.0
 commit=0123456789abcdef0123456789abcdef01234567
-archive="$work/dist/playdqmj1-studio-1.0.0.tar.zst"
-materials="$work/dist/playdqmj1-studio-1.0.0.cdx.json"
+archive="$work/dist/playdqmj1-music-1.0.0.tar.zst"
+materials="$work/dist/playdqmj1-music-1.0.0.cdx.json"
 failures=0
 
 check() {
@@ -51,7 +51,7 @@ STUB
 }
 
 attest() {
-  echo "owner/playdqmj1-studio ${2:-$identity} refs/tags/v1.0.0 $commit $(sha256sum "$1" | cut -d ' ' -f 1)" > "$1.sigstore.json"
+  echo "owner/playdqmj1-music ${2:-$identity} refs/tags/v1.0.0 $commit $(sha256sum "$1" | cut -d ' ' -f 1)" > "$1.sigstore.json"
 }
 
 package() {

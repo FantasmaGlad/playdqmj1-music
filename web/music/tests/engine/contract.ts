@@ -15,7 +15,7 @@ type Shape = {
   readonly required?: readonly string[];
 };
 type Contract = { readonly shapes: Readonly<Record<string, Shape>>; readonly methods: readonly { readonly name: string; readonly params: Shape; readonly result: Shape }[] };
-export type Fault = { readonly kind: "shape" | "range"; readonly message: string };
+type Fault = { readonly kind: "shape" | "range"; readonly message: string };
 
 const CONTRACT = music as unknown as Contract;
 const METHODS = new Map(CONTRACT.methods.map((method) => [method.name, method]));

@@ -13,7 +13,7 @@ members = [
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/FantasmaGlad/playdqmj1-studio"
+repository = "https://github.com/FantasmaGlad/playdqmj1-music"
 
 [workspace.dependencies]
 playdqmj1-audio = { version = "0.1.0", git = "https://github.com/FantasmaGlad/playdqmj1-client", rev = "2b2ff3de512f76699510e3009039090b18a4a926" }

@@ -4,7 +4,7 @@ import { urlOf } from "./site.ts";
 
 export const robots = ({ host }: Site): string => `User-agent: *\nAllow: /\n\nSitemap: https://${host}/sitemap.xml\n`;
 
-export const addressesOf = (site: Site): string[] =>
+const addressesOf = (site: Site): string[] =>
   [...LANGUAGES.map((language) => urlOf(site, language)), ...site.documents.pages.map(({ path }) => `https://${site.host}${path}`)];
 
 export const sitemap = (site: Site): string =>

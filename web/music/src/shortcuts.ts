@@ -81,7 +81,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 
 export const keysOf = (name: ActionName): string | undefined => SHORTCUTS.find(({ action }) => action === name)?.keys.split(", ")[0];
 
-export const PIANO_CODES = [
+const PIANO_CODES = [
   "KeyA", "KeyW", "KeyS", "KeyE", "KeyD", "KeyF", "KeyT", "KeyG", "KeyY", "KeyH", "KeyU", "KeyJ", "KeyK", "KeyO", "KeyL", "KeyP", "Semicolon", "Quote",
 ] as const;
 

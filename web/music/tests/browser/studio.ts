@@ -10,7 +10,7 @@ const ROM_LOCK = "playdqmj1-music.rom";
 export const DEVICE_OPENS_WITHIN_MS = 15_000;
 const WRITTEN_WITHIN_MS = 5_000;
 
-export type Stored = { id: string; title: string; unsaved: boolean; changed: number };
+type Stored = { id: string; title: string; unsaved: boolean; changed: number };
 
 export class StudioPage {
   readonly page: Page;

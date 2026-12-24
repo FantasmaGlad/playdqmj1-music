@@ -6,7 +6,7 @@ import { MUSIC } from "../site.ts";
 
 const EMPTY_MODULE = Uint8Array.of(0, 0x61, 0x73, 0x6d, 1, 0, 0, 0);
 
-export type TestedSite = { readonly site: Site; readonly folder: string; readonly remove: () => void };
+type TestedSite = { readonly site: Site; readonly folder: string; readonly remove: () => void };
 
 export function testedSite(): TestedSite {
   const folder = mkdtempSync(join(tmpdir(), "studio-music-"));

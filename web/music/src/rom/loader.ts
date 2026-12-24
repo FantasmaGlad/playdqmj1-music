@@ -4,7 +4,7 @@ import type { Session } from "../engine/session.ts";
 import { readRom } from "./bytes.ts";
 import type { RomClient } from "./client.ts";
 
-export type RomEvents = {
+type RomEvents = {
   reading(busy: boolean): void;
   opened(rom: RomStatus): void;
   notKept(error: unknown): void;

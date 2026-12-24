@@ -8,7 +8,7 @@ const CLOSEST_LINES = 7;
 
 type Line = { readonly every: number; readonly color: string };
 
-export function timeLines({ grid, beats, step_width }: View, { bar, beat, step }: Palette): Line[] {
+function timeLines({ grid, beats, step_width }: View, { bar, beat, step }: Palette): Line[] {
   const wanted: Line[] = [
     { every: grid, color: step },
     { every: STEPS_PER_BEAT, color: beat },

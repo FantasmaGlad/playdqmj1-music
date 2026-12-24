@@ -5,7 +5,7 @@ import { clampField } from "../view/view.ts";
 const LINE_PIXELS = 16;
 const ZOOM_PER_PIXEL = 0.0025;
 
-export type Turn = Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode" | "ctrlKey" | "shiftKey" | "altKey">;
+type Turn = Pick<WheelEvent, "deltaX" | "deltaY" | "deltaMode" | "ctrlKey" | "shiftKey" | "altKey">;
 
 export function turnWheel(context: Context, turn: Turn, x: number, y: number, bottom: number): Promise<unknown> {
   const { view } = context.model;

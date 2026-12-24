@@ -5,9 +5,9 @@ const BLACK = new Set([1, 3, 6, 8, 10]);
 export const isBlack = (key: number): boolean => BLACK.has(key % 12);
 export const keyName = (key: number, names: readonly string[]): string => `${names[key % 12] ?? ""}${Math.floor(key / 12) - 1}`;
 
-export type Moment = { bar: number; beat: number; step: number };
+type Moment = { bar: number; beat: number; step: number };
 
-export function momentOf(at: number, beats: number): Moment {
+function momentOf(at: number, beats: number): Moment {
   const beat = Math.floor(at / STEPS_PER_BEAT);
   return { bar: Math.floor(beat / beats) + 1, beat: (beat % beats) + 1, step: Math.floor(at % STEPS_PER_BEAT) };
 }

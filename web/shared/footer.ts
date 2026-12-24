@@ -1,7 +1,7 @@
 import { escape } from "./escape.ts";
 import type { Language } from "./languages.ts";
 import { DEFAULT_LANGUAGE, LANGUAGES, pathOf } from "./languages.ts";
-import { CONTRIBUTING, COPY, GAME, PROJECT, ROM_MAP, SECURITY, SOURCE } from "./links.ts";
+import { CONTRIBUTING, COPY, GAME, PACKAGES, PROJECT, ROM_MAP, SECURITY, SOURCE } from "./links.ts";
 import type { Site } from "./site.ts";
 
 type Link = readonly [href: string, label: string, isHere?: boolean, language?: Language];
@@ -31,6 +31,7 @@ export function renderFooter({ documents, texts }: Site, language: Language, pat
     [SOURCE, project.source],
     [COPY, project.copy],
     [`${ROM_MAP}${home}`, project.decompilation],
+    [`${PACKAGES}${home}`, project.packages],
     [CONTRIBUTING, project.contribute],
     [`${SECURITY}${home}`, project.report],
   ];

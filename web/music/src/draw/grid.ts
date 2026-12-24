@@ -7,7 +7,7 @@ import { drawTimeLines } from "./lines.ts";
 import type { Palette } from "./palette.ts";
 import type { Surface } from "./surface.ts";
 
-export type GridScene = {
+type GridScene = {
   readonly view: View;
   readonly track: Track | null;
   readonly notes: readonly Note[];

@@ -1,5 +1,5 @@
 export type RomStatus = { loaded: boolean; region: string | null; game_code: string | null; songs: number; unreadable_songs: number };
-export type SongKind = "music" | "effect";
+type SongKind = "music" | "effect";
 export type GameSong = { id: number; name: string; bank: number; kind: SongKind; tracks: number; notes: number; steps: number; loops: boolean };
 export type Instrument = { program: number; kind: "wave" | "square" | "noise" | "drums" | "split"; low_key: number; high_key: number };
 export type Bank = { source: "console" } | { source: "rom"; id: number };
@@ -55,7 +55,6 @@ export type ExportStatus = { state: "idle" | "running" | "done" | "failed"; prog
 export type MethodHelp = { name: string; help: string; params: unknown; result: unknown; example: unknown; reasons: readonly string[]; events: readonly string[] };
 
 export type Call = { method: string; params?: Record<string, unknown> };
-export type EventName = "song.changed" | "transport.changed" | "export.changed";
 export type Reason = "no_rom" | "unknown_song" | "unknown_track" | "unknown_event" | "out_of_range" | "invalid_file" | "busy" | "unsupported";
 
 export const STEPS_PER_BEAT = 48;
