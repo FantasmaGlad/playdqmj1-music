@@ -9,10 +9,10 @@ import type { Schema } from "../docs/commands.ts";
 import { ALL_REASONS, COMMANDS, ENGINE_COMMANDS, ERRORS, EVENTS, SHAPES } from "../docs/commands.ts";
 import { MUSIC } from "../site.ts";
 import { bench } from "./bench.ts";
+import { plainText } from "./plain-text.ts";
 
 const API = apiPage();
 const CLI = cliPage();
-const text = (html: string): string => html.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
 const between = (html: string, id: string): string => new RegExp(`<section id="${id.replaceAll(".", "\\.")}"[^>]*>(.*?)</section>`, "s").exec(html)?.[1] ?? assert.fail(`no ${id}`);
 const linked = (html: string, title: string): string[] => [...(new RegExp(`${title}: (.*?)\\.(?: |</p>)`, "s").exec(html)?.[1] ?? "").matchAll(/<code>([^<]+)<\/code>/g)].map(([, name = ""]) => name);
 
@@ -29,10 +29,10 @@ test("the reference has a section for each command, with every field, bound, ref
   for (const { name, help, params, result, reasons, events } of COMMANDS) {
     const section = between(API, name);
     assert.ok(section.includes(`<p>${escape(help)}</p>`), name);
-    for (const fact of [...factsOf(params), ...factsOf(result)]) assert.ok(text(section).includes(fact), `${name}: ${fact}`);
+    for (const fact of [...factsOf(params), ...factsOf(result)]) assert.ok(plainText(section).includes(fact), `${name}: ${fact}`);
     assert.deepEqual(linked(section, "Reasons of a refusal"), [...reasons], name);
     assert.deepEqual(linked(section, "Events"), [...events], name);
-    assert.ok(text(section).includes(`method: "${name}"`), name);
+    assert.ok(plainText(section).includes(`method: "${name}"`), name);
   }
 });
 
@@ -45,9 +45,9 @@ test("the reference says which field is required", () => {
 });
 
 test("the reference explains each object, each event, each code and each reason", () => {
-  for (const [name, shape] of Object.entries(SHAPES)) for (const fact of factsOf(shape)) assert.ok(text(between(API, name)).includes(fact), `${name}: ${fact}`);
-  for (const { name, help, params } of EVENTS) for (const fact of [help, ...factsOf(params)]) assert.ok(text(between(API, `event-${name}`)).includes(fact), `${name}: ${fact}`);
-  for (const { code, help } of ERRORS) for (const page of [API, CLI]) assert.ok(text(page).includes(`${code}${help}`), String(code));
+  for (const [name, shape] of Object.entries(SHAPES)) for (const fact of factsOf(shape)) assert.ok(plainText(between(API, name)).includes(fact), `${name}: ${fact}`);
+  for (const { name, help, params } of EVENTS) for (const fact of [help, ...factsOf(params)]) assert.ok(plainText(between(API, `event-${name}`)).includes(fact), `${name}: ${fact}`);
+  for (const { code, help } of ERRORS) for (const page of [API, CLI]) assert.ok(plainText(page).includes(`${code}${help}`), String(code));
   for (const { reason, help } of ALL_REASONS) assert.ok(API.includes(`<span id="${reason}"><code>${reason}</code></span></th><td>${escape(help)}</td>`), reason);
 });
 
@@ -68,11 +68,11 @@ test("a link of a document leads to a part of it or to what the site publishes",
 test("the documented members are those of the page, and no other", async () => {
   const { api } = await bench();
   assert.deepEqual(Object.keys(MEMBERS).sort(), Object.keys(api).sort());
-  for (const [name, [signature]] of Object.entries(MEMBERS)) assert.ok(signature.startsWith(name) && text(API).includes(signature), name);
-  assert.ok(text(API).includes(EXAMPLE.trimEnd()));
+  for (const [name, [signature]] of Object.entries(MEMBERS)) assert.ok(signature.startsWith(name) && plainText(API).includes(signature), name);
+  assert.ok(plainText(API).includes(EXAMPLE.trimEnd()));
 });
 
 test("the page of the command shows the usage and the example that its own tests run", () => {
   const read = (path: string): string => readFileSync(join(import.meta.dirname, "../../../crates/music-cli", path), "utf8").trimEnd();
-  for (const path of ["src/usage.txt", "example/requests.jsonl", "example/answers.jsonl"]) assert.ok(text(CLI).includes(read(path)), path);
+  for (const path of ["src/usage.txt", "example/requests.jsonl", "example/answers.jsonl"]) assert.ok(plainText(CLI).includes(read(path)), path);
 });

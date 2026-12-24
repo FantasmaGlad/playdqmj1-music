@@ -162,6 +162,78 @@ fn the_help_is_the_documented_one() -> Result<(), String> {
     Ok(())
 }
 
+fn says(claim: &str) {
+    let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let usage = words(include_str!("../src/usage.txt"));
+    assert!(usage.contains(claim), "the usage does not say: {claim}");
+}
+
+const RENAME: &str = r#"{"jsonrpc":"2.0","id":1,"method":"song.rename","params":{"title":"a"}}"#;
+const START: &str = r#"{"jsonrpc":"2.0","id":3,"method":"export.start","params":{"format":"wav","sample_rate":32768,"loops":1,"fade_seconds":0}}"#;
+
+#[test]
+fn the_exit_status_is_the_one_that_the_usage_tells() -> Result<(), String> {
+    says(
+        "Exit status: 0 on success, 1 when the arguments, the ROM, a file or the export is refused.",
+    );
+    says(
+        "A request that is refused has its error in its response and does not change the exit status.",
+    );
+    let folder = std::env::temp_dir();
+    let rom = folder.join(format!("playdqmj1-music-{}-status.nds", std::process::id()));
+    std::fs::write(&rom, b"zz").map_err(|err| err.to_string())?;
+    let sound = folder.join(format!("playdqmj1-music-{}-status.wav", std::process::id()));
+    let unwritable = folder.join("absent").join("sound.wav");
+    let example = include_str!("../example/requests.jsonl");
+    let refused = RENAME.replace("title", "titles");
+    let (from_rom, to_file) = (Path::new("--rom"), Path::new("--export"));
+    for (arguments, input, status) in [
+        (&[][..], RENAME, 0),
+        (&[], &refused, 0),
+        (&[Path::new("--help")], "", 0),
+        (&[to_file, &sound], example, 0),
+        (&[Path::new("--other")], "", 1),
+        (&[from_rom, &rom], "", 1),
+        (&[from_rom, Path::new("/absent")], "", 1),
+        (&[to_file, &unwritable], example, 1),
+        (&[to_file, &sound], START, 1),
+    ] {
+        let output = run(arguments, input)?;
+        assert_eq!(output.status.code(), Some(status), "{arguments:?} {input}");
+        if input == refused {
+            assert!(String::from_utf8_lossy(&output.stdout).contains("\"error\""));
+        }
+    }
+    for file in [&rom, &sound] {
+        std::fs::remove_file(file).map_err(|err| err.to_string())?;
+    }
+    Ok(())
+}
+
+#[test]
+fn the_requests_are_answered_as_the_usage_tells() -> Result<(), String> {
+    says(
+        "Reads one JSON-RPC 2.0 request per line on the standard input, and writes the response to each request that has an id, one per line, on the standard output.",
+    );
+    says(
+        "A request without an id runs and has no response, even when it is refused. An empty line is skipped. No event is written.",
+    );
+    says("--rom <file> Open a ROM before the first request.");
+    says(
+        "--export <file.wav> After the last request, finish the export that export.start began and write its sound to this file.",
+    );
+    let silent = RENAME.replace("\"id\":1,", "");
+    let get = r#"{"jsonrpc":"2.0","id":2,"method":"song.get"}"#;
+    let refused = silent.replace("title", "titles");
+    let output = run(&[], [&silent, "", &refused, get].join("\n"))?;
+    let answers = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert_eq!(answers.lines().count(), 1, "{answers}");
+    assert!(answers.contains("\"title\":\"a\"") && answers.contains("\"id\":2"));
+    let before = run(&[Path::new("--rom"), Path::new("/absent")], get)?;
+    assert!(before.stdout.is_empty(), "{before:?}");
+    Ok(())
+}
+
 #[test]
 fn a_wrong_use_is_refused_with_its_cause() -> Result<(), String> {
     for (arguments, cause) in [

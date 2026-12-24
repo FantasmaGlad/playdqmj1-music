@@ -1,12 +1,18 @@
-import { EXAMPLE } from "../../docs/api-page.ts";
+import { apiPage, EXAMPLE } from "../../docs/api-page.ts";
 import { PATHS } from "../../docs/standards.ts";
 import type { Song } from "../../src/engine/contract.ts";
+import { plainText } from "../plain-text.ts";
+import { syntheticRom } from "./rom.ts";
 import { expect, test } from "./studio.ts";
 
 const program = `(async () => { ${EXAMPLE}; return { bytes: sound.size, type: sound.type }; })()`;
 
+const REFERENCE = plainText(apiPage());
+const says = (...claims: string[]): void => { for (const claim of claims) expect(REFERENCE).toContain(claim); };
+
 test("the documented script runs as it is written, before the page is ready and after", async ({ studio }) => {
   await studio.page.addInitScript(`window.early = new Promise((resolve) => { window.addEventListener("DOMContentLoaded", () => resolve(${program})); });`);
+  says("The page sets window.playdqmj1Music, then dispatches the event playdqmj1music on window. This script waits for it, writes two notes and makes a WAV file of them.");
   await studio.page.goto(studio.address);
   const early = await studio.page.evaluate<{ bytes: number; type: string }>("window.early");
   expect(early.type).toBe("audio/wav");
@@ -17,7 +23,58 @@ test("the documented script runs as it is written, before the page is ready and 
   expect(await studio.page.evaluate(program)).toEqual(early);
 });
 
+test("the page is ready once its ROM and its song are open", async ({ studio }) => {
+  says("A promise that settles once the page has opened the ROM and the song that the browser keeps.");
+  await studio.open();
+  await studio.chooseRom(syntheticRom(64));
+  await studio.request("song.open_game", { id: 0 });
+  await studio.rename("KEPT");
+  await studio.stores("KEPT");
+  await expect.poll(() => studio.files()).toHaveLength(1);
+  await studio.page.addInitScript(() => {
+    const read = async () => {
+      const [rom, song] = await Promise.all(["rom.status", "song.get"].map((method) => window.playdqmj1Music?.request<{ loaded: boolean; title: string }>({ method })));
+      return [rom?.loaded, song?.title];
+    };
+    window.addEventListener("playdqmj1music", () => {
+      const first = read().catch(String);
+      Object.assign(window, { seen: window.playdqmj1Music?.ready.then(async () => [await first, await read()]) });
+    });
+  });
+  await studio.page.reload();
+  const [first, last] = await studio.page.evaluate<[unknown, unknown]>("new Promise((resolve) => { const look = () => (window.seen ? resolve(window.seen) : setTimeout(look, 10)); look(); })");
+  expect(first).not.toEqual([true, "KEPT"]);
+  expect(last).toEqual([true, "KEPT"]);
+});
+
+test("a command that fails for a cause of the browser has an error without a code", async ({ studio }) => {
+  says("A command can also fail for a cause outside it, such as a lack of room or of sound: that error has no code.");
+  await studio.page.addInitScript(() => {
+    window.AudioContext = class { constructor() { throw new DOMException("no device", "NotSupportedError"); } } as never;
+  });
+  await studio.open();
+  const failure = await studio.page.evaluate(async () => {
+    const play = () => window.playdqmj1Music?.request({ method: "transport.play" }).then(() => null, (error: unknown) => (error instanceof Error ? [error.message, "code" in error] : null));
+    await play();
+    return play();
+  });
+  expect(failure).toEqual([expect.stringContaining("no device"), false]);
+});
+
+test("neither the ROM nor the song leaves the page", async ({ studio }) => {
+  says("They work in the browser of the visitor: no server answers them, and neither the ROM nor the song leaves the page.");
+  const sent: string[] = [];
+  await studio.open();
+  studio.page.on("request", (request) => { if (!request.url().startsWith("blob:")) sent.push(`${request.method()} ${request.url()}`); });
+  await studio.chooseRom(syntheticRom(64));
+  await studio.request("song.open_game", { id: 0 });
+  await studio.page.evaluate(program);
+  await studio.stores("Two notes");
+  expect(sent.filter((each) => !/^GET \S+\/assets\/\S+\.(?:js|wasm)$/.test(each))).toEqual([]);
+});
+
 test("a page that cannot start tells a script why", async ({ studio }) => {
+  says("It is rejected with the cause when the page cannot start.");
   await studio.page.addInitScript(() => {
     Crypto.prototype.randomUUID = () => { throw new Error("no name for the song"); };
     window.addEventListener("playdqmj1music", () => Object.assign(window, { outcome: window.playdqmj1Music?.ready.then(() => "ready", String) }));

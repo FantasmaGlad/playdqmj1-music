@@ -3,6 +3,8 @@ usage: playdqmj1-music [--rom <file>] [--export <file.wav>]
 
 Reads one JSON-RPC 2.0 request per line on the standard input, and writes the
 response to each request that has an id, one per line, on the standard output.
+A request without an id runs and has no response, even when it is refused. An
+empty line is skipped. No event is written.
 
   --rom <file>         Open a ROM before the first request.
   --export <file.wav>  After the last request, finish the export that

@@ -80,7 +80,7 @@ ${table(["Member", "Effect"], Object.values(MEMBERS).map(([signature, effect]) =
 
 function answers(): string {
   return `<h2 id="refusals">Refusals</h2>
-<p>A refused command changes nothing and rejects its promise with an error, whose ${code("code")} and ${code("reason")} are below and whose ${code("message")} gives the detail. A reason may be null. A command of the page refuses a wrong parameter with the code -32602 and a reason, ${code("unsupported")} for a field that it does not know. The browser can fail a command too, for lack of room or of sound: that error has no code.</p>
+<p>A refused command leaves the song, the playback and the view as they are, and rejects its promise with an error, whose ${code("code")} and ${code("reason")} are below and whose ${code("message")} gives the detail. A reason may be null. A command of the page refuses a wrong parameter with the code -32602 and a reason, ${code("unsupported")} for a field that it does not know. A command can also fail for a cause outside it, such as a lack of room or of sound: that error has no code.</p>
 ${table(["Code", "Meaning"], ERRORS.map(({ code: number, help }) => [code(String(number)), escape(help)]))}
 ${table(["Reason", "Meaning"], ALL_REASONS.map(({ reason, help }) => [`<span id="${reason}">${code(reason)}</span>`, escape(help)]))}
 <h2 id="events">Events</h2>

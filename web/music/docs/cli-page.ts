@@ -24,7 +24,7 @@ ${lines(BUILD)}
 <h2 id="usage">Usage</h2>
 ${lines(read("src/usage.txt"))}
 <h2 id="requests">Requests</h2>
-<p>A request is one line of JSON-RPC 2.0. An empty line is skipped. A request without an id runs and has no response, even when it is refused. The <a href="${PATHS.schema}">JSON Schema</a> describes every request, and the <a href="${PATHS.api}#refusals">reasons of a refusal</a> are those of the page. The events of the page are not written.</p>
+<p>A request is one line of JSON-RPC 2.0. The <a href="${PATHS.schema}">JSON Schema</a> describes every request, and the <a href="${PATHS.api}#refusals">reasons of a refusal</a> are those of the page.</p>
 ${table(["Code", "Meaning"], ERRORS.map(({ code: number, help }) => [code(String(number)), escape(help)]))}
 <h2 id="example">Example</h2>
 <p>These lines, in ${code("requests.jsonl")}, write two notes and start an export:</p>
