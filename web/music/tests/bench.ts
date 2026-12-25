@@ -25,6 +25,7 @@ export type Bench = {
   readonly context: Context;
   readonly calls: Call[];
   readonly chosen: string[];
+  readonly said: string[];
   readonly downloads: { name: string; blob: Blob }[];
   readonly kept: Blob[];
   readonly autosave: Autosave;
@@ -33,6 +34,7 @@ export type Bench = {
 export async function bench(tab = new FakeBrowser().tab(), engine: Engine = new Studio()): Promise<Bench> {
   const calls: Call[] = [];
   const chosen: string[] = [];
+  const said: string[] = [];
   const downloads: Bench["downloads"] = [];
   const kept: Blob[] = [];
   const session = new Session(engine, () => undefined);
@@ -63,11 +65,11 @@ export async function bench(tab = new FakeBrowser().tab(), engine: Engine = new 
     },
   });
   const recorded = { request: <T>(call: Call): Promise<T> => { calls.push(call); return api.request<T>(call); } };
-  const context: Context = { api: recorded, model, text: TEXTS.en, gridSize: () => ({ width: 960, height: 420 }) };
+  const context: Context = { api: recorded, model, text: TEXTS.en, say: (text) => void said.push(text), gridSize: () => ({ width: 960, height: 420 }) };
   for (const call of newSong(context)) session.request(call);
   model.savedRevision = model.song?.revision ?? null;
   autosave.begin();
-  return { session, model, api, context, calls, chosen, downloads, kept, autosave };
+  return { session, model, api, context, calls, chosen, said, downloads, kept, autosave };
 }
 
 export async function gameBench(song = 1): Promise<Bench> {

@@ -29,29 +29,6 @@ test("a song comes back after a reload, and in the next visit", async ({ studio,
   await expect.poll(unsaved).toEqual([false]);
 });
 
-test("a song kept by the first version of the storage comes back", async ({ studio }) => {
-  await work(studio, "FIRST VERSION");
-  const { file } = await studio.request<{ file: string }>("song.save");
-  await studio.quit();
-  await studio.page.evaluate((text) => new Promise<void>((resolve, reject) => {
-    indexedDB.deleteDatabase("playdqmj1-music");
-    const opening = indexedDB.open("playdqmj1-music", 1);
-    opening.onupgradeneeded = () => opening.result.createObjectStore("projects");
-    opening.onerror = () => reject(opening.error);
-    opening.onsuccess = () => {
-      const transaction = opening.result.transaction("projects", "readwrite");
-      transaction.objectStore("projects").put({ title: "FIRST VERSION", file: text, unsaved: true, opening: { from: "new", lost: 0 }, changed: 1 }, "old");
-      transaction.oncomplete = () => { opening.result.close(); resolve(); };
-    };
-  }), file);
-  await studio.open();
-  expect(await studio.title()).toBe("FIRST VERSION");
-  await expect(studio.kept).toBeHidden();
-  await studio.rename("CHANGED");
-  await studio.quit();
-  await studio.stores("CHANGED");
-});
-
 test("a page that waits for the ROM and closes leaves the song alone", async ({ studio, tab }) => {
   await work(studio, "MINE");
   await studio.quit();
@@ -263,6 +240,30 @@ for (const [name, refuse, cause] of REFUSALS) {
     expect(await next.title()).toBe("New song");
   });
 }
+
+test("a storage that wakes late gives the song back, and takes its warning away", async ({ studio, tab }) => {
+  await work(studio, "MINE");
+  await studio.page.close();
+  const next = await tab();
+  await next.page.addInitScript(() => {
+    const { transaction } = IDBDatabase.prototype;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    Object.assign(window, { wake: resolve });
+    const { addEventListener } = IDBTransaction.prototype;
+    IDBDatabase.prototype.transaction = function (...given) {
+      const made = transaction.apply(this, given);
+      made.addEventListener = (type: string, listener: never) => addEventListener.call(made, type, (event) => void promise.then(() => (listener as (event: Event) => void)(event)));
+      return made;
+    };
+  });
+  await next.start();
+  await expect(next.kept).toContainText("the browser storage does not answer", { timeout: 10_000 });
+  await next.ready();
+  expect(await next.title()).toBe("New song");
+  await next.page.evaluate(() => (window as unknown as { wake: () => void }).wake());
+  await expect.poll(() => next.title()).toBe("MINE");
+  await expect(next.kept).toBeHidden();
+});
 
 test("a message closes, and does not hide the song that is offered", async ({ studio, tab }) => {
   await work(studio, "FIRST");

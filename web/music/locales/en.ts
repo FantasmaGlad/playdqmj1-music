@@ -56,7 +56,7 @@ export const en: Text = {
     forgotten: "This browser no longer keeps the ROM. It stays open until you close the page.",
   },
   song_stopped: "The song stopped: {cause}",
-  song: { untitled: "New song", track: "Track {number}", details: "{tracks} {tracks|track|tracks}, {notes} {notes|note|notes}", loops: "loops", none: "No song matches." },
+  song: { untitled: "New song", track: "Track {number}", details: "{tracks} {tracks|track|tracks}, {notes} {notes|note|notes}", loops: "loops", none: "No song matches.", past_end: "The song has nothing to play from the cursor." },
   budget: { voices: "Voices at once: {peak} of {limit}",
     lost_new: "Your changes make the console drop {lost} {lost|note|notes}.",
     lost_game: "The console leaves {lost} {lost|note|notes} silent, as in the game.",
@@ -64,7 +64,7 @@ export const en: Text = {
     size: "Size: {bytes} bytes", truncated: "The song is too long to be checked to its end.", halted: "The console stops this song: too many settings share one step.", fits: "The console plays every note." },
   export: {
     title: "Export to WAV", rights: "A song made with the instruments of the game holds sounds of the game. How you use the file is your responsibility.",
-    running: "Making the file: {percent}%", done: "The file is ready: {bytes} bytes.", failed: "The export failed: {cause}",
+    running: "Making the file", percent: "{percent}%", done: "The file is ready: {bytes} bytes.", failed: "The export failed: {cause}",
   },
   replace: { title: "Leave this song?", text: "The changes to “{title}” are not saved in a file. Opening another song loses them." },
   create: { title: "New song", text: "The instruments of the game need the ROM.", console: "Generators of the console", bank: "Those of {names}" },

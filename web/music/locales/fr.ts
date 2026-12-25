@@ -57,7 +57,7 @@ export const fr: Text = {
     forgotten: "Ce navigateur ne garde plus la ROM. Elle reste ouverte jusqu’à la fermeture de la page.",
   },
   song_stopped: "Le morceau s’est arrêté : {cause}",
-  song: { untitled: "Nouveau morceau", track: "Piste {number}", details: "{tracks} {tracks|piste|pistes}, {notes} {notes|note|notes}", loops: "en boucle", none: "Aucune musique ne correspond." },
+  song: { untitled: "Nouveau morceau", track: "Piste {number}", details: "{tracks} {tracks|piste|pistes}, {notes} {notes|note|notes}", loops: "en boucle", none: "Aucune musique ne correspond.", past_end: "Le morceau n’a rien à jouer à partir du curseur." },
   budget: { voices: "Voix en même temps : {peak} sur {limit}",
     lost_new: "Vos changements font perdre {lost} {lost|note|notes} à la console.",
     lost_game: "La console laisse {lost} {lost|note muette|notes muettes}, comme dans le jeu.",
@@ -65,7 +65,7 @@ export const fr: Text = {
     size: "Taille : {bytes} octets", truncated: "Le morceau est trop long pour être vérifié jusqu’au bout.", halted: "La console arrête ce morceau : trop de réglages partagent le même pas.", fits: "La console joue toutes les notes." },
   export: {
     title: "Exporter en WAV", rights: "Un morceau fait avec les instruments du jeu contient des sons du jeu. L’usage du fichier relève de votre responsabilité.",
-    running: "Création du fichier : {percent} %", done: "Le fichier est prêt : {bytes} octets.", failed: "L’export a échoué : {cause}",
+    running: "Création du fichier", percent: "{percent} %", done: "Le fichier est prêt : {bytes} octets.", failed: "L’export a échoué : {cause}",
   },
   replace: { title: "Quitter ce morceau ?", text: "Les changements de « {title} » ne sont pas enregistrés dans un fichier. Ouvrir un autre morceau les perd." },
   create: { title: "Nouveau morceau", text: "Les instruments du jeu demandent la ROM.", console: "Générateurs de la console", bank: "Ceux de {names}" },

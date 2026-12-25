@@ -53,7 +53,7 @@ export const ja: Text = {
     forgotten: "このブラウザに保存した ROM を削除しました。ページを閉じるまでは開いたままです。",
   },
   song_stopped: "曲が止まりました：{cause}",
-  song: { untitled: "新しい曲", track: "トラック {number}", details: "{tracks} トラック、音符 {notes} 個", loops: "ループ", none: "該当する曲がありません。" },
+  song: { untitled: "新しい曲", track: "トラック {number}", details: "{tracks} トラック、音符 {notes} 個", loops: "ループ", none: "該当する曲がありません。", past_end: "カーソルの位置から再生できる部分がありません。" },
   budget: { voices: "同時に鳴る音：{limit} のうち {peak}",
     lost_new: "変更により、本体では {lost} 個の音符が鳴りません。",
     lost_game: "ゲームと同じく、本体では {lost} 個の音符が鳴りません。",
@@ -61,7 +61,7 @@ export const ja: Text = {
     size: "サイズ：{bytes} バイト", truncated: "曲が長すぎるため、最後まで確認できません。", halted: "本体ではこの曲が止まります：1 つのステップに設定が多すぎます。", fits: "本体ですべての音符が鳴ります。" },
   export: {
     title: "WAV に書き出し", rights: "ゲームの楽器で作った曲には、ゲームの音が含まれます。ファイルの利用はご自身の責任で行ってください。",
-    running: "ファイルを作成しています：{percent}%", done: "ファイルができました：{bytes} バイト", failed: "書き出しに失敗しました：{cause}",
+    running: "ファイルを作成しています", percent: "{percent}%", done: "ファイルができました：{bytes} バイト", failed: "書き出しに失敗しました：{cause}",
   },
   replace: { title: "この曲を閉じますか", text: "「{title}」の変更はファイルに保存されていません。別の曲を開くと失われます。" },
   create: { title: "新しい曲", text: "ゲームの楽器を使うには ROM が必要です。", console: "本体の音源", bank: "{names} の楽器" },

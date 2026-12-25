@@ -17,11 +17,17 @@ export class Files {
   private readonly model: Model;
   private readonly system: FileSystem;
   private lastExport: Blob | null = null;
+  private exportTitle = "";
 
   constructor(session: Session, model: Model, system: FileSystem) {
     this.session = session;
     this.model = model;
     this.system = system;
+  }
+
+  exportStarted(): void {
+    this.forgetExport();
+    this.exportTitle = this.model.song?.title ?? "";
   }
 
   forgetExport(): void {
@@ -39,9 +45,8 @@ export class Files {
   }
 
   save(kind: "project" | "export"): SavedFile {
-    const title = fileName(this.model.song?.title ?? "");
-    if (kind === "export") return this.download(`${title}.wav`, this.exported());
-    const saved = this.saveProject({ title, ...this.session.request<{ file: string }>({ method: "song.save" }) });
+    if (kind === "export") return this.download(`${fileName(this.exportTitle)}.wav`, this.exported());
+    const saved = this.saveProject({ title: this.model.song?.title ?? "", ...this.session.request<{ file: string }>({ method: "song.save" }) });
     this.model.savedRevision = this.model.song?.revision ?? null;
     return saved;
   }

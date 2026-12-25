@@ -36,6 +36,8 @@ import { Dialogs, KeptPanel, PlayerPanel, SongPanels } from "./ui/panels.ts";
 import { Frame } from "./view/frame.ts";
 import { centeredTop } from "./view/geometry.ts";
 import { Model } from "./view/model.ts";
+import type { Dialog } from "./view/view.ts";
+import { DIALOGS } from "./view/view.ts";
 
 const BUDGET_DELAY_MS = 300;
 const EXPORT_TURN_MS = 8;
@@ -44,17 +46,23 @@ const MAX_PROJECT_BYTES = 16 << 20;
 type WorkshopAssets = { readonly audio: AudioAssets; readonly romWorkerUrl: string };
 
 export class Notice {
-  private readonly message: HTMLElement;
+  private readonly places: ReadonlyMap<Dialog, HTMLElement>;
   private readonly close: HTMLElement;
+  private place: Dialog = "none";
 
   constructor(root: HTMLElement) {
-    this.message = find(root, "notice-text", HTMLElement);
+    this.places = new Map(DIALOGS.map((name) => [name, find(root, name === "none" ? "notice-text" : `${name}-notice`, HTMLElement)]));
     this.close = find(root, "close-notice", HTMLElement);
   }
 
-  say(text: string): void {
-    setText(this.message, text);
-    this.close.hidden = text === "";
+  say(text: string, dialog: Dialog = "none"): void {
+    for (const [name, place] of this.places) setText(place, name === dialog ? text : "");
+    this.close.hidden = text === "" || dialog !== "none";
+    this.place = text === "" ? "none" : dialog;
+  }
+
+  get dialog(): Dialog {
+    return this.place;
   }
 }
 
@@ -76,11 +84,13 @@ export class Workshop {
   private readonly frame = new Frame((run) => requestAnimationFrame(run));
   private readonly session: Session;
   private readonly model: Model;
+  private readonly files: Files;
   private readonly roms: RomLoader;
   private readonly autosave: Autosave;
   private readonly stage: Stage;
   private readonly context: Context;
   readonly api: Api;
+  private readonly turns = new MessageChannel();
   private readingRom = false;
   private exporting = false;
   private budgetTimer: ReturnType<typeof setTimeout> | undefined;
@@ -95,7 +105,7 @@ export class Workshop {
     this.session = new Session(engine, (message) => audio.send(message));
     this.model = new Model(this.session, this.frame);
     const inputs = { rom: find(root, "rom-input", HTMLInputElement), project: find(root, "project-input", HTMLInputElement) };
-    const files = new Files(this.session, this.model, browserFiles(document, inputs));
+    this.files = new Files(this.session, this.model, browserFiles(document, inputs));
     this.roms = new RomLoader(this.session, new RomClient(assets.romWorkerUrl), this.romEvents());
     this.autosave = new Autosave(this.session, this.model, {
       store: new ProjectStore(() => indexedDB),
@@ -106,7 +116,7 @@ export class Workshop {
       open: (project) => this.openKept(project),
       askToLast: () => askToLast(navigator.storage),
     });
-    this.api = pageApi(this.session, pageMethods({ model: this.model, session: this.session, files, roms: this.roms, projects: this.autosave }), {
+    this.api = pageApi(this.session, pageMethods({ model: this.model, session: this.session, files: this.files, roms: this.roms, projects: this.autosave }), {
       before: (method) => {
         this.autosave.before(method);
         if (method === "transport.play") audio.check();
@@ -114,12 +124,12 @@ export class Workshop {
       },
       after: (method) => {
         this.requested(method);
-        if (method === "export.start") files.forgetExport();
+        if (method === "export.start") this.files.exportStarted();
         this.autosave.after(method);
       },
     }, opened);
     this.stage = new Stage(root, this.model, readPalette(getComputedStyle(document.documentElement)), this.text);
-    this.context = { api: this.api, model: this.model, text: this.text, gridSize: () => this.stage.gridSize() };
+    this.context = { api: this.api, model: this.model, text: this.text, say: (words) => this.say(words), gridSize: () => this.stage.gridSize() };
     this.watch(root, language);
     this.follow();
     const drags = this.listen(inputs);
@@ -128,7 +138,12 @@ export class Workshop {
     listenToolbars(root);
     listenEdges(root);
     new Tips(root);
-    for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => audio.resume(), { capture: true });
+    for (const type of ["pointerdown", "keydown"]) {
+      window.addEventListener(type, () => {
+        audio.resume();
+        if (this.notice.dialog !== "none") this.say("");
+      }, { capture: true });
+    }
   }
 
   async start(): Promise<void> {
@@ -159,7 +174,7 @@ export class Workshop {
   }
 
   private say(text: string): void {
-    this.notice.say(text);
+    this.notice.say(text, this.model.view.dialog);
     this.model.setView({ notice: text !== "" });
   }
 
@@ -190,6 +205,8 @@ export class Workshop {
   private requested(method: string): void {
     const from = OPENINGS[method];
     if (from === undefined) return;
+    if (this.model.exported.state !== "idle") this.session.request({ method: "export.cancel" });
+    this.files.forgetExport();
     this.model.opened(from);
     this.model.savedRevision = this.model.song?.revision ?? null;
     this.say("");
@@ -227,6 +244,7 @@ export class Workshop {
     const [settingBar, settingLane] = [find(root, "setting-bar", HTMLElement), this.stage.surfaces["setting-lane"].canvas];
     frame.on(["view", "kept"], () => kept.refresh());
     frame.on(["view"], () => {
+      if (this.notice.dialog !== "none" && this.notice.dialog !== model.view.dialog) model.setView({ notice: false });
       if (!model.view.notice) this.notice.say("");
       tracks.refresh();
       settingBar.hidden = !model.view.settings;
@@ -263,14 +281,16 @@ export class Workshop {
     do this.model.refreshExport();
     while (this.model.exported.state === "running" && performance.now() < end);
     this.exporting = this.model.exported.state === "running";
-    if (this.exporting) setTimeout(() => this.advanceExport());
+    if (this.exporting) this.turns.port2.postMessage(null);
   }
 
   private follow(): void {
+    this.turns.port1.addEventListener("message", () => this.advanceExport());
+    this.turns.port1.start();
     this.session.on("export.changed", () => {
       if (this.exporting || this.model.exported.state !== "running") return;
       this.exporting = true;
-      setTimeout(() => this.advanceExport());
+      this.turns.port2.postMessage(null);
     });
     this.session.on("transport.changed", (params) => {
       const cause = stopCause(this.text, params);

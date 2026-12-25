@@ -112,14 +112,9 @@ export class Autosave {
     try {
       await this.takeBack(await this.entries());
     } catch (error) {
-      this.fail(error);
+      this.failed(error, () => this.resumeLate());
     }
-    try {
-      await this.refresh();
-    } catch (error) {
-      this.unlisted = true;
-      this.fail(error);
-    }
+    await this.list();
   }
 
   async romOpened(): Promise<void> {
@@ -181,6 +176,21 @@ export class Autosave {
     }
   }
 
+  private async resumeLate(): Promise<void> {
+    await this.takeBack(await this.entries());
+    this.unlisted = true;
+    await this.flush();
+  }
+
+  private async list(): Promise<void> {
+    try {
+      await this.refresh();
+    } catch (error) {
+      this.unlisted = true;
+      this.failed(error, () => this.flush());
+    }
+  }
+
   private later(): void {
     this.timer ??= setTimeout(() => this.now(), QUIET_MS);
   }
@@ -208,7 +218,7 @@ export class Autosave {
     this.left = null;
     if (left) this.unwritten.set(before, left);
     this.own(id);
-    void this.flush().then(() => this.refresh()).catch((error: unknown) => this.fail(error));
+    void this.flush().then(() => this.list());
   }
 
   private show(id: string, project: StoredProject): void {
@@ -223,7 +233,7 @@ export class Autosave {
     this.refused.delete(id);
     this.parts.tab.remember(id);
     this.move(id);
-    if (before !== null) this.drop(before).catch((error: unknown) => this.fail(error));
+    if (before !== null) this.drop(before).catch((error: unknown) => this.failed(error, () => this.flush()));
   }
 
   private async drop(id: string): Promise<void> {
@@ -299,8 +309,7 @@ export class Autosave {
       this.model.setKeeping({ failure: null });
       if (this.unlisted) await this.refresh();
     } catch (error) {
-      this.fail(error);
-      if (error instanceof SlowStorage) error.work.then(() => this.flush(), (late: unknown) => this.fail(late));
+      this.failed(error, () => this.flush());
     }
   }
 
@@ -311,6 +320,11 @@ export class Autosave {
     if (this.unwritten.get(id) !== project) return;
     this.unwritten.delete(id);
     await this.giveBack(id);
+  }
+
+  private failed(error: unknown, again: () => Promise<void>): void {
+    this.fail(error);
+    if (error instanceof SlowStorage) error.work.then(again).catch((late: unknown) => this.failed(late, again));
   }
 
   private fail(error: unknown): void {

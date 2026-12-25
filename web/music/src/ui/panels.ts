@@ -79,11 +79,12 @@ export class SongPanels {
     this.progress.value = state === "done" ? 1 : progress;
     const messages = {
       idle: "",
-      running: fill(text.running, { percent: Math.floor(progress * 100) }),
+      running: text.running,
       done: fill(text.done, { bytes: this.number.format(bytes) }),
       failed: fill(text.failed, { cause: Object.hasOwn(this.text.errors, reason) ? this.text.errors[reason as keyof Text["errors"]] : reason }),
     };
     setText(this.output("export-state"), messages[state]);
+    setText(this.output("export-percent"), state === "running" ? fill(text.percent, { percent: Math.floor(progress * 100) }) : "");
   }
 
   refreshRom(reading: boolean): void {
