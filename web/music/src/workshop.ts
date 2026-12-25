@@ -90,6 +90,7 @@ export class Workshop {
   private readonly stage: Stage;
   private readonly context: Context;
   readonly api: Api;
+  private readonly turns = new MessageChannel();
   private readingRom = false;
   private exporting = false;
   private budgetTimer: ReturnType<typeof setTimeout> | undefined;
@@ -280,14 +281,16 @@ export class Workshop {
     do this.model.refreshExport();
     while (this.model.exported.state === "running" && performance.now() < end);
     this.exporting = this.model.exported.state === "running";
-    if (this.exporting) setTimeout(() => this.advanceExport());
+    if (this.exporting) this.turns.port2.postMessage(null);
   }
 
   private follow(): void {
+    this.turns.port1.addEventListener("message", () => this.advanceExport());
+    this.turns.port1.start();
     this.session.on("export.changed", () => {
       if (this.exporting || this.model.exported.state !== "running") return;
       this.exporting = true;
-      setTimeout(() => this.advanceExport());
+      this.turns.port2.postMessage(null);
     });
     this.session.on("transport.changed", (params) => {
       const cause = stopCause(this.text, params);

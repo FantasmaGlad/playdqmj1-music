@@ -139,3 +139,16 @@ test("an export is announced when it starts and when it ends, not at each percen
   await expect(studio.page.locator("#export-percent")).toHaveText("");
   expect(await studio.page.evaluate("window.announced")).toEqual(["Making the file", expect.stringMatching(/^The file is ready/)]);
 });
+
+test("an export goes on at its pace where the browser holds the timers back, as in a hidden tab", async ({ studio }) => {
+  await studio.page.addInitScript(() => {
+    const { setTimeout: own } = window;
+    window.setTimeout = ((run: () => void, delay = 0) => own(run, Math.max(1_000, delay))) as never;
+  });
+  await studio.open();
+  await addNote(studio);
+  await makeLong(studio);
+  await studio.request("view.set", { dialog: "export" });
+  await studio.page.locator("#export-start").click();
+  await expect(studio.page.locator("#export-state")).toHaveText(/^The file is ready/, { timeout: 15_000 });
+});
