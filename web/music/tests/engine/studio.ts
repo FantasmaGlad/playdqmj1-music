@@ -15,6 +15,7 @@ type Method = (params: Params) => unknown;
 const STEPS_PER_SECOND = 96;
 const DEFAULT_STEPS = 768;
 const EXPORT_SLICES = 4;
+export const FAILING = "Fails";
 
 class Refusal extends Error {
   readonly reason: string;
@@ -117,6 +118,11 @@ export class Studio {
 
   step_export(): boolean {
     if (this.exporting.state !== "running") return false;
+    if (this.song.title === FAILING) {
+      this.exporting = { ...this.exporting, state: "failed", reason: "too_large" };
+      this.notify("export.changed", { state: "failed" });
+      return false;
+    }
     const progress = this.exporting.progress + 1 / EXPORT_SLICES;
     this.exporting = { ...this.exporting, progress };
     if (progress < 1) return true;

@@ -481,6 +481,16 @@ test("a storage that answers late gives the song back, or offers it, and its war
   }
 });
 
+test("a song that a person takes in hand while the store answers is not replaced", async () => {
+  const browser = new FakeBrowser();
+  await closed(browser, "Mine");
+  const tab = browser.tab();
+  let isInHand = false;
+  const made = await bench({ ...tab, isInHand: () => isInHand, store: { ...tab.store, read: async (id) => { isInHand = true; return tab.store.read(id); } } });
+  await made.autosave.resume();
+  assert.deepEqual([made.model.song?.title, kept(made)], ["New song", ["Mine ready"]]);
+});
+
 test("a list that comes late after a song is replaced takes its warning away", async (context) => {
   quiet(context);
   const browser = new FakeBrowser();

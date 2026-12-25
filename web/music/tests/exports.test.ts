@@ -14,7 +14,7 @@ import { keptChoice, refusedValues, rulesOf } from "../src/exports.ts";
 import type { Bench } from "./bench.ts";
 import { bench } from "./bench.ts";
 import { CONTRACT } from "./engine/contract.ts";
-import { Studio } from "./engine/studio.ts";
+import { FAILING, Studio } from "./engine/studio.ts";
 import { TRIAL } from "./engine/trial.ts";
 import { FakeBrowser } from "./storage.ts";
 
@@ -132,23 +132,14 @@ test("the button cancels the export that it started, and then nothing is downloa
 });
 
 test("an export that fails once its dialog is closed is told all the same", async () => {
-  const engine = new Studio();
-  const answer = engine.request.bind(engine);
-  let hasFailed = false;
-  engine.request = (json) => {
-    const failed = hasFailed && (JSON.parse(json) as { method: string }).method === "export.status";
-    return failed ? JSON.stringify({ result: { state: "failed", progress: 0.5, bytes: 1, reason: "too_large" } }) : answer(json);
-  };
   for (const [dialog, said] of [["export", []], ["none", ["The export failed: The file would hold 4 GiB or more."]]] as const) {
-    hasFailed = false;
-    const made = await bench(new FakeBrowser().tab(), engine);
+    const made = await bench();
+    await made.api.request({ method: "song.rename", params: { title: FAILING } });
     await made.api.request({ method: "view.set", params: { dialog } });
-    await made.api.request({ method: "export.cancel" });
     const work = ACTIONS.export.run(made.context);
-    hasFailed = true;
-    made.session.emit("export.changed", { state: "failed" });
+    made.finishExport();
     await work;
-    assert.deepEqual([made.said, made.downloads.length], [said, 0]);
+    assert.deepEqual([made.said, made.downloads.length, ACTIONS.export.label(made.model)], [said, 0, "export"]);
   }
 });
 

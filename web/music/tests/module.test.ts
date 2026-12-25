@@ -200,6 +200,22 @@ test("a sound file is put together from its pieces, and named by the engine as a
   assert.deepEqual(downloads.map(({ name }) => name), ["音 A b.dqmj1-song.json", "音 A b.wav", "音 A b.zip"]);
 });
 
+test("each piece of a file leaves the memory of the module once it is taken", async () => {
+  const engine = await realEngine();
+  const pieces: { at(): unknown }[] = [];
+  const take = engine.take_export_piece.bind(engine);
+  engine.take_export_piece = () => {
+    const piece = take();
+    if (piece) pieces.push(piece);
+    return piece;
+  };
+  const { api, finishExport } = await bench(undefined, engine);
+  await api.request({ method: "export.start", params: { format: "wav" } });
+  finishExport();
+  assert.ok(pieces.length > 10);
+  for (const piece of pieces) assert.throws(() => piece.at(), /null pointer/);
+});
+
 type Processor = { process(inputs: [], outputs: Float32Array[][]): boolean; readonly port: { onmessage(event: { data: object }): void } };
 
 async function realSound(heard: (words: Uint32Array) => void): Promise<Processor> {

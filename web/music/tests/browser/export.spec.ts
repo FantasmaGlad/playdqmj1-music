@@ -7,6 +7,7 @@ import { formatsOf } from "../../docs/commands.ts";
 import { TEXTS } from "../../locales/index.ts";
 import type { ExportStatus, Song, Transport } from "../../src/engine/contract.ts";
 import type { View } from "../../src/view/view.ts";
+import { FAILING } from "../engine/studio.ts";
 import { TRIAL } from "../engine/trial.ts";
 import { testedSite } from "../site.ts";
 import type { Site } from "./site.ts";
@@ -110,58 +111,95 @@ test("the choices are kept for the next visit, and one that is unknown gives the
   await expect(next.page.locator("#export-aiff-sample_rate input:checked")).toHaveValue("48000");
 });
 
-test("a program chains three exports from its listener, and opens a song from it", async ({ studio }) => {
+test("three exports started inside the event of the one before are three whole files, each under its name", async ({ studio }) => {
   await studio.open();
   await lengthen(studio, 960);
   await openExport(studio);
-  const chained = await studio.page.evaluate(() => new Promise<{ states: string[]; sizes: (number | undefined)[] }>((resolve) => {
-    const music = window.playdqmj1Music;
-    if (!music) throw new Error("no commands");
-    const start = (): void => void music.request({ method: "export.start", params: { format: "wav", loops: 1, fade_seconds: 0 } });
-    const [states, sizes]: [string[], (number | undefined)[]] = [[], []];
-    music.on("export.changed", (params) => {
+  const files = await studio.page.evaluate(() => new Promise<unknown[]>((resolve) => {
+    const api = window.playdqmj1Music;
+    if (!api) throw new Error("no commands");
+    const files: Promise<unknown>[] = [];
+    const start = (channels: number): void => {
+      void api.request({ method: "song.rename", params: { title: `T${files.length + 1}` } });
+      void api.request({ method: "export.start", params: { format: "wav", channels } });
+    };
+    api.on("export.changed", (params) => {
+      if ((params as { state: string }).state !== "done") return;
+      const told = Promise.all([api.request<{ name: string; bytes: number }>({ method: "export.status" }), api.takeExport()]);
+      files.push(told.then(async ([{ name, bytes }, blob]) => [name, blob?.type, blob?.size === bytes, new DataView((await blob?.arrayBuffer()) ?? new ArrayBuffer(8)).getUint32(4, true) + 8 === bytes]));
+      if (files.length < 3) start(files.length);
+      else void Promise.all(files).then(resolve);
+    });
+    start(2);
+  }));
+  expect(files).toEqual(["T1.wav", "T2.wav", "T3.wav"].map((name) => [name, "audio/wav", true, true]));
+  await expect(studio.page.locator("#export-state")).toHaveText(/^T3\.wav is ready/);
+  expect((await studio.request<{ name: string }>("file.save", { kind: "export" })).name).toBe("T3.wav");
+});
+
+test("a song opened inside the event of a finished export leaves none, twice in a row", async ({ studio }) => {
+  await studio.open();
+  await openExport(studio);
+  await studio.page.evaluate(() => {
+    const api = window.playdqmj1Music;
+    api?.on("export.changed", (params) => {
+      if ((params as { state: string }).state === "done") void api.request({ method: "song.new", params: { title: "Next", bank: { source: "console" } } });
+    });
+  });
+  for (const title of ["First", "Second"]) {
+    await studio.rename(title);
+    if (title === "Second") await studio.request("track.add", { name: "", program: 0 });
+    await studio.request("export.start", { format: "wav" });
+    await expect.poll(() => studio.title()).toBe("Next");
+    await expect(studio.page.locator("#export-state")).toHaveText("");
+    await expect(studio.page.locator("#export")).toHaveAttribute("aria-disabled", "true");
+    expect(await studio.request("file.save", { kind: "export" })).toEqual({ name: "", bytes: 0 });
+    expect((await status(studio)).state).toBe("idle");
+  }
+});
+
+test("an export cancelled and started again keeps no piece of the first", async ({ studio }) => {
+  await studio.open();
+  await lengthen(studio, 9_600);
+  const file = await studio.page.evaluate(() => new Promise<unknown>((resolve) => {
+    const api = window.playdqmj1Music;
+    if (!api) throw new Error("no commands");
+    const states: string[] = [];
+    const start = (): void => void api.request({ method: "export.start", params: { format: "wav" } });
+    api.on("export.changed", (params) => {
       const { state } = params as { state: string };
       states.push(state);
-      if (state !== "done") return;
-      void music.takeExport().then((file) => {
-        sizes.push(file?.size);
-        if (sizes.length < 3) return start();
-        void music.request({ method: "song.new", params: { title: "Next", bank: { source: "console" } } }).then(() => resolve({ states, sizes }));
-      });
+      if (state === "running" && states.length === 1) setTimeout(() => void api.request({ method: "export.cancel" }), 60);
+      if (state === "idle") start();
+      if (state === "done") void Promise.all([api.request<{ bytes: number }>({ method: "export.status" }), api.takeExport()]).then(([{ bytes }, blob]) => resolve({ states, isWhole: blob?.size === bytes }));
     });
     start();
   }));
-  expect(chained.states).toEqual(["running", "done", "running", "done", "running", "done", "idle"]);
-  expect(chained.sizes[0]).toBeGreaterThan(44);
-  expect(new Set(chained.sizes).size).toBe(1);
-  await expect(studio.page.locator("#export-state")).toHaveText("");
-  expect(await studio.page.evaluate(() => window.playdqmj1Music?.takeExport())).toBeNull();
+  expect(file).toEqual({ states: ["running", "idle", "running", "done"], isWhole: true });
 });
 
-test("an export started or a song opened inside the event itself leaves the page right", async ({ studio }) => {
+test("the size is asked once for each image, and only after a change", async ({ studio }) => {
   await studio.open();
-  await lengthen(studio, 960);
   await openExport(studio);
-  await studio.page.evaluate(() => {
-    const music = window.playdqmj1Music;
-    let ended = 0;
-    const start = (): void => void music?.request({ method: "export.start", params: { format: "wav", loops: 1, fade_seconds: 0 } });
-    music?.on("export.changed", (params) => {
-      if ((params as { state: string }).state !== "done") return;
-      ended += 1;
-      Object.assign(window, { ended });
-      if (ended < 3) start();
-      if (ended === 4) void music.request({ method: "song.new", params: { title: "Next", bank: { source: "console" } } });
-    });
-    start();
+  await expect(studio.page.locator("#export-estimate")).not.toBeEmpty();
+  const asked = await studio.page.evaluate(async () => {
+    const { stringify } = JSON;
+    let count = 0;
+    JSON.stringify = ((value: unknown, ...rest: []) => {
+      if ((value as { method?: string } | null)?.method === "export.estimate") count += 1;
+      return stringify(value, ...rest);
+    }) as typeof stringify;
+    const image = (): Promise<void> => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve())); });
+    const counts: number[] = [];
+    for (const change of [(turn: number) => ({ export_options: { loops: turn + 1 } }), (turn: number) => ({ left: turn })]) {
+      count = 0;
+      for (let turn = 0; turn < 50; turn += 1) void window.playdqmj1Music?.request({ method: "view.set", params: change(turn) });
+      await image();
+      counts.push(count);
+    }
+    return counts;
   });
-  await expect.poll(() => studio.page.evaluate("window.ended")).toBe(3);
-  await expect(studio.page.locator("#export-state")).toHaveText(/^New song\.wav is ready/);
-  expect(await studio.page.evaluate(async () => (await window.playdqmj1Music?.takeExport())?.size)).toBe((await status(studio)).bytes);
-  await studio.request("export.start", { format: "wav" });
-  await expect.poll(() => studio.title()).toBe("Next");
-  await expect(studio.page.locator("#export-state")).toHaveText("");
-  expect(await studio.page.evaluate(() => window.playdqmj1Music?.takeExport())).toBeNull();
+  expect(asked).toEqual([1, 0]);
 });
 
 test("a refused opening leaves the export that runs", async ({ studio }) => {
@@ -177,19 +215,26 @@ test("an export leaves the page its images, and tells how far it is", async ({ s
   await studio.open();
   await lengthen(studio, 96_000);
   await openExport(studio);
-  const { longest, wrong, seen } = await studio.page.evaluate(() => new Promise<{ longest: number; wrong: string[]; seen: number }>((resolve) => {
+  const { extra, longest, wrong, seen } = await studio.page.evaluate(() => new Promise<{ extra: number; longest: number; wrong: string[]; seen: number }>((resolve) => {
+    let [turns, images] = [0, 0];
+    const { postMessage } = MessagePort.prototype;
+    MessagePort.prototype.postMessage = function (this: MessagePort, ...given: [never]) {
+      turns += 1;
+      postMessage.apply(this, given);
+    };
     const [wrong, percents]: [string[], Set<string>] = [[], new Set()];
     let [last, longest] = [0, 0];
     const look = async (now: number): Promise<void> => {
       if (last > 0) longest = Math.max(longest, now - last);
       last = now;
+      images += 1;
       requestAnimationFrame((next) => void look(next));
     };
     requestAnimationFrame((now) => void look(now));
     const read = async (): Promise<void> => {
       const { state, progress } = (await window.playdqmj1Music?.request<{ state: string; progress: number }>({ method: "export.status" })) ?? { state: "", progress: 0 };
       const told = document.querySelector("#export-percent")?.textContent ?? "";
-      if (state !== "running") return resolve({ longest, wrong, seen: percents.size });
+      if (state !== "running") return resolve({ extra: turns - images, longest, wrong, seen: percents.size });
       percents.add(told);
       if (told !== "" && Math.abs(Number.parseInt(told, 10) - progress * 100) > 15) wrong.push(`${told} for ${progress}`);
       setTimeout(() => void read(), 20);
@@ -199,6 +244,7 @@ test("an export leaves the page its images, and tells how far it is", async ({ s
   expect(wrong).toEqual([]);
   expect(seen).toBeGreaterThan(4);
   expect(longest).toBeLessThan(400);
+  expect(extra).toBeLessThan(3);
 });
 
 for (const [language, path] of [["English", ""], ["French", "fr/"], ["Japanese", "ja/"]] as const) {
@@ -268,4 +314,22 @@ trial("a format added to the registry alone has its family, its presets, its val
   await page.setViewportSize({ width: 390, height: 844 });
   await studio.drawn();
   expect(await dialog.locator(".body").evaluate((body) => body.scrollWidth - body.clientWidth)).toBe(0);
+});
+
+trial("an export that fails is told with its cause, in its dialog or on the page once it is closed", async ({ page, trialSite }) => {
+  const studio = new Studio(page, trialSite);
+  await studio.open("fr/");
+  await studio.rename(FAILING);
+  await openExport(studio);
+  const cause = "L’export a échoué : Le fichier atteindrait 4 Gio ou plus.";
+  await page.locator("#export").click();
+  await expect(page.locator("#export-state")).toHaveText(cause);
+  await expect(page.locator("#export")).toHaveText("Exporter");
+  await expect(page.locator("#export-progress")).toBeHidden();
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>("#export")?.click();
+    document.querySelector<HTMLElement>("#close-export")?.click();
+  });
+  await expect(page.locator("#export-dialog")).toBeHidden();
+  await expect(studio.notice).toContainText(cause);
 });
