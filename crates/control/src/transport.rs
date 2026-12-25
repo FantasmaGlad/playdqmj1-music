@@ -73,13 +73,6 @@ pub struct Transport {
     previewed: u32,
 }
 
-fn placed(step: u64, before: Course, now: Course) -> u64 {
-    if before == now {
-        return step;
-    }
-    before.fold(step).into()
-}
-
 impl Transport {
     pub fn new() -> Self {
         Self {
@@ -126,7 +119,7 @@ impl Transport {
         let ticks = clock.ticks(report.started?, frames);
         let next = run.pace.steps_after(ticks).max(run.from + 1);
         run.pace.forget_before(ticks);
-        Some(placed(next - 1, run.course, self.course))
+        Some(run.course.step_in(self.course, next - 1))
     }
 
     pub fn swap(&mut self) -> Option<Start> {
@@ -143,7 +136,8 @@ impl Transport {
         let frame = clock.starting_frame(metrics.frames_rendered + margin);
         let ticks = clock.ticks(report.started?, frame);
         let run = self.run.as_mut()?;
-        let step = placed(run.pace.steps_after(ticks), run.course, self.course);
+        let step = run.pace.steps_after(ticks);
+        let step = run.course.step_in(self.course, step);
         Some(Start { step, frame })
     }
 
@@ -169,7 +163,7 @@ impl Transport {
 
     pub fn edited(&mut self, song: &Song) {
         let before = std::mem::replace(&mut self.course, song.course());
-        self.waits_at = placed(self.waits_at, before, self.course);
+        self.waits_at = before.step_in(self.course, self.waits_at);
         self.is_stale |= self.state == State::Playing;
     }
 

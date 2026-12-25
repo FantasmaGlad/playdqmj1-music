@@ -160,13 +160,13 @@ impl Track {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Course {
     Ends(u32),
-    Repeats { start: u32, end: u32 },
+    Repeats { start: u32, end: u32, once: u32 },
 }
 
 impl Course {
     pub fn fold(self, step: u64) -> u32 {
         let folded = match self {
-            Self::Repeats { start, end } if step >= u64::from(end) => {
+            Self::Repeats { start, end, .. } if step >= u64::from(end) => {
                 let len = u64::from(end - start).max(1);
                 u64::from(start) + (step - u64::from(end)) % len
             }
@@ -174,6 +174,22 @@ impl Course {
             Self::Ends(end) => step.min(u64::from(end)),
         };
         folded as u32
+    }
+
+    fn turn(self) -> Option<(u32, u32)> {
+        match self {
+            Self::Ends(_) => None,
+            Self::Repeats { start, end, .. } => Some((start, end)),
+        }
+    }
+
+    pub fn step_in(self, next: Self, step: u64) -> u64 {
+        match self {
+            Self::Repeats { once, .. } if step < u64::from(once) => step,
+            Self::Repeats { .. } if self.turn() == next.turn() => step,
+            Self::Ends(_) if self == next => step,
+            _ => self.fold(step).into(),
+        }
     }
 }
 
@@ -243,10 +259,12 @@ impl Song {
     }
 
     pub fn course(&self) -> Course {
-        match self.repeated() {
-            Some((start, end)) => Course::Repeats { start, end },
-            None => Course::Ends(self.steps()),
-        }
+        let Some((start, end)) = self.repeated() else {
+            return Course::Ends(self.steps());
+        };
+        let once = self.tracks.iter().filter(|its| its.loop_index().is_none());
+        let once = once.map(|track| track.head.steps).max().unwrap_or(0);
+        Course::Repeats { start, end, once }
     }
 
     pub fn fold(&self, step: u64) -> u32 {

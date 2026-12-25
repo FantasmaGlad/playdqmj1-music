@@ -154,3 +154,37 @@ fn a_change_beside_the_loop_keeps_the_turn_of_each_track() -> Result<(), String>
     assert_eq!(voices(&mut desk)?.len(), 1);
     Ok(())
 }
+
+#[test]
+fn a_track_without_a_loop_goes_on_when_the_loop_beside_it_changes() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    let looped = desk.song_with(&json!([]))?;
+    let once = desk.call("track.add", &json!({"name": "", "program": 3}))?["id"].take();
+    let notes: Vec<_> = (0..10)
+        .map(|turn| json!({"at": turn * 96, "key": 70 + turn, "velocity": 100, "length": 90}))
+        .collect();
+    desk.call("note.add", &json!({"track": once, "notes": notes}))?;
+    desk.call("track.update", &json!({"track": once, "steps": 960}))?;
+    let update = json!({"track": looped, "steps": 96, "loop_start": 0});
+    desk.call("track.update", &update)?;
+    desk.call("transport.play", &json!({}))?;
+    desk.hear(4.2);
+    let keys = |desk: &mut Desk| -> Result<Vec<_>, String> {
+        let heard = voices(desk)?;
+        Ok(heard.iter().map(|voice| voice["key"].clone()).collect())
+    };
+    assert_eq!(keys(&mut desk)?, [74]);
+    for change in [json!({"steps": 100}), json!({"loop_start": null})] {
+        let mut change = change;
+        change["track"] = json!(looped);
+        desk.call("track.update", &change)?;
+        desk.hear(0.2);
+        assert_eq!(keys(&mut desk)?, [74], "{change}");
+    }
+    desk.call("transport.pause", &json!({}))?;
+    desk.call("song.undo", &json!({}))?;
+    desk.call("transport.play", &json!({}))?;
+    desk.hear(0.2);
+    assert_eq!(keys(&mut desk)?, [74]);
+    Ok(())
+}
