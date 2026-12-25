@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 
 use playdqmj1_audio::AudioCommand;
+use playdqmj1_music_export::{ConsoleFile, ConsoleSounds, Package};
 use playdqmj1_song::budget::{Budget, budget};
 use playdqmj1_song::live::{VoiceNames, prepare, preview};
 use playdqmj1_song::pace::seconds_of;
@@ -178,13 +179,17 @@ impl Session {
     pub(crate) fn instruments_of(&self, bank: Bank) -> Result<Instruments, Fault> {
         match bank {
             Bank::Console => Ok(Instruments::console()),
-            Bank::Rom { region, id } => {
+            Bank::Rom {
+                region,
+                id,
+                sequence,
+            } => {
                 let rom = self.rom.as_ref().ok_or_else(Fault::no_rom)?;
                 if rom.region != region {
                     let message = format!("the song needs the {} ROM", region.code());
                     return Err(Fault::new(Reason::NoRom, message));
                 }
-                rom.instruments(id)
+                rom.instruments(id, sequence)
             }
         }
     }
@@ -205,6 +210,20 @@ impl Session {
         self.load(self.editor.song.bank)?;
         let loaded = self.loaded.as_ref().ok_or_else(Fault::no_rom)?;
         Ok((&self.editor.song, &loaded.instruments))
+    }
+
+    pub(crate) fn console_file(&mut self, package: Package) -> Result<ConsoleFile, Fault> {
+        self.load(self.editor.song.bank)?;
+        let song = &self.editor.song;
+        let sounds = match song.bank {
+            Bank::Console => ConsoleSounds::generators(song.player)?,
+            Bank::Rom { id, sequence, .. } => {
+                let rom = self.rom.as_ref().ok_or_else(Fault::no_rom)?;
+                rom.console_sounds(id, sequence)?
+            }
+        };
+        let loaded = self.loaded.as_ref().ok_or_else(Fault::no_rom)?;
+        Ok(sounds.write(song, &loaded.instruments, package)?)
     }
 
     pub(crate) fn play_from(&mut self, start: Start) -> Result<(), Fault> {

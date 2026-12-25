@@ -41,7 +41,7 @@ impl Workshop {
         let (track, note) = (&self.track, &self.note);
         let rom = json!({"source": "rom", "id": 3});
         let console = json!({"source": "console"});
-        let file = r#"{"format":"playdqmj1-song","version":1,"title":"","bank":{"source":"console"},
+        let file = r#"{"format":"playdqmj1-song","version":2,"title":"","bank":{"source":"console"},
             "player":{"volume":127,"voice_priority":64,"voices":65535},"tracks":[]}"#;
         let added = json!({"at": 0, "key": 60, "velocity": 1, "length": 1});
         let changed = json!({"id": note, "at": 0, "key": 60, "velocity": 1, "length": 1});
@@ -342,7 +342,7 @@ fn a_refusal_says_what_it_received_and_what_it_accepts() {
 fn a_refusal_is_short_whatever_the_request() {
     let long = "é".repeat(1 << 20);
     let track = Workshop::open().track;
-    let file = format!(r#"{{"format":"playdqmj1-song","version":1,"{long}":1}}"#);
+    let file = format!(r#"{{"format":"playdqmj1-song","version":2,"{long}":1}}"#);
     for (method, params) in [
         ("song.get", json!({long.as_str(): 1})),
         ("rom.songs", json!({"kind": long})),

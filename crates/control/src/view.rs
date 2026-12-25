@@ -266,11 +266,19 @@ pub struct ExportView {
     pub reason: Option<&'static str>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Serialize)]
+pub struct LossView {
+    pub cause: &'static str,
+    pub count: usize,
+}
+
+#[derive(Debug, Serialize)]
 pub struct EstimateView {
     pub seconds: f64,
     pub bytes: u64,
     pub exact: bool,
+    pub losses: Vec<LossView>,
+    pub truncated: bool,
 }
 
 #[derive(Debug, Serialize)]

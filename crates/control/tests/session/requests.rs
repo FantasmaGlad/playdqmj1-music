@@ -50,7 +50,7 @@ fn a_refusal_names_its_reason_and_changes_nothing() -> Result<(), String> {
     let before = desk.call("song.get", &json!({}))?;
     let rom = json!({"source": "rom", "id": 0});
     let note = |key: i64| json!([{"at": 0, "key": key, "velocity": 1, "length": 1}]);
-    let file = r#"{"format":"playdqmj1-song","version":1,"title":"","bank":{"source":"rom",
+    let file = r#"{"format":"playdqmj1-song","version":2,"title":"","bank":{"source":"rom",
         "region":"EUR","id":1},"player":{"volume":1,"voice_priority":1,"voices":1},"tracks":[]}"#;
     for (method, params, reason) in [
         ("song.open_game", json!({"id": 1}), Reason::NoRom),

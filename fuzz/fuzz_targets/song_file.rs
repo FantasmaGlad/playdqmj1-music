@@ -5,7 +5,7 @@ use playdqmj1_song::file::{load, save};
 use playdqmj1_song::live::{VoiceNames, prepare};
 use playdqmj1_song::{Instruments, Pace, budget, open};
 
-const START: &str = r#"{"format":"playdqmj1-song","version":1,"title":"","bank":{"source":"console"},"player":{"volume":127,"voice_priority":64,"voices":65535},"tracks":["#;
+const START: &str = r#"{"format":"playdqmj1-song","version":2,"title":"","bank":{"source":"console"},"player":{"volume":127,"voice_priority":64,"voices":65535},"tracks":["#;
 
 fn check(text: &str) {
     let Ok(song) = load(text) else {

@@ -3,9 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeSite } from "../../../shared/output.ts";
 import { musicContent } from "../../content.ts";
+import { formatsOf } from "../../docs/commands.ts";
 import { TEXTS } from "../../locales/index.ts";
-import type { ExportStatus, Song, Transport } from "../../src/engine/contract.ts";
+import type { ExportStatus, Song, Track, Transport } from "../../src/engine/contract.ts";
+import type { ExportFormat } from "../../src/exports.ts";
 import type { View } from "../../src/view/view.ts";
+import { CONTRACT } from "../engine/contract.ts";
 import { FAILING } from "../engine/studio.ts";
 import { testedSite } from "../site.ts";
 import { TRIAL_FORMATS, trialText } from "../trial.ts";
@@ -14,6 +17,8 @@ import { startSite } from "./site.ts";
 import type { StudioPage } from "./studio.ts";
 import { expect, StudioPage as Studio, test } from "./studio.ts";
 
+const FORMATS = formatsOf(CONTRACT);
+const familiesOf = (formats: readonly ExportFormat[]): string[] => [...new Set(formats.map(({ family }) => family))];
 const status = (studio: StudioPage): Promise<ExportStatus> => studio.request("export.status");
 const openExport = (studio: StudioPage): Promise<unknown> => studio.request("view.set", { dialog: "export" });
 
@@ -35,7 +40,7 @@ test("the keyboard alone chooses, exports, cancels and exports again, and the fo
   const button = studio.page.locator("#export");
   await keyboard.press("Control+e");
   await expect(studio.page.locator("#export-title")).toBeFocused();
-  await expect(studio.page.locator("#export-family")).toHaveCount(0);
+  await expect(studio.page.locator("#export-family").getByRole("radio")).toHaveCount(familiesOf(FORMATS).length);
   await keyboard.press("Tab");
   const focusedValue = (): Promise<string> => studio.page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.value ?? "");
   for (let turn = 0; turn < 4 && (await focusedValue()) !== "wav"; turn += 1) await keyboard.press("Tab");
@@ -239,6 +244,62 @@ test("a double click, or Enter held, starts one export, and another gesture canc
   expect(downloads).toEqual(["Gesture 0.wav", "Gesture 1.wav"]);
 });
 
+async function crowd(studio: StudioPage): Promise<void> {
+  await studio.request("song.new", { title: "Foule", bank: { source: "console" } });
+  const note = { key: 60, velocity: 100, length: 12 };
+  const parts: readonly (readonly [program: number, starts: readonly number[]])[] = [[8, [0, 24, 48]], ...Array.from({ length: 5 }, () => [1, [0]] as const)];
+  for (const [program, starts] of parts) {
+    const { id } = await studio.request<Track>("track.add", { name: "", program });
+    await studio.request("note.add", { track: id, notes: starts.map((at) => ({ ...note, at })) });
+  }
+  await studio.request("song.loop", { start: 0, steps: 192 });
+}
+
+for (const width of [1280, 390]) {
+  test(`the notes that the console would lose are told by cause, and the file leaves all the same, at ${width} pixels`, async ({ studio }) => {
+    await studio.page.setViewportSize({ width, height: 844 });
+    await studio.open("fr/");
+    await crowd(studio);
+    await openExport(studio);
+    const { page } = studio;
+    const [dialog, warning, estimate] = [page.locator("#export-dialog"), page.locator("#export-warning"), page.locator("#export-estimate")];
+    const note = dialog.getByText(TEXTS.fr.export.console);
+    await expect(estimate).toHaveText(/^Taille estimée : /);
+    await expect(warning).toBeHidden();
+    await expect(note).toBeHidden();
+    await dialog.getByRole("radio", { name: "Nintendo DS" }).first().click();
+    await expect(warning.locator("p")).toHaveText([
+      "L’export reste possible, mais le fichier ne jouerait pas toutes les notes.",
+      "3 notes de bruit resteraient muettes : une musique du jeu n’a aucune voix pour le bruit.",
+      "1 note d’onde carrée resterait muette : une musique du jeu n’en joue que quatre à la fois.",
+    ]);
+    await expect(note).toBeVisible();
+    await expect(estimate).toHaveText(/^Taille estimée : .+ Durée d’un tour : 0:02\.0, puis le morceau boucle\.$/);
+    await expect(page.locator("#export")).toHaveAccessibleDescription(/3 notes de bruit/);
+    expect(await dialog.locator(".body").evaluate((body) => body.scrollWidth - body.clientWidth)).toBe(0);
+    for (const [label, name] of [["Archive SDAT", "Foule.sdat"], ["ZIP de SSEQ, SBNK et SWAR", "Foule.zip"]] as const) {
+      await dialog.getByRole("radio", { name: label }).click();
+      const saving = page.waitForEvent("download");
+      await page.locator("#export").click();
+      expect((await saving).suggestedFilename()).toBe(name);
+      await expect(page.locator("#export-state")).toContainText(`${name} est prêt`);
+    }
+    await dialog.getByRole("radio", { name: "Son", exact: true }).click();
+    await expect(warning).toBeHidden();
+    await expect(note).toBeHidden();
+    await expect(estimate).toHaveText(/\. Durée : /);
+  });
+}
+
+test("a song that is checked in part says so, without a loss that it does not have", async ({ studio }) => {
+  await studio.open("fr/");
+  await studio.request("view.set", { dialog: "export", export_format: "nds" });
+  await expect(studio.page.locator("#export-estimate")).toHaveText(/\. Durée : /);
+  await expect(studio.page.locator("#export-warning")).toBeHidden();
+  await lengthen(studio, 96_000);
+  await expect(studio.page.locator("#export-warning p")).toHaveText(["Seul le début du morceau a été vérifié : des notes pourraient rester muettes plus loin."]);
+});
+
 test("the click that refuses a value starts no export, and an emptied field is refused with its limits", async ({ studio }) => {
   await studio.open();
   await studio.request("song.loop", { start: 0 });
@@ -301,14 +362,14 @@ trial("a format added to the registry alone has its family, its presets, its val
   await studio.open("fr/");
   await openExport(studio);
   const dialog = page.locator("#export-dialog");
-  await expect(dialog.getByRole("radiogroup", { name: "Type" }).getByRole("radio")).toHaveCount(2);
+  await expect(dialog.getByRole("radiogroup", { name: "Type" }).getByRole("radio")).toHaveCount(familiesOf(TRIAL_FORMATS).length);
   const rate = (format: string, value: number) => page.locator(`#export-${format}-sample_rate input[value="${value}"]`);
   await expect(dialog.getByRole("radiogroup", { name: "Qualité" })).toBeHidden();
   await dialog.getByText("44 100 Hz").first().click();
   await expect(rate("wav", 44_100)).toBeChecked();
   await dialog.getByRole("radio", { name: "Partition" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(/^Trial n’accepte pas 44\s100 Hz\. Fréquence : 48\s000 Hz\.$/);
-  await expect(dialog.getByRole("radiogroup", { name: "Format" }).getByRole("radio")).toHaveCount(1);
+  await expect(dialog.getByRole("radiogroup", { name: "Format" }).getByRole("radio")).toHaveCount(TRIAL_FORMATS.filter(({ family }) => family === "score").length);
   await expect(rate("trial", 48_000)).toBeChecked();
   for (const value of [44_100, 32_768]) {
     await expect(rate("trial", value)).toBeDisabled();

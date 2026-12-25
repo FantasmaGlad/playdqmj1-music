@@ -1,6 +1,7 @@
 mod bounds;
 mod cartridge;
 mod cartridges;
+mod console;
 mod desk;
 mod exports;
 mod game;

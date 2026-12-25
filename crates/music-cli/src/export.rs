@@ -8,10 +8,26 @@ use crate::arguments::{Order, Source};
 use crate::host::{Host, forget_events, load_rom, load_song, save_export};
 
 fn started(session: &mut Session, order: &Order) -> Result<String, String> {
-    let options = Value::Object(order.options.clone());
-    let status = session.call("export.start", options);
-    let status = status.map_err(|fault| fault.message)?;
-    Ok(status["name"].as_str().unwrap_or_default().to_owned())
+    let mut call = |method| {
+        let options = Value::Object(order.options.clone());
+        session.call(method, options).map_err(|fault| fault.message)
+    };
+    let estimate = call("export.estimate")?;
+    let status = call("export.start")?;
+    let name = status["name"].as_str().unwrap_or_default().to_owned();
+    warn(&name, &estimate);
+    Ok(name)
+}
+
+fn warn(name: &str, estimate: &Value) {
+    let losses = estimate["losses"].as_array().into_iter().flatten();
+    for loss in losses {
+        let (count, cause) = (&loss["count"], loss["cause"].as_str().unwrap_or_default());
+        eprintln!("playdqmj1-music: {name}: notes that find no voice, {cause}: {count}");
+    }
+    if estimate["truncated"] == true {
+        eprintln!("playdqmj1-music: {name}: only the start of the song was checked");
+    }
 }
 
 fn write(host: &mut Host, path: &Path, force: bool) -> Result<(), String> {

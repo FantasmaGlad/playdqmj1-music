@@ -136,7 +136,7 @@ export class StudioPage {
         store.openCursor().onsuccess = ({ target }) => {
           const { result } = target as IDBRequest<IDBCursorWithValue | null>;
           if (!result) return;
-          result.update((result.value as string).replace('"version":1', '"version":9'));
+          result.update((result.value as string).replace('"version":2', '"version":9'));
           result.continue();
         };
         store.transaction.oncomplete = () => {

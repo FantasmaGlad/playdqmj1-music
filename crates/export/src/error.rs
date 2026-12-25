@@ -2,6 +2,7 @@ use std::fmt;
 
 use playdqmj1_song::CompileError;
 
+use crate::console::LARGEST_MUSIC;
 use crate::length::MAX_SECONDS;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -11,6 +12,8 @@ pub enum ExportError {
     TooLong,
     TooLarge(u64),
     Unplayable,
+    Halted,
+    NoRoom(usize),
     Compile(CompileError),
 }
 
@@ -24,6 +27,13 @@ impl fmt::Display for ExportError {
                 write!(f, "the file would hold {bytes} bytes, not less than 4 GiB")
             }
             Self::Unplayable => f.write_str("the synthesizer refuses the song"),
+            Self::NoRoom(taken) => write!(
+                f,
+                "the song takes {taken} bytes with its bank and its waves, more than the {LARGEST_MUSIC} that the game has room for"
+            ),
+            Self::Halted => {
+                f.write_str("the console stops the song: a step holds more settings than it reads")
+            }
             Self::Compile(err) => write!(f, "{err}"),
         }
     }

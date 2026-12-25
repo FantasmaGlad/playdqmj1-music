@@ -27,7 +27,7 @@ fn another_track(desk: &mut Desk) -> Result<Value, String> {
 #[test]
 fn a_key_is_silent_as_soon_as_its_track_is_gone() -> Result<(), String> {
     let console = json!({"title": "", "bank": {"source": "console"}});
-    let file = r#"{"format":"playdqmj1-song","version":1,"title":"","bank":{"source":"console"},
+    let file = r#"{"format":"playdqmj1-song","version":2,"title":"","bank":{"source":"console"},
         "player":{"volume":127,"voice_priority":64,"voices":65535},"tracks":[]}"#;
     for (method, params) in [
         ("track.remove", None),

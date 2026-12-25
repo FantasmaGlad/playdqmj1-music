@@ -4,15 +4,17 @@ import { formatsOf } from "../docs/commands.ts";
 import { LANGUAGES } from "../../shared/languages.ts";
 import { musicContent } from "../content.ts";
 import { TEXTS } from "../locales/index.ts";
+import { fill } from "../locales/text.ts";
 import { sizeText } from "../locales/options.ts";
 import { ACTIONS } from "../src/actions.ts";
 import type { ExportStatus } from "../src/engine/contract.ts";
 import { RequestError } from "../src/engine/contract.ts";
 import { exportField, optionField } from "../src/export-fields.ts";
 import type { ExportFormat, OptionRule, OptionValue } from "../src/exports.ts";
+import { errorText } from "../src/failure.ts";
 import { keptChoice, refusedValues, rulesOf } from "../src/exports.ts";
 import type { Bench } from "./bench.ts";
-import { bench } from "./bench.ts";
+import { bench, ROM } from "./bench.ts";
 import { CONTRACT } from "./engine/contract.ts";
 import { FAILING, Studio } from "./engine/studio.ts";
 import { TRIAL } from "./engine/trial.ts";
@@ -36,7 +38,7 @@ test("each option of each format has its field in the page, and its value leaves
     const formats = formatsOf(contract);
     const page = musicContent(trialText(TEXTS.en), [], formats);
     for (const format of formats) {
-      const block = new RegExp(`data-format="${format.format}"[^]*?\\n</div>\\n(?=<div class="settings"|<p>)`).exec(page)?.[0] ?? assert.fail(format.format);
+      const block = new RegExp(`data-format="${format.format}"[^]*?\\n</div>\\n(?=<div class="settings"|<div id="export-warning")`).exec(page)?.[0] ?? assert.fail(format.format);
       const fields = [...block.matchAll(/data-field="(option\.[^"]+)"/g)].map(([, name]) => name);
       assert.deepEqual([...new Set(fields)], rulesOf(format).map(([name]) => optionField(name)));
       for (const [name, rule] of rulesOf(format)) {
@@ -76,7 +78,9 @@ test("a value that a format does not take is shown off, with its reason, in the 
     const page = musicContent(trialText(TEXTS[code]), [], TRIAL_FORMATS);
     assert.ok(page.includes(`<p id="export-trial-sample_rate-refused" class="reason">${reason}</p>`), code);
     assert.equal(page.match(/ disabled aria-describedby="export-trial-sample_rate-refused"/g)?.length, 2);
-    assert.doesNotMatch(musicContent(TEXTS[code], []), /export-family|-refused| disabled/);
+    const isRefusing = FORMATS.some((format) => rulesOf(format).some(([name]) => refusedValues(format, name, FORMATS).length > 0));
+    assert.equal(/-refused| disabled/.test(musicContent(TEXTS[code], [])), isRefusing);
+    for (const formats of [FORMATS, FORMATS.slice(0, 1)]) assert.equal(musicContent(TEXTS[code], [], formats).includes('id="export-family"'), new Set(formats.map(({ family }) => family)).size > 1);
   }
 });
 
@@ -182,6 +186,32 @@ test("a song that cannot be exported turns the button off, and the refusal of a 
   assert.equal(ACTIONS.export.enabled(made.model), false);
   await assert.rejects(ACTIONS.export.run(made.context), RequestError);
   assert.equal((await made.api.request<ExportStatus>({ method: "export.status" })).state, "idle");
+});
+
+test("a song too heavy for the game is refused with what weighs and what to do, and a file of 4 GiB is another refusal", () => {
+  const refusal = (reason: string): string => errorText(TEXTS.fr, new RequestError(-32_000, "engine", reason));
+  assert.match(refusal("no_room"), /ses notes et ses réglages, sa banque et ses ondes.*Retirez des notes ou des réglages, ou exportez-le en son\.$/);
+  assert.doesNotMatch(refusal("too_large"), /jeu/);
+});
+
+test("another ROM asks the size again, as it can change a refusal", async () => {
+  const engine = new Studio();
+  const made = await bench(new FakeBrowser().tab(), engine);
+  const asked = (): number => engine.calls.filter((method) => method === "export.estimate").length;
+  for (const _ of [1, 2]) made.model.refreshEstimate();
+  assert.equal(asked(), 1);
+  await made.api.loadRom(ROM.buffer);
+  made.model.refreshEstimate();
+  assert.equal(asked(), 2);
+});
+
+test("the help names each format of the registry, and none among what is not supported", () => {
+  for (const { code } of LANGUAGES) {
+    const { exported, coming, comma } = TEXTS[code];
+    const names = FORMATS.map(({ name }) => name);
+    assert.ok(musicContent(TEXTS[code], []).includes(`<p>${fill(exported, { formats: names.join(comma) })}</p>`), code);
+    for (const name of names) assert.ok(!coming.includes(name), `${code}: ${name}`);
+  }
 });
 
 test("a size is told in the unit that fits it", () => {

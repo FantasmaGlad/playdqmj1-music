@@ -169,6 +169,7 @@ name = "playdqmj1-music-export"
 version = "0.1.0"
 dependencies = [
  "playdqmj1-audio",
+ "playdqmj1-core",
  "playdqmj1-song",
 ]
 

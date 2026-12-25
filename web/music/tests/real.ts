@@ -36,7 +36,7 @@ export async function realBench(game: boolean): Promise<Bench> {
 }
 
 const stored = (file: string) => ({ title: "Kept", file, unsaved: true, opening: { from: "new", lost: 0 }, changed: 1 });
-const fromTheRom = (id: number): string => JSON.stringify({ format: "playdqmj1-song", version: 1, title: "Kept", bank: { source: "rom", region: "EUR", id }, player: { volume: 127, voice_priority: 64, voices: 65_535 }, tracks: [] });
+const fromTheRom = (id: number): string => JSON.stringify({ format: "playdqmj1-song", version: 2, title: "Kept", bank: { source: "rom", region: "EUR", id, sequence: null }, player: { volume: 127, voice_priority: 64, voices: 65_535 }, tracks: [] });
 
 export async function pageBench(): Promise<Bench> {
   const browser = new FakeBrowser();

@@ -7,7 +7,7 @@ use playdqmj1_audio::driver::{CHANNELS, Driver, RegisterWrite, Setup};
 use playdqmj1_audio::prepared::{LEAD, Region, SequenceParts, Summary, TAIL, Wave};
 use playdqmj1_audio::sounds::Sounds;
 
-use crate::bank::Instruments;
+use crate::bank::{InstrumentKind, Instruments, sound_of};
 use crate::chase::Chase;
 use crate::compile::{CompileError, OwnPrograms, Programs, compile};
 use crate::pace::Pace;
@@ -28,6 +28,7 @@ const BUSY_GATE: u32 = 0x80;
 pub struct Lost {
     pub track: u32,
     pub note: u32,
+    pub sound: InstrumentKind,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -45,7 +46,8 @@ struct Read {
     tick: u64,
     rank: usize,
     order: usize,
-    note: Lost,
+    track: u32,
+    note: u32,
 }
 
 #[derive(Debug, Default)]
@@ -55,7 +57,7 @@ struct Plan {
     programs: Vec<Vec<Region>>,
     waves: Vec<Wave>,
     longest: usize,
-    can_be_lost: BTreeSet<u32>,
+    can_be_lost: BTreeMap<u32, InstrumentKind>,
     truncated: bool,
 }
 
@@ -91,7 +93,7 @@ impl Plan {
             .sort_by_key(|read| (read.tick, read.rank, read.order));
         for read in &plan.reads {
             let next = plan.marks.len() as u16 + 1;
-            plan.marks.entry(read.note.note).or_insert(next);
+            plan.marks.entry(read.note).or_insert(next);
         }
         plan.programs.resize(plan.marks.len() + 1, Vec::new());
         for track in song.tracks.iter().filter(|track| song.is_heard(track)) {
@@ -112,10 +114,8 @@ impl Plan {
                 tick: pace.tick_of(played.at),
                 rank,
                 order: played.order,
-                note: Lost {
-                    track: track.id,
-                    note: played.event.id,
-                },
+                track: track.id,
+                note: played.event.id,
             });
         }
     }
@@ -132,18 +132,24 @@ impl Plan {
                 };
                 let key = chase.sounding_key(note.key);
                 let tied = chase.get(Name::Tie) == Some(Value::Fixed(1));
-                if self.give(mark, program, key, instruments) && !tied {
-                    self.can_be_lost.insert(event.id);
+                if let Some(sound) = self.give(mark, program, key, instruments)
+                    && !tied
+                {
+                    self.can_be_lost.insert(event.id, sound);
                 }
             }
             chase.apply(event);
         }
     }
 
-    fn give(&mut self, mark: u16, program: u16, key: u8, instruments: &Instruments) -> bool {
-        let Some(mut patch) = instruments.resolve(program, key) else {
-            return false;
-        };
+    fn give(
+        &mut self,
+        mark: u16,
+        program: u16,
+        key: u8,
+        instruments: &Instruments,
+    ) -> Option<InstrumentKind> {
+        let mut patch = instruments.resolve(program, key)?;
         let region = |patch| Region {
             low_key: 0,
             high_key: HIGHEST_KEY,
@@ -151,9 +157,7 @@ impl Plan {
         };
         patch.pan = (usize::from(mark) % MARKS) as u8;
         if region(patch).is_wave() {
-            let Some(wave) = instruments.wave(patch.wave) else {
-                return false;
-            };
+            let wave = instruments.wave(patch.wave)?;
             self.longest = self.longest.max(wave.len());
             let silent = Wave {
                 start: LEAD as u32,
@@ -166,7 +170,7 @@ impl Plan {
             }) as u16;
         }
         self.programs[usize::from(mark)] = vec![region(patch)];
-        true
+        Some(sound_of(&patch))
     }
 }
 
@@ -272,12 +276,18 @@ fn simulate(plan: &Plan, sequence: PreparedSequence, last: u64, found: &mut Budg
         starts.marks.clear();
         driver.tick(&sounds, &mut |write| starts.follow(write));
         for read in waiting {
-            let mark = plan.marks.get(&read.note.note).copied().unwrap_or(0);
+            let mark = plan.marks.get(&read.note).copied().unwrap_or(0);
             let mark = (usize::from(mark) % MARKS) as u8;
             if let Some(place) = starts.marks.iter().position(|started| *started == mark) {
                 starts.marks.swap_remove(place);
-            } else if plan.can_be_lost.contains(&read.note.note) && known.insert(read.note) {
-                found.lost.push(read.note);
+            } else if let Some(&sound) = plan.can_be_lost.get(&read.note)
+                && known.insert(read.note)
+            {
+                found.lost.push(Lost {
+                    track: read.track,
+                    note: read.note,
+                    sound,
+                });
             }
         }
         let read = left.partition_point(|read| read.tick <= tick);

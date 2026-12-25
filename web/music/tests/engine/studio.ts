@@ -247,7 +247,7 @@ export class Studio {
         this.lastId = Math.max(this.lastId, ...song.tracks.flatMap(({ id, list, settings }) => [id, ...[...list, ...settings].map((each) => each.id)]));
         return this.replace(song);
       },
-      "song.save": () => ({ file: JSON.stringify({ format: "playdqmj1-song", version: 1, song: this.song }) }),
+      "song.save": () => ({ file: JSON.stringify({ format: "playdqmj1-song", version: 2, song: this.song }) }),
       "song.get": () => this.current(),
       "song.rename": ({ title }) => this.edit(() => { this.song.title = title; return this.current(); }),
       "song.loop": ({ start, steps }) => this.edit(() => {
@@ -390,7 +390,7 @@ export class Studio {
       },
       "export.estimate": (): ExportEstimate => {
         if (this.steps() === 0) throw new Refusal("empty_song");
-        return { seconds: 25, bytes: 4_800_000, exact: this.song.tracks.some(({ loop_start }) => loop_start !== null) };
+        return { seconds: 25, bytes: 4_800_000, exact: this.song.tracks.some(({ loop_start }) => loop_start !== null), losses: [], truncated: false };
       },
       "export.status": () => this.exporting,
       "export.cancel": () => this.exports("idle"),

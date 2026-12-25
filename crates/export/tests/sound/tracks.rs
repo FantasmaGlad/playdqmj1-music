@@ -9,7 +9,7 @@ use playdqmj1_song::{Event, Instruments, Player, Song, Track};
 const CONSOLE_STEP: i32 = 1 << (16 - 10);
 const ROUNDED_FILES: i32 = 3 + 1;
 
-fn song_with(names: &[&str], loops: bool) -> Song {
+pub fn song_with(names: &[&str], loops: bool) -> Song {
     let mut song = Song::new(String::from("Tracks"), Bank::Console, Player::default());
     for (index, name) in names.iter().enumerate() {
         let id = song.take_id();
@@ -63,7 +63,7 @@ fn word(bytes: &[u8], at: usize, len: usize) -> usize {
     word.fold(0, |word, byte| word << 8 | usize::from(*byte))
 }
 
-fn entries(zip: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
+pub fn entries(zip: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
     let end = zip.len() - 22;
     assert_eq!(&zip[end..end + 4], b"PK\x05\x06");
     let (count, len) = (word(zip, end + 10, 2), word(zip, end + 12, 4));

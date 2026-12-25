@@ -29,11 +29,36 @@ pub struct SoundOptions {
     pub per_track: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cause {
+    Noise,
+    Square,
+    Voice,
+}
+
+impl Cause {
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Noise => "noise",
+            Self::Square => "square",
+            Self::Voice => "voice",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Loss {
+    pub cause: Cause,
+    pub count: usize,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct Estimate {
     pub seconds: f64,
     pub bytes: u64,
     pub exact: bool,
+    pub losses: Vec<Loss>,
+    pub truncated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,6 +104,8 @@ impl Plan {
             seconds: length.frames as f64 / f64::from(rate),
             bytes,
             exact: length.silent_after.is_none(),
+            losses: Vec::new(),
+            truncated: false,
         };
         Ok(Self {
             length,
@@ -107,7 +134,73 @@ enum Stage {
 }
 
 #[derive(Debug)]
-pub struct FileExport {
+struct Whole {
+    file: Option<Vec<u8>>,
+    bytes: u64,
+}
+
+#[derive(Debug)]
+enum Work {
+    Sound(Box<SoundExport>),
+    Whole(Whole),
+}
+
+#[derive(Debug)]
+pub struct FileExport(Work);
+
+impl FileExport {
+    pub fn new(
+        song: &Song,
+        instruments: &Instruments,
+        options: &SoundOptions,
+        extension: &str,
+    ) -> Result<Self, ExportError> {
+        let sound = SoundExport::new(song, instruments, options, extension)?;
+        Ok(Self(Work::Sound(Box::new(sound))))
+    }
+
+    pub const fn whole(file: Vec<u8>) -> Self {
+        Self(Work::Whole(Whole {
+            file: Some(file),
+            bytes: 0,
+        }))
+    }
+
+    pub fn is_done(&self) -> bool {
+        match &self.0 {
+            Work::Sound(sound) => sound.stage == Stage::Done,
+            Work::Whole(whole) => whole.file.is_none(),
+        }
+    }
+
+    pub fn bytes(&self) -> u64 {
+        match &self.0 {
+            Work::Sound(sound) => sound.bytes,
+            Work::Whole(whole) => whole.bytes,
+        }
+    }
+
+    pub fn progress(&self) -> f64 {
+        match &self.0 {
+            Work::Sound(sound) => sound.progress(),
+            Work::Whole(whole) => f64::from(u8::from(whole.file.is_none())),
+        }
+    }
+
+    pub fn step(&mut self) -> Result<Option<Piece>, ExportError> {
+        match &mut self.0 {
+            Work::Sound(sound) => sound.step(),
+            Work::Whole(whole) => {
+                let file = whole.file.take();
+                whole.bytes += file.as_ref().map_or(0, Vec::len) as u64;
+                Ok(file.map(Piece::Append))
+            }
+        }
+    }
+}
+
+#[derive(Debug)]
+struct SoundExport {
     song: Song,
     instruments: Instruments,
     options: SoundOptions,
@@ -147,8 +240,8 @@ fn alone(song: &Song, track: u32) -> Song {
     song
 }
 
-impl FileExport {
-    pub fn new(
+impl SoundExport {
+    fn new(
         song: &Song,
         instruments: &Instruments,
         options: &SoundOptions,
@@ -181,15 +274,7 @@ impl FileExport {
         })
     }
 
-    pub fn is_done(&self) -> bool {
-        self.stage == Stage::Done
-    }
-
-    pub const fn bytes(&self) -> u64 {
-        self.bytes
-    }
-
-    pub fn progress(&self) -> f64 {
+    fn progress(&self) -> f64 {
         let measured = self.turns - self.part + usize::from(self.stage == Stage::Measure);
         let turns = self.stems.len().max(1) + measured;
         let current = match self.stage {
@@ -200,7 +285,7 @@ impl FileExport {
         (self.turns as f64 + current) / turns as f64
     }
 
-    pub fn step(&mut self) -> Result<Option<Piece>, ExportError> {
+    fn step(&mut self) -> Result<Option<Piece>, ExportError> {
         let piece = match self.stage {
             Stage::Measure => {
                 self.renderer.fill(&mut self.block);

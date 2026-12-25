@@ -158,6 +158,7 @@ export class Model {
 
   setRom(rom: RomStatus): void {
     this.rom = rom;
+    this.estimated = "";
     this.instruments.clear();
     this.songs = rom.loaded ? this.session.request<GameSong[]>({ method: "rom.songs", params: { kind: "all" } }) : [];
     this.frame.mark("rom", "songs", "song");

@@ -6,15 +6,19 @@ use playdqmj1_audio::extract_sequence;
 use playdqmj1_core::formats::FormatError;
 use playdqmj1_core::formats::audio::sbnk::Sbnk;
 use playdqmj1_core::formats::audio::sseq::Sseq;
-use playdqmj1_core::formats::audio::{SDAT_HEADER_LEN, SdatIndex, SeqInfo};
+use playdqmj1_core::formats::audio::{
+    BankInfo, SDAT_HEADER_LEN, SdatIndex, SeqInfo, WAVE_ARCHIVES,
+};
 use playdqmj1_core::nds::{
     HEADER_READ_LEN, Header, NdsError, Region, RomIndex, RomLayout, RomTables, TableRange,
 };
+use playdqmj1_music_export::ConsoleSounds;
 use playdqmj1_song::{Bank, Instruments, Player, Song, open};
 
 use crate::fault::{Fault, Reason};
 
 const MUSIC_PLAYERS: u8 = 2;
+const NO_ARCHIVE: u16 = u16::MAX;
 
 pub trait RomSource {
     fn len(&self) -> usize;
@@ -176,6 +180,7 @@ impl GameSounds {
         let bank = Bank::Rom {
             region: self.region,
             id: info.bank_id,
+            sequence: Some(id),
         };
         let name = self.name(id);
         let mut song = Song::new(name, bank, Player::of(&sequence.summary()));
@@ -217,19 +222,66 @@ impl GameSounds {
         .collect()
     }
 
-    pub fn instruments(&self, bank: u16) -> Result<Instruments, Fault> {
-        let unknown = || Fault::new(Reason::OutOfRange, format!("the game has no bank {bank}"));
-        let banks = self.index.banks();
-        let info = banks.get(usize::from(bank)).copied().flatten();
-        let range = self.index.file_range(info.ok_or_else(unknown)?.file_id);
-        let raw = range.ok().and_then(|range| self.slice(range));
-        let raw = raw.ok_or_else(unknown)?;
-        let programs = Sbnk::parse(&raw).map_err(unreadable)?.instruments().len();
-        let mut users = self.index.sequences().iter().enumerate();
-        let user = users.find(|(_, info)| info.is_some_and(|info| info.bank_id == bank));
-        let (sequence, _) = user.ok_or_else(unknown)?;
+    fn file(&self, id: u16) -> Result<Cow<'_, [u8]>, Fault> {
+        let range = self.index.file_range(id).map_err(unreadable)?;
+        let file = self.slice(range);
+        file.ok_or_else(|| unreadable("it lacks a sound file"))
+    }
+
+    fn user_of(&self, bank: u16, sequence: Option<u16>) -> Result<(usize, SeqInfo), Fault> {
+        let users = self.index.sequences().iter().enumerate();
+        let mut users = users
+            .filter_map(|(id, info)| Some((id, (*info)?)))
+            .filter(|(_, info)| info.bank_id == bank);
+        let user = users.find(|(id, _)| sequence.is_none_or(|wanted| usize::from(wanted) == *id));
+        user.ok_or_else(|| {
+            let message = match sequence {
+                Some(id) => format!("the game has no song {id} on the bank {bank}"),
+                None => format!("the game has no bank {bank}"),
+            };
+            Fault::new(Reason::OutOfRange, message)
+        })
+    }
+
+    pub fn instruments(&self, bank: u16, sequence: Option<u16>) -> Result<Instruments, Fault> {
+        let (sequence, _) = self.user_of(bank, sequence)?;
         let sequence = extract_sequence(&self.index, sequence, |range| self.slice(range))?;
+        let raw = self.file(self.bank(bank)?.file_id)?;
+        let programs = Sbnk::parse(&raw).map_err(unreadable)?.instruments().len();
         Ok(Instruments::of(&sequence, programs))
+    }
+
+    fn bank(&self, id: u16) -> Result<BankInfo, Fault> {
+        let bank = self.index.banks().get(usize::from(id)).copied().flatten();
+        bank.ok_or_else(|| Fault::new(Reason::OutOfRange, format!("the game has no bank {id}")))
+    }
+
+    pub fn console_sounds(
+        &self,
+        bank: u16,
+        sequence: Option<u16>,
+    ) -> Result<ConsoleSounds<'_>, Fault> {
+        let (sequence, info) = self.user_of(bank, sequence)?;
+        let bank = self.bank(bank)?;
+        let archives = self.index.wave_archives();
+        let mut wave_archives = [const { None }; WAVE_ARCHIVES];
+        for (place, id) in wave_archives.iter_mut().zip(bank.wave_archives) {
+            if id != NO_ARCHIVE {
+                let archive = archives.get(usize::from(id)).copied().flatten();
+                let archive = archive.ok_or_else(|| unreadable("it lacks a wave archive"))?;
+                *place = Some(self.file(archive.file_id)?);
+            }
+        }
+        let players = self.index.players().map_err(unreadable)?;
+        let player = players.get(usize::from(info.player_id)).copied().flatten();
+        let names = self.index.sequence_symbols();
+        Ok(ConsoleSounds {
+            name: names.get(sequence).and_then(Option::as_deref),
+            info,
+            player: player.ok_or_else(|| unreadable("it lacks a player"))?,
+            bank: self.file(bank.file_id)?,
+            wave_archives,
+        })
     }
 }
 

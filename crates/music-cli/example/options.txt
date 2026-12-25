@@ -1,9 +1,11 @@
 Formats, named by the extension of the file or by --format:
 
-  wav
+  wav, a .wav file
       Sound without loss, 16 bits, that nearly every program reads.
-  aiff
+  aiff, a .aiff file
       Sound without loss, 16 bits, for the programs of a Mac.
+  nds, a .sdat file
+      The song as the game holds its own, to put in the place of one of them. A song of the ROM keeps its bank and its waves byte for byte, its volume, its priorities and its player. It is not tried on a real console. The effects of the game share their banks: to replace the bank of one changes others.
 
 Options:
 
@@ -19,3 +21,5 @@ Options:
       Rendering: classic sounds as the console, high and ultra are cleaner. Left out, it is the one of the playback, ultra until transport.set changes it.
   --sample-rate <one of 32768, 44100, 48000>  (wav, aiff)
       Samples per second. The console makes 32768. 48000 when left out.
+  --package <one of sdat, zip>  (nds)
+      sdat for one SDAT archive with the song alone, zip for its SSEQ, SBNK and SWAR files in a ZIP file, to replace one by one. sdat when left out.

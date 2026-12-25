@@ -22,6 +22,7 @@ enum Before {
     American,
     Damaged,
     Missing,
+    Heavy,
 }
 
 type Case = (Before, &'static str, Value);
@@ -40,6 +41,22 @@ fn missing_bank(mut archive: Vec<u8>) -> Vec<u8> {
     let list = archive[BANKS..].first_chunk().copied();
     let first = INFO + list.map_or(0, u32::from_le_bytes) as usize + 4;
     archive[first..first + 4].fill(0);
+    archive
+}
+
+fn heavy_waves(mut archive: Vec<u8>) -> Vec<u8> {
+    const MORE: u32 = 759_288;
+    let fat = archive.windows(4).position(|bytes| bytes == b"FAT ");
+    let info = archive.windows(4).position(|bytes| bytes == b"SWAR");
+    if let (Some(fat), Some(waves)) = (fat, info) {
+        let last = fat + 12 + 16 * (usize::from(archive[fat + 8]) - 1);
+        for size in [8, last + 4, waves + 8, waves + 20] {
+            let known = archive[size..].first_chunk().copied();
+            let grown = known.map_or(0, u32::from_le_bytes) + MORE;
+            archive[size..size + 4].copy_from_slice(&grown.to_le_bytes());
+        }
+        archive.resize(archive.len() + MORE as usize, 0);
+    }
     archive
 }
 
@@ -64,6 +81,10 @@ fn set_up(desk: &mut Desk, before: Before) -> Result<(), String> {
                 desk.call("track.add", &json!({"name": "", "program": 0}))?;
             }
         }
+        Before::Heavy => {
+            rom(desk, b'P', &heavy_waves(sounds()));
+            desk.call("song.open_game", &json!({"id": 0}))?;
+        }
         _ => rom(desk, b'P', &sounds()),
     }
     match before {
@@ -87,6 +108,10 @@ fn wav(format: &str, loops: i64) -> Value {
     json!({"format": format, "sample_rate": 32_768, "loops": loops, "fade_seconds": 0})
 }
 
+fn console() -> Value {
+    json!({"format": "nds"})
+}
+
 fn per_track() -> Value {
     json!({"format": "wav", "per_track": true})
 }
@@ -94,7 +119,7 @@ fn per_track() -> Value {
 fn saved(id: i64) -> Value {
     let bank = json!({"source": "rom", "region": "EUR", "id": id});
     let player = json!({"volume": 127, "voice_priority": 64, "voices": 65_535});
-    let song = json!({"format": "playdqmj1-song", "version": 1, "title": "", "bank": bank,
+    let song = json!({"format": "playdqmj1-song", "version": 2, "title": "", "bank": bank,
         "player": player, "tracks": []});
     json!({"file": song.to_string()})
 }
@@ -198,6 +223,8 @@ fn of_sounds() -> Vec<Case> {
         (Before::Track, "export.estimate", wav("midi", 1)),
         (Before::Nothing, "export.estimate", wav("wav", 1)),
         (Before::Long, "export.estimate", per_track()),
+        (Before::Heavy, "export.start", console()),
+        (Before::Heavy, "export.estimate", console()),
         (Before::Exporting, "export.start", wav("wav", 1)),
         (Before::Nothing, "export.start", wav("wav", 1)),
         (Before::Missing, "budget.get", json!({})),
@@ -207,6 +234,7 @@ fn of_sounds() -> Vec<Case> {
         ("transport.seek", json!({"at": 0})),
         ("transport.preview", key(FIRST_TRACK, 60)),
         ("export.start", wav("wav", 1)),
+        ("export.estimate", console()),
         ("budget.get", json!({})),
     ] {
         cases.push((Before::American, method, params.clone()));
@@ -244,6 +272,35 @@ fn each_method_is_refused_for_the_reasons_that_the_manual_gives_and_no_other() -
         assert_eq!(provoked, words(&method["reasons"]), "{name}");
     }
     assert!(found.is_empty(), "{found:?}");
+    Ok(())
+}
+
+#[test]
+fn the_room_of_the_game_bounds_the_files_of_the_console_alone() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    set_up(&mut desk, Before::Heavy)?;
+    let contract = desk.call("contract", &json!({}))?;
+    let mut refused = 0;
+    for entry in list(&contract["exports"]) {
+        for method in ["export.estimate", "export.start"] {
+            let format = json!({"format": entry["format"]});
+            if entry["family"] != "console" {
+                desk.call(method, &format)?;
+                desk.call("export.cancel", &json!({}))?;
+                continue;
+            }
+            let error = desk.ask(method, &format)["error"].take();
+            assert_eq!(error["data"]["reason"], "no_room");
+            let message = error["message"].as_str().unwrap_or_default();
+            assert!(message.contains("759288"), "{message}");
+            refused += 1;
+        }
+    }
+    assert_eq!(refused, 2);
+    let reasons = list(&contract["reasons"]);
+    let told = reasons.iter().find(|its| its["reason"] == "no_room");
+    let help = told.and_then(|its| its["help"].as_str());
+    assert!(help.is_some_and(|help| help.contains("759288")));
     Ok(())
 }
 

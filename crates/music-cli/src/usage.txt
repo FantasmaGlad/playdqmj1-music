@@ -6,12 +6,13 @@ usage: playdqmj1-music export <song.json> <file> [options]
        playdqmj1-music --help | --version
        playdqmj1-music
 
-The first form writes a song that the workshop saved to a sound file, whose
-extension names its format. The second one does it for a song of the game, by
-its number in rom.songs. The third one writes every song of the game to a
-folder, under the names of the game: a song without a note is skipped, a song
-that is refused is told, and the others are written. The path of each file is
-written on the standard output.
+The first form writes a song that the workshop saved to a file, whose extension
+names its format: a sound, or an archive for the Nintendo DS. The second one
+does it for a song of the game, by its number in rom.songs. The third one
+writes every song of the game to a folder, under the names of the game: a song
+without a note is skipped, a song that is refused is told, and the others are
+written. The path of each file is written on the standard output. The notes
+that the console would not play are counted on the standard error.
 
   --rom <game.nds>   Your own ROM, for a song of the game or a song that uses
                      its instruments.

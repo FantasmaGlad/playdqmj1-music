@@ -1,6 +1,6 @@
 import type { ActionName } from "../src/actions.ts";
 import type { Family, Preset } from "../src/exports.ts";
-import type { Instrument, Reason } from "../src/engine/contract.ts";
+import type { Instrument, LossCause, Reason } from "../src/engine/contract.ts";
 import type { SettingName } from "../src/engine/settings.ts";
 import type { FieldName } from "../src/fields.ts";
 import type { KeptSong } from "../src/view/model.ts";
@@ -34,11 +34,13 @@ export type Text = {
   song: { untitled: string; track: string; details: string; loops: string; none: string; past_end: string };
   budget: { voices: string; lost_new: string; lost_game: string; lost_file: string; size: string; truncated: string; halted: string; fits: string };
   export: {
-    title: string; rights: string; running: string; percent: string; done: string; failed: string; estimate: string; most: string; refused: string; changed: string;
+    title: string; rights: string; running: string; percent: string; done: string; failed: string; estimate: string; most: string; turn: string; lossy: string; truncated: string; refused: string; changed: string;
     family: string; format: string; preset: string;
     families: Record<Family, string>;
     presets: Record<Preset["id"], string>;
     options: Readonly<Record<string, OptionText>>;
+    losses: Record<LossCause, string>;
+    console: string;
   };
   replace: { title: string; text: string };
   create: { title: string; text: string; console: string; bank: string };
@@ -50,6 +52,7 @@ export type Text = {
   engine_failed: string;
   errors: Record<Reason | "in_use" | "other", string>;
   cursor: { empty: string; note: string; selected: string };
+  exported: string;
   coming: string;
   icons: string;
   licenses: string;
