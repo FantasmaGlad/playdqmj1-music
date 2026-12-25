@@ -1,16 +1,40 @@
-usage: playdqmj1-music [--rom <file>] [--export <file.wav>]
-       playdqmj1-music --help
+usage: playdqmj1-music export <song.json> <file> [options]
+       playdqmj1-music export --rom <game.nds> --song <number> <file> [options]
+       playdqmj1-music export --rom <game.nds> --all --format <format> <folder>
+                              [options]
+       playdqmj1-music export --help
+       playdqmj1-music --help | --version
+       playdqmj1-music
 
-Reads one JSON-RPC 2.0 request per line on the standard input, and writes the
-response to each request that has an id, one per line, on the standard output.
-A request without an id runs and has no response, even when it is refused. An
-empty line is skipped. No event is written.
+The first form writes a song that the workshop saved to a sound file, whose
+extension names its format. The second one does it for a song of the game, by
+its number in rom.songs. The third one writes every song of the game to a
+folder, under the names of the game: a song without a note is skipped, a song
+that is refused is told, and the others are written. The path of each file is
+written on the standard output.
 
-  --rom <file>         Open a ROM before the first request.
-  --export <file.wav>  After the last request, finish the export that
-                       export.start began and write its sound to this file.
-  --help               Show this text.
+  --rom <game.nds>   Your own ROM, for a song of the game or a song that uses
+                     its instruments.
+  --song <number>    The song of the game.
+  --all              Every song of the game, music and effects.
+  --force            Replace a file that is already there, and keep its
+                     permissions. The song and the ROM that are read are never
+                     replaced.
+  --help             Show this text, or after export its options.
+  --version          Show the version.
 
-Exit status: 0 on success, 1 when the arguments, the ROM, a file or the
-export is refused. A request that is refused has its error in its response
-and does not change the exit status.
+A value follows its option after a space or an equals sign.
+
+A file appears under its name once it is whole. Until then it is
+.<file>.playdqmj1-part, in the same folder. An interrupted command leaves it
+there: the next export of the same name replaces it, and it can be deleted.
+
+Without an argument, the command reads one JSON-RPC 2.0 request per line on the
+standard input, and writes the response to each request that has an id, one per
+line, on the standard output. A request without an id runs and has no response,
+even when it is refused. An empty line is skipped. No event is written. When
+the standard input is a terminal, it shows this text instead.
+
+Exit status: 0 on success, 1 when the arguments, the ROM, a song or a file is
+refused, one song of --all, or the standard output. A request that is refused
+has its error in its response and does not change the exit status.

@@ -20,13 +20,14 @@ pub enum Reason {
     OutOfRange,
     TooLarge,
     EmptySong,
+    Silent,
     InvalidFile,
     Busy,
     Unsupported,
 }
 
 impl Reason {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::NoRom,
         Self::UnknownSong,
         Self::UnknownTrack,
@@ -34,6 +35,7 @@ impl Reason {
         Self::OutOfRange,
         Self::TooLarge,
         Self::EmptySong,
+        Self::Silent,
         Self::InvalidFile,
         Self::Busy,
         Self::Unsupported,
@@ -48,6 +50,7 @@ impl Reason {
             Self::OutOfRange => "out_of_range",
             Self::TooLarge => "too_large",
             Self::EmptySong => "empty_song",
+            Self::Silent => "silent",
             Self::InvalidFile => "invalid_file",
             Self::Busy => "busy",
             Self::Unsupported => "unsupported",
@@ -64,9 +67,13 @@ pub struct Fault {
 
 impl Fault {
     pub fn new(reason: Reason, message: impl Into<String>) -> Self {
+        Self::of_the_host(reason.id(), message)
+    }
+
+    pub fn of_the_host(reason: &'static str, message: impl Into<String>) -> Self {
         Self {
             code: REFUSED,
-            reason: Some(reason.id()),
+            reason: Some(reason),
             message: message.into(),
         }
     }
@@ -143,7 +150,8 @@ impl From<ExtractError> for Fault {
 impl From<ExportError> for Fault {
     fn from(err: ExportError) -> Self {
         let reason = match err {
-            ExportError::Empty | ExportError::Silent => Reason::EmptySong,
+            ExportError::Empty => Reason::EmptySong,
+            ExportError::Silent => Reason::Silent,
             ExportError::TooLong => Reason::OutOfRange,
             ExportError::TooLarge(_) => Reason::TooLarge,
             ExportError::Unplayable | ExportError::Compile(_) => Reason::Unsupported,

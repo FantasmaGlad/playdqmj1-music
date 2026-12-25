@@ -1,0 +1,21 @@
+Formats, named by the extension of the file or by --format:
+
+  wav
+      Sound without loss, 16 bits, that nearly every program reads.
+  aiff
+      Sound without loss, 16 bits, for the programs of a Mac.
+
+Options:
+
+  --channels <one of 1, 2>  (wav, aiff)
+      2 for the left and the right, 1 for the mean of both. 2 when left out.
+  --fade-seconds <between 0 and 60>  (wav, aiff)
+      Seconds of the fade after the last loop. 5 when left out.
+  --loops <between 1 and 100>  (wav, aiff)
+      Times through the loop of a song that repeats. 2 when left out.
+  --per-track  (wav, aiff)
+      One file for each track that is heard, in a ZIP file, all as long as the song. A track alone keeps the notes that the song drops for lack of a voice.
+  --quality <one of classic, high, ultra>  (wav, aiff)
+      Rendering: classic sounds as the console, high and ultra are cleaner. Left out, it is the one of the playback, ultra until transport.set changes it.
+  --sample-rate <one of 32768, 44100, 48000>  (wav, aiff)
+      Samples per second. The console makes 32768. 48000 when left out.

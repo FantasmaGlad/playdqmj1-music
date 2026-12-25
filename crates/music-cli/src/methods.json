@@ -1,0 +1,56 @@
+{
+  "reasons": [
+    {"reason": "no_file", "help": "The file cannot be read or written."},
+    {"reason": "exists", "help": "Something is already there, and force does not replace it: only a file is replaced, never a folder or a link."},
+    {"reason": "in_use", "help": "Another export is writing the same file, or the file is the ROM or the song that was read."},
+    {"reason": "no_export", "help": "No export is under way: export.start begins one."}
+  ],
+  "methods": [
+    {
+      "name": "rom.load",
+      "help": "Open a ROM from a file, of 512 MiB at most.",
+      "params": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"], "additionalProperties": false},
+      "result": {"$ref": "RomStatus"},
+      "reasons": ["invalid_file", "no_file"],
+      "events": [],
+      "example": {"path": "game.nds"}
+    },
+    {
+      "name": "song.load",
+      "help": "Open a song from a file that song.store or the page wrote, of 16 MiB at most. The export of the song before is dropped.",
+      "params": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"], "additionalProperties": false},
+      "result": {"$ref": "Song"},
+      "reasons": ["no_rom", "out_of_range", "invalid_file", "no_file"],
+      "events": ["export.changed", "song.changed", "transport.changed"],
+      "example": {"path": "song.json"}
+    },
+    {
+      "name": "song.store",
+      "help": "Write the song to a file. A file that is there is replaced only with force, and its permissions are kept. Until it is whole, it is .<name>.playdqmj1-part in the same folder: an interruption leaves it there, and the next write to the same name replaces it.",
+      "params": {
+        "type": "object",
+        "properties": {"path": {"type": "string"}, "force": {"type": "boolean", "default": false}},
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "result": {"type": "object", "properties": {"path": {"type": "string"}, "bytes": {"type": "integer", "minimum": 0}}, "required": ["path", "bytes"], "additionalProperties": false},
+      "reasons": ["no_file", "exists", "in_use"],
+      "events": [],
+      "example": {"path": "song.json", "force": true}
+    },
+    {
+      "name": "export.save",
+      "help": "Finish the export that export.start began and write it to a file. A file that is there is replaced only with force, and its permissions are kept. Until it is whole, it is .<name>.playdqmj1-part in the same folder: an interruption leaves it there, and the next write to the same name replaces it. A path that is refused at once leaves the export under way, for another path. A failure after that drops it.",
+      "params": {
+        "type": "object",
+        "properties": {"path": {"type": "string"}, "force": {"type": "boolean", "default": false}},
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "result": {"type": "object", "properties": {"path": {"type": "string"}, "bytes": {"type": "integer", "minimum": 0}}, "required": ["path", "bytes"], "additionalProperties": false},
+      "reasons": ["no_file", "exists", "in_use", "no_export", "unsupported"],
+      "events": ["export.changed"],
+      "example": {"path": "song.wav", "force": true}
+    }
+  ]
+}

@@ -145,6 +145,64 @@ fn only_the_tracks_that_are_heard_have_a_file_under_their_own_number() -> Result
 }
 
 #[test]
+fn a_track_alone_leaves_out_the_other_ones_that_are_solo() -> Result<(), String> {
+    let stems = |solo: bool| {
+        let mut song = song_with(&["a", "b"], true);
+        for track in &mut song.tracks {
+            track.head.solo = solo;
+        }
+        entries(&finished(&song, &per_track())?)
+    };
+    let (alone, both) = (stems(false)?, stems(true)?);
+    assert_ne!(alone[0].1, alone[1].1);
+    assert_eq!(alone, both);
+    Ok(())
+}
+
+#[test]
+fn each_track_sounds_with_the_instruments_that_are_given() -> Result<(), String> {
+    let none = Instruments::default();
+    for loops in [false, true] {
+        let song = song_with(&["a", "b", "c"], loops);
+        let export = FileExport::new(&song, &none, &per_track(), "wav");
+        let zip = written(export.map_err(|err| err.to_string())?)?;
+        for (name, bytes) in entries(&zip)? {
+            let File { sound, .. } = files::read(&bytes)?;
+            assert_eq!(sound, vec![0; sound.len().max(1)], "{name} {loops}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_file_is_refused_from_4_gib_and_not_before() -> Result<(), String> {
+    const TRACKS: usize = 13;
+    const FRAME: u64 = 4 * TRACKS as u64;
+    const LARGEST: u64 = (4 << 30) - 1;
+    let song = song_with(&[""; TRACKS], true);
+    let told = |fade_seconds: f64| {
+        let options = SoundOptions {
+            per_track: true,
+            ..options(48_000, 1_700, fade_seconds)
+        };
+        estimate(&song, &options, "wav").map(|told| told.bytes)
+    };
+    let without_fade = told(0.0).map_err(|err| err.to_string())?;
+    let mut fade = (LARGEST - without_fade) / FRAME - 3;
+    let mut last = 0;
+    let refused = loop {
+        match told(fade as f64 / 48_000.0) {
+            Ok(bytes) => last = bytes,
+            Err(err) => break err,
+        }
+        fade += 1;
+    };
+    assert!(last <= LARGEST && last + FRAME > LARGEST, "{last}");
+    assert_eq!(refused, ExportError::TooLarge(last + FRAME));
+    Ok(())
+}
+
+#[test]
 fn a_muted_track_keeps_its_length_in_the_file() -> Result<(), String> {
     let mut song = song_with(&["heard", "muted"], false);
     let seconds = |song: &Song| {
@@ -218,6 +276,15 @@ fn a_file_name_holds_nothing_that_a_system_refuses() {
         assert_eq!(file_name(title), expected, "{title:?}");
     }
     let long = "a".repeat(100);
+    let device = file_name(&format!("con.{long}"));
+    assert_eq!(device, format!("_con.{}", "a".repeat(59)));
+    let cut = (56..70).map(|len| format!("com1.{}. b", "a".repeat(len)));
+    let titles = ["A/B: C", "", " .. ", "nul.", "con .a", "_nul", "a. /"];
+    for title in titles.map(str::to_owned).into_iter().chain(cut) {
+        let name = file_name(&title);
+        assert_eq!(file_name(&name), name, "{title:?}");
+        assert!(name.encode_utf16().count() <= 64, "{name}");
+    }
     assert_eq!(file_name(&long), "a".repeat(64));
     let (short, edge) = ("a".repeat(62), "a".repeat(63));
     assert_eq!(file_name(&format!("{edge}\u{1f3b5}b")), edge);

@@ -1,4 +1,4 @@
-use playdqmj1_music_export::{FileExport, Piece, file_name};
+use playdqmj1_music_export::{ExportError, FileExport, Piece, file_name};
 use serde_json::{Value, json};
 
 use crate::fault::{Fault, Reason};
@@ -45,15 +45,19 @@ impl Export {
         self.file.progress = export.progress();
         let is_done = export.is_done();
         match stepped {
-            Ok(piece) => self.piece = piece,
-            Err(err) => {
-                let reason = Fault::from(err).reason.unwrap_or(Reason::Unsupported.id());
-                self.state = State::Failed(reason);
+            Ok(piece) => {
+                self.piece = piece;
+                if is_done {
+                    self.state = State::Done;
+                }
             }
+            Err(err) => self.fail(err),
         }
-        if is_done {
-            self.state = State::Done;
-        }
+    }
+
+    fn fail(&mut self, err: ExportError) {
+        let reason = Fault::from(err).reason.unwrap_or(Reason::Unsupported.id());
+        self.state = State::Failed(reason);
     }
 
     pub fn view(&self) -> ExportView {
@@ -129,5 +133,20 @@ impl Session {
     fn export_changed(&mut self) {
         let state = self.export.view().state;
         self.notify("export.changed", &json!({"state": state}));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_export_that_fails_says_why_and_goes_no_further() {
+        let mut export = Export::default();
+        export.fail(ExportError::Unplayable);
+        export.step();
+        let view = export.view();
+        assert_eq!((view.state, view.reason), ("failed", Some("unsupported")));
+        assert!(!export.is_running() && !export.is_idle());
     }
 }

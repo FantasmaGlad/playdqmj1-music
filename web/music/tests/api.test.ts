@@ -122,6 +122,8 @@ test("the bytes of an export are given once done, as often as asked", async () =
   finishExport();
   assert.equal(model.exported.state, "done");
   for (const _ of [1, 2]) assert.equal((await api.takeExport())?.size, model.exported.bytes);
+  await api.request({ method: "export.start", params: { format: "wav" } });
+  assert.equal(await api.takeExport(), null);
 });
 
 test("only the notes that the changes make the console drop are an alert", async () => {

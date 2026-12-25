@@ -1,6 +1,8 @@
 use crate::files::{self, File, export, finished, options, samples};
 use playdqmj1_audio::AudioQuality;
 use playdqmj1_music_export::{Channels, Container, ExportError, MAX_SECONDS, SoundOptions};
+use playdqmj1_song::Pace;
+use playdqmj1_song::pace::{seconds_of, ticks_within};
 
 const CONSOLE: u32 = 32_768;
 const STUDIO: u32 = 48_000;
@@ -27,6 +29,44 @@ fn the_header_describes_the_samples() -> Result<(), String> {
     assert_eq!(word(40), Some(wav.len() as u32 - 44));
     let length = seconds(&wav, STUDIO);
     assert!((2.98..3.02).contains(&length), "{length}");
+    Ok(())
+}
+
+#[test]
+fn a_sample_is_rounded_to_the_nearest_of_16_bits() {
+    let step = 1.0 / 32_768.0;
+    for (sample, expected) in [
+        (0.0, 0),
+        (1.4 * step, 1),
+        (1.6 * step, 2),
+        (-1.6 * step, -2),
+        (0.5, 16_384),
+        (-1.0, i16::MIN),
+        (1.0, i16::MAX),
+        (-1.5, i16::MIN),
+    ] {
+        let wav = Container::Wav.encode(&[sample]);
+        assert_eq!(wav, i16::to_le_bytes(expected), "{sample}");
+        let aiff = Container::Aiff.encode(&[sample]);
+        assert_eq!(aiff, i16::to_be_bytes(expected), "{sample}");
+    }
+}
+
+#[test]
+fn a_file_holds_the_whole_of_the_last_loop() -> Result<(), String> {
+    let song = files::song_of(REPEATED)?;
+    for (rate, loops) in [(CONSOLE, 1), (CONSOLE, 2), (44_100, 3), (STUDIO, 4)] {
+        let steps = u64::from(song.steps()) * u64::from(loops);
+        let tick = Pace::new(&song, 0).tick_within(steps, ticks_within(MAX_SECONDS));
+        let exact = seconds_of(tick.ok_or("a song too long")?) * f64::from(rate);
+        assert!(exact.fract() > 0.0, "{exact}");
+        let told = files::estimated(REPEATED, &options(rate, loops, 0.0))?;
+        let told = told.map_err(|err| err.to_string())?.seconds * f64::from(rate);
+        assert!(
+            (0.0..1.0).contains(&(told.round() - exact)),
+            "{told} {exact}"
+        );
+    }
     Ok(())
 }
 

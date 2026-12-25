@@ -42,7 +42,12 @@ const LAYERS: [Layer; 7] = [
     ),
     (
         "fuzz",
-        &["libfuzzer-sys", "playdqmj1-music-control", "playdqmj1-song"],
+        &[
+            "libfuzzer-sys",
+            "playdqmj1-music-control",
+            "playdqmj1-song",
+            "serde_json",
+        ],
     ),
 ];
 

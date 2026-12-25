@@ -16,6 +16,7 @@ enum Before {
     Track,
     Exporting,
     Long,
+    Muted,
     European,
     Playing,
     American,
@@ -51,6 +52,10 @@ fn set_up(desk: &mut Desk, before: Before) -> Result<(), String> {
         Before::Track | Before::Exporting => {
             let note = json!({"at": 0, "key": 60, "velocity": 90, "length": 9});
             desk.song_with(&json!([note]))?;
+        }
+        Before::Muted => {
+            let track = desk.song_with(&json!([]))?;
+            desk.call("track.update", &json!({"track": track, "muted": true}))?;
         }
         Before::Long => {
             desk.call("track.add", &json!({"name": "", "program": 0}))?;
@@ -187,6 +192,8 @@ fn of_sounds() -> Vec<Case> {
         (Before::Track, "export.start", wav("wav", 0)),
         (Before::Track, "export.start", wav("midi", 1)),
         (Before::Long, "export.start", per_track()),
+        (Before::Muted, "export.start", per_track()),
+        (Before::Muted, "export.estimate", per_track()),
         (Before::Track, "export.estimate", wav("wav", 0)),
         (Before::Track, "export.estimate", wav("midi", 1)),
         (Before::Nothing, "export.estimate", wav("wav", 1)),

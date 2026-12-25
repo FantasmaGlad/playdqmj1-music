@@ -97,7 +97,7 @@ export function openrpc(): string {
       title: "PlayDQMJ1 Music",
       version: String(VERSION),
       description:
-        "The commands of the music workshop. No server answers them: the page takes them through window.playdqmj1Music.request, and playdqmj1-music takes those tagged engine, one JSON-RPC 2.0 request per line of its standard input. x-events names the events that a command causes, x-params the schema of all its parameters together.",
+        "The commands of the music workshop. No server answers them: the page takes them through window.playdqmj1Music.request, and playdqmj1-music takes those tagged engine, one JSON-RPC 2.0 request per line of its standard input, beside a few of its own for the files. x-events names the events that a command causes, x-params the schema of all its parameters together.",
       license: { name: "MIT", url: "https://github.com/FantasmaGlad/playdqmj1-music/blob/main/LICENSE" },
     },
     externalDocs: { description: "Reference of the commands", url: `${SITE}${PATHS.api}` },

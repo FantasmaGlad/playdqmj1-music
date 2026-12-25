@@ -23,7 +23,7 @@ const DOCUMENTS: readonly Document[] = [
   {
     path: PATHS.cli,
     title: `Command line | ${NAME}`,
-    description: "playdqmj1-music runs the commands of the PlayDQMJ1 music workshop in a terminal and exports a song to a WAV file, without a browser.",
+    description: "playdqmj1-music runs the commands of the PlayDQMJ1 music workshop in a terminal and exports a song to a WAV or AIFF file, without a browser.",
     labels: { en: "Command line", fr: "Ligne de commande", ja: "コマンドライン" },
     content: cliPage,
   },
