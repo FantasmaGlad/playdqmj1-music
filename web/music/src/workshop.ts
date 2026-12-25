@@ -36,6 +36,8 @@ import { Dialogs, KeptPanel, PlayerPanel, SongPanels } from "./ui/panels.ts";
 import { Frame } from "./view/frame.ts";
 import { centeredTop } from "./view/geometry.ts";
 import { Model } from "./view/model.ts";
+import type { Dialog } from "./view/view.ts";
+import { DIALOGS } from "./view/view.ts";
 
 const BUDGET_DELAY_MS = 300;
 const EXPORT_TURN_MS = 8;
@@ -44,17 +46,23 @@ const MAX_PROJECT_BYTES = 16 << 20;
 type WorkshopAssets = { readonly audio: AudioAssets; readonly romWorkerUrl: string };
 
 export class Notice {
-  private readonly message: HTMLElement;
+  private readonly places: ReadonlyMap<Dialog, HTMLElement>;
   private readonly close: HTMLElement;
+  private place: Dialog = "none";
 
   constructor(root: HTMLElement) {
-    this.message = find(root, "notice-text", HTMLElement);
+    this.places = new Map(DIALOGS.map((name) => [name, find(root, name === "none" ? "notice-text" : `${name}-notice`, HTMLElement)]));
     this.close = find(root, "close-notice", HTMLElement);
   }
 
-  say(text: string): void {
-    setText(this.message, text);
-    this.close.hidden = text === "";
+  say(text: string, dialog: Dialog = "none"): void {
+    for (const [name, place] of this.places) setText(place, name === dialog ? text : "");
+    this.close.hidden = text === "" || dialog !== "none";
+    this.place = text === "" ? "none" : dialog;
+  }
+
+  get dialog(): Dialog {
+    return this.place;
   }
 }
 
@@ -128,7 +136,12 @@ export class Workshop {
     listenToolbars(root);
     listenEdges(root);
     new Tips(root);
-    for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, () => audio.resume(), { capture: true });
+    for (const type of ["pointerdown", "keydown"]) {
+      window.addEventListener(type, () => {
+        audio.resume();
+        if (this.notice.dialog !== "none") this.say("");
+      }, { capture: true });
+    }
   }
 
   async start(): Promise<void> {
@@ -159,7 +172,7 @@ export class Workshop {
   }
 
   private say(text: string): void {
-    this.notice.say(text);
+    this.notice.say(text, this.model.view.dialog);
     this.model.setView({ notice: text !== "" });
   }
 
@@ -227,6 +240,7 @@ export class Workshop {
     const [settingBar, settingLane] = [find(root, "setting-bar", HTMLElement), this.stage.surfaces["setting-lane"].canvas];
     frame.on(["view", "kept"], () => kept.refresh());
     frame.on(["view"], () => {
+      if (this.notice.dialog !== "none" && this.notice.dialog !== model.view.dialog) model.setView({ notice: false });
       if (!model.view.notice) this.notice.say("");
       tracks.refresh();
       settingBar.hidden = !model.view.settings;

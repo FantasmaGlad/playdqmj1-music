@@ -206,6 +206,7 @@ function dialog(id: string, title: string, body: string, actions: string): strin
 <div class="body scroller" role="group" aria-labelledby="${id}-title">
 ${body}
 </div>
+<p id="${id}-notice" class="dialog-notice" role="alert"></p>
 <div class="answers">${actions}</div>
 </dialog>`;
 }

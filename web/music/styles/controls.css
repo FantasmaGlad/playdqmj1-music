@@ -117,9 +117,11 @@ dialog {
   color: var(--ink);
   background: var(--panel);
 }
-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.875rem; }
+dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 0.875rem; }
 .body { display: grid; gap: 0.875rem; margin: -0.25rem; padding: 0.25rem; }
 .body:focus-visible { outline-offset: 3px; }
+.dialog-notice { color: var(--choice); }
+.dialog-notice:empty { margin-top: -0.875rem; }
 dialog::backdrop { background: var(--veil); }
 dialog h2 { font-size: 1.0625rem; }
 dialog h2:focus, #songs-title:focus { outline: 0; }
