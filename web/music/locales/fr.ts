@@ -81,7 +81,7 @@ export const fr: Text = {
   engine_failed: "La page n’a pas pu démarrer : {cause}",
   errors: {
     no_rom: "Ouvrez d’abord la ROM.", unknown_song: "Cette musique n’existe pas.", unknown_track: "Cette piste n’existe pas.", unknown_event: "Cette note ou cette valeur n’existe pas.",
-    out_of_range: "Cette valeur est hors limites.", invalid_file: "Ce fichier ne peut pas être lu.", busy: "Une autre tâche est en cours.", unsupported: "La console ne sait pas le faire.", in_use: "Ce morceau est ouvert dans un autre onglet.", other: "Cela n’a pas marché : {cause}",
+    out_of_range: "Cette valeur est hors limites.", empty_song: "Le morceau est vide : ajoutez une note avant de l’exporter.", invalid_file: "Ce fichier ne peut pas être lu.", busy: "Une autre tâche est en cours.", unsupported: "La console ne sait pas le faire.", in_use: "Ce morceau est ouvert dans un autre onglet.", other: "Cela n’a pas marché : {cause}",
   },
   cursor: { empty: "{key}, mesure {bar}, temps {beat}", note: "{key}, mesure {bar}, temps {beat} : note", selected: "Notes sélectionnées : {count}" },
   coming: "Non pris en charge : fichiers et claviers MIDI, écrans tactiles, format de fichier de la console, FLAC, Opus et MP3.",

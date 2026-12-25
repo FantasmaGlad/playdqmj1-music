@@ -183,6 +183,33 @@ fn a_silenced_key_gives_its_name_to_no_voice() -> Result<(), String> {
 }
 
 #[test]
+fn a_voice_of_two_tracks_does_not_keep_the_name_it_had_before_a_stop() -> Result<(), String> {
+    for method in ["transport.stop", "transport.pause"] {
+        let mut desk = Desk::new()?;
+        let note = json!([{"at": 0, "key": 60, "velocity": 100, "length": 190}]);
+        let first = json!(desk.song_with(&note)?);
+        let second = another_track(&mut desk)?;
+        desk.call("note.add", &json!({"track": second, "notes": note}))?;
+        desk.call("track.update", &json!({"track": first, "muted": true}))?;
+        desk.call("transport.play", &json!({}))?;
+        desk.hear(0.2);
+        let alone = desk::voices(&mut desk)?;
+        assert_eq!(alone.len(), 1);
+        assert_eq!(alone[0]["track"], second);
+        desk.call(method, &json!({}))?;
+        desk.call("track.update", &json!({"track": first, "muted": false}))?;
+        desk.call("transport.play", &json!({}))?;
+        desk.hear(0.2);
+        let both = desk::voices(&mut desk)?;
+        assert_eq!(both.len(), 2, "{method}");
+        for voice in both {
+            assert_eq!(voice["track"], Value::Null, "{method} {voice}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn a_key_that_is_never_released_ends_alone() -> Result<(), String> {
     let mut desk = Desk::new()?;
     let manual = desk.call("describe", &json!({}))?;

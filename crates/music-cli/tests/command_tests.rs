@@ -3,8 +3,12 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
 fn run(arguments: &[&Path], input: impl AsRef<[u8]>) -> Result<Output, String> {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_playdqmj1-music"))
-        .args(arguments)
+    let mut command = Command::new(env!("CARGO_BIN_EXE_playdqmj1-music"));
+    answered(command.args(arguments), input)
+}
+
+fn answered(command: &mut Command, input: impl AsRef<[u8]>) -> Result<Output, String> {
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -109,6 +113,50 @@ fn a_file_that_is_no_rom_and_a_refused_export_say_why() -> Result<(), String> {
     assert!(!empty.status.success() && !file.exists());
     let cause = String::from_utf8_lossy(&empty.stderr).into_owned();
     assert!(cause.contains("the song has no step to play"), "{cause}");
+    Ok(())
+}
+
+#[test]
+fn a_file_larger_than_any_rom_is_refused() -> Result<(), String> {
+    const LARGEST: u64 = 512 << 20;
+    let rom =
+        std::env::temp_dir().join(format!("playdqmj1-music-{}-large.nds", std::process::id()));
+    let file = std::fs::File::create(&rom).map_err(|err| err.to_string())?;
+    let mut causes = Vec::new();
+    for size in [LARGEST, LARGEST + 1] {
+        file.set_len(size).map_err(|err| err.to_string())?;
+        let refused = run(&[Path::new("--rom"), &rom], "")?;
+        assert_eq!(refused.status.code(), Some(1));
+        causes.push(String::from_utf8_lossy(&refused.stderr).into_owned());
+    }
+    std::fs::remove_file(&rom).map_err(|err| err.to_string())?;
+    assert!(causes[0].contains("the ROM cannot be read"), "{causes:?}");
+    let expected = "is larger than 512 MiB, the size of the largest Nintendo DS ROM";
+    assert!(causes[1].contains(expected), "{causes:?}");
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn an_export_without_enough_memory_says_why() -> Result<(), String> {
+    const LIMITED: &str = "ulimit -v 262144 && exec \"$0\" --export \"$1\"";
+    let file =
+        std::env::temp_dir().join(format!("playdqmj1-music-{}-long.wav", std::process::id()));
+    let mut limited = Command::new("sh");
+    limited.args(["-c", LIMITED, env!("CARGO_BIN_EXE_playdqmj1-music")]);
+    let requests = concat!(
+        r#"{"jsonrpc":"2.0","method":"track.add","params":{"name":"","program":0}}"#,
+        "\n",
+        r#"{"jsonrpc":"2.0","method":"track.update","params":{"track":1,"steps":163200}}"#,
+        "\n",
+        r#"{"jsonrpc":"2.0","method":"export.start","params":{"format":"wav","sample_rate":48000,"loops":1,"fade_seconds":0}}"#,
+    );
+    let output = answered(limited.arg(&file), requests)?;
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(!file.exists());
+    let cause = String::from_utf8_lossy(&output.stderr).into_owned();
+    let expected = "there is no memory for a file of this length";
+    assert!(cause.contains(expected), "{cause}");
     Ok(())
 }
 

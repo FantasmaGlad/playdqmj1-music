@@ -68,6 +68,7 @@ pub struct Sounding {
     pub is_tied: bool,
     started: u64,
     slides_from: i32,
+    slides_by_step: bool,
 }
 
 fn slide_of(chase: &Chase, launch: Launch, key: u8) -> i32 {
@@ -92,6 +93,7 @@ impl Sounding {
             is_tied: chase.get(Name::Tie) == Some(Value::Fixed(1)),
             started,
             slides_from: slide_of(chase, launch, key),
+            slides_by_step: launch.fixed(Name::PortamentoTime) == Some(0),
         }
     }
 
@@ -104,13 +106,17 @@ impl Sounding {
             return 0;
         }
         let time = self.launch.fixed(Name::PortamentoTime).unwrap_or(0);
-        let (length, passed) = if time == 0 {
-            (u64::from(self.note.length), step - self.started)
+        let length = if time == 0 {
+            u64::from(self.note.length)
         } else {
             let speed = time.unsigned_abs().pow(2);
-            let length = (speed * self.slides_from.unsigned_abs()) >> SLIDE_SHIFT;
-            let passed = Pace::new(song, self.started).tick_within(step, length.into());
-            (length.into(), passed.unwrap_or(u64::MAX))
+            u64::from((speed * self.slides_from.unsigned_abs()) >> SLIDE_SHIFT)
+        };
+        let passed = if self.slides_by_step {
+            step - self.started
+        } else {
+            let passed = Pace::new(song, self.started).tick_within(step, length);
+            passed.unwrap_or(u64::MAX)
         };
         let left = length.saturating_sub(passed).cast_signed();
         (i64::from(self.slides_from) * left / length.max(1).cast_signed()) as i32
@@ -176,9 +182,16 @@ impl Listener {
         true
     }
 
-    fn launch(&mut self, sounding: Sounding) {
+    fn launch(&mut self, mut sounding: Sounding) {
         if sounding.is_tied {
+            let mut before = self.found.iter();
+            sounding.slides_by_step |= before.any(|before| before.slides_by_step);
             self.found.truncate(1);
+            if let Some(first) = self.found.front_mut()
+                && sounding.slides_by_step
+            {
+                first.launch = first.launch.with(Name::PortamentoTime, 0);
+            }
         } else {
             self.found
                 .retain(|before| before.lasts_after(sounding.started));

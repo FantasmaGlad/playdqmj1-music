@@ -31,6 +31,10 @@ impl Export {
         Ok(())
     }
 
+    pub const fn is_idle(&self) -> bool {
+        matches!(self.state, State::Idle)
+    }
+
     pub fn start_wav(&mut self, export: WavExport) {
         self.state = State::Running(Box::new(export));
         self.file = None;

@@ -168,3 +168,28 @@ fn a_position_past_the_end_is_brought_back_into_the_loop() -> Result<(), String>
     );
     Ok(())
 }
+
+#[test]
+fn a_position_does_not_need_the_tempo_changes_that_were_played() -> Result<(), String> {
+    let bytecode = [
+        0xC7, 0, 0xE1, 60, 0, 0x80, 24, 0xE1, 0x2C, 1, 0x80, 48, 0xE1, 90, 0, 0x80, 7, 0x94, 2, 0,
+        0,
+    ];
+    let song = opened(&bytecode).map_err(|err| err.to_string())?;
+    let (mut whole, mut short) = (Pace::new(&song, 0), Pace::new(&song, 0));
+    for ticks in 0..5_000 {
+        assert_eq!(
+            short.steps_after(ticks),
+            whole.steps_after(ticks),
+            "{ticks}"
+        );
+        short.forget_before(ticks);
+        assert_eq!(
+            short.steps_after(ticks),
+            whole.steps_after(ticks),
+            "{ticks}"
+        );
+    }
+    assert!(short.steps_after(0) <= short.steps_after(5_000));
+    Ok(())
+}

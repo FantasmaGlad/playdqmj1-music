@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use playdqmj1_audio::{AudioCommand, AudioMetrics, AudioPlayer, PreparedSequence};
+use playdqmj1_audio::{AudioCommand, AudioPlayer, PreparedSequence};
 use playdqmj1_song::wire::{FRAMES_TO_SILENCE, Message, SONG_PLAYER, StudioReport, voices_of};
 
 #[derive(Debug)]
@@ -76,20 +76,7 @@ impl SongPlayer {
     fn silence(&mut self) {
         self.pending = None;
         self.end();
-        let report = self.player.report();
-        let is_heard = |metrics: &AudioMetrics| {
-            metrics.active_channels > 0 || metrics.sequence_players | metrics.stream_players != 0
-        };
-        let Some(metrics) = report.metrics.filter(is_heard) else {
-            return self.command(AudioCommand::StopAll);
-        };
-        self.refused = self.refused.saturating_add(report.rejected_commands);
-        self.player = AudioPlayer::new(metrics.sample_rate);
-        (self.frames, self.started, self.ended) = (0, None, None);
-        self.command(AudioCommand::SetQuality(metrics.quality));
-        if let Some(volume) = report.master_volume {
-            self.command(AudioCommand::SetMasterVolume(volume));
-        }
+        self.command(AudioCommand::StopAll);
     }
 
     fn end(&mut self) {

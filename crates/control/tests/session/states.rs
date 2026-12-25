@@ -503,7 +503,7 @@ fn each_state_of_an_export_follows_from_the_one_before() -> Result<(), String> {
         state(&mut desk)?,
         json!({"state": "idle", "progress": 0.0, "bytes": 0})
     );
-    assert_eq!(desk.reason("export.start", &wav(48_000)), "out_of_range");
+    assert_eq!(desk.reason("export.start", &wav(48_000)), "empty_song");
     assert_eq!(state(&mut desk)?["state"], "idle");
     let track = desk.song_with(&json!([note(0, 60, 100, 40)]))?;
     desk.call("track.update", &json!({"track": track, "steps": 48}))?;
@@ -518,5 +518,56 @@ fn each_state_of_an_export_follows_from_the_one_before() -> Result<(), String> {
     }
     assert_eq!(desk.call("export.cancel", &json!({}))?["bytes"], 0);
     assert_eq!(desk.session.take_export(), None);
+    Ok(())
+}
+
+#[test]
+fn another_song_drops_the_export_of_the_one_before() -> Result<(), String> {
+    let console = json!({"title": "", "bank": {"source": "console"}});
+    for is_finished in [false, true] {
+        for method in ["song.new", "song.open"] {
+            let mut desk = Desk::new()?;
+            desk.song_with(&json!([note(0, 60, 100, 40)]))?;
+            let saved = desk.call("song.save", &json!({}))?;
+            let mut state = desk.call("export.start", &wav(32_768))?;
+            while is_finished && state["state"] == "running" {
+                state = desk.call("export.status", &json!({}))?;
+            }
+            assert_eq!(
+                desk.reason("song.open", &json!({"file": ""})),
+                "invalid_file"
+            );
+            assert_eq!(
+                desk.call("export.status", &json!({}))?["state"],
+                state["state"]
+            );
+            desk.events();
+            let params = if method == "song.new" {
+                &console
+            } else {
+                &saved
+            };
+            desk.call(method, params)?;
+            let events = desk.events();
+            assert!(events.contains(&"export.changed".to_owned()), "{events:?}");
+            let left = desk.call("export.status", &json!({}))?;
+            assert_eq!(left, json!({"state": "idle", "progress": 0.0, "bytes": 0}));
+            assert_eq!(desk.session.take_export(), None, "{method}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_change_leaves_the_export_that_is_under_way() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    let track = desk.song_with(&json!([note(0, 60, 100, 40)]))?;
+    let before = finished(&mut desk, &wav(32_768))?;
+    desk.call("export.start", &wav(32_768))?;
+    let added = json!({"track": track, "notes": [note(48, 72, 100, 40)]});
+    desk.call("note.add", &added)?;
+    desk.call("track.update", &json!({"track": track, "steps": 96}))?;
+    while desk.call("export.status", &json!({}))?["state"] == "running" {}
+    assert_eq!(desk.session.take_export(), Some(before));
     Ok(())
 }

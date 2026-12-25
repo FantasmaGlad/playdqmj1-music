@@ -130,7 +130,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 [[package]]
 name = "playdqmj1-audio"
 version = "0.1.3"
-source = "git+https://github.com/FantasmaGlad/playdqmj1-client?rev=9c91017925498faaa9c3ff53388b4f42debf9ada#9c91017925498faaa9c3ff53388b4f42debf9ada"
+source = "git+https://github.com/FantasmaGlad/playdqmj1-client?rev=e3bf908ecc922d1e0ffe97dc20381c75141c2d09#e3bf908ecc922d1e0ffe97dc20381c75141c2d09"
 dependencies = [
  "playdqmj1-core",
 ]

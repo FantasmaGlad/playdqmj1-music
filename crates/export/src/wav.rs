@@ -86,10 +86,12 @@ fn frames_of(seconds: f64, rate: SampleRate) -> usize {
 }
 
 fn seconds_before_the_end(song: &Song, loops: u32) -> Result<f64, WavError> {
-    let end = match song.repeated() {
-        Some((start, end)) => u64::from(start) + u64::from(end - start) * u64::from(loops.max(1)),
-        None => u64::from(song.steps()),
-    };
+    let repeated = song.repeated().map_or(0, |(start, end)| {
+        u64::from(start) + u64::from(end - start) * u64::from(loops.max(1))
+    });
+    let once = song.tracks.iter().filter(|its| its.loop_index().is_none());
+    let once = once.map(|track| u64::from(track.head.steps)).max();
+    let end = repeated.max(once.unwrap_or(0));
     if end == 0 {
         return Err(WavError::Empty);
     }

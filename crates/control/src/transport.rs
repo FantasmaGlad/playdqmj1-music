@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use playdqmj1_audio::{AudioCommand, AudioQuality, MasterVolume, PreparedSequence};
 use playdqmj1_song::live::{FIRST_PREVIEW_PLAYER, PREVIEWS};
+use playdqmj1_song::song::Course;
 use playdqmj1_song::wire::{FRAMES_TO_SILENCE, Message, StudioReport};
 use playdqmj1_song::{FrameClock, Pace, Song};
 
@@ -29,6 +30,7 @@ struct Run {
     serial: u32,
     from: u64,
     pace: Pace,
+    course: Course,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,6 +64,7 @@ pub struct Transport {
     pub quality: AudioQuality,
     pub held: [Option<Held>; PREVIEWS as usize],
     waits_at: u64,
+    course: Course,
     serial: u32,
     run: Option<Run>,
     before: Option<Run>,
@@ -78,6 +81,7 @@ impl Transport {
             quality: AudioQuality::default(),
             held: [None; PREVIEWS as usize],
             waits_at: 0,
+            course: Course::Ends(0),
             serial: 0,
             run: None,
             before: None,
@@ -101,7 +105,7 @@ impl Transport {
         if self.state != State::Playing {
             return self.waits_at;
         }
-        self.played().map_or(self.waits_at, |next| next.max(1) - 1)
+        self.played().unwrap_or(self.waits_at)
     }
 
     fn played(&mut self) -> Option<u64> {
@@ -113,7 +117,9 @@ impl Transport {
         let frames = report.ended.unwrap_or(metrics.frames_rendered);
         let clock = FrameClock::new(metrics.sample_rate);
         let ticks = clock.ticks(report.started?, frames);
-        Some(run.pace.steps_after(ticks).max(run.from + 1))
+        let next = run.pace.steps_after(ticks).max(run.from + 1);
+        run.pace.forget_before(ticks);
+        Some(run.course.step_in(self.course, next - 1))
     }
 
     pub fn swap(&mut self) -> Option<Start> {
@@ -129,7 +135,9 @@ impl Transport {
         let margin = u64::from(metrics.sample_rate / SWAPS_PER_SECOND);
         let frame = clock.starting_frame(metrics.frames_rendered + margin);
         let ticks = clock.ticks(report.started?, frame);
-        let step = self.run.as_mut()?.pace.steps_after(ticks);
+        let run = self.run.as_mut()?;
+        let step = run.pace.steps_after(ticks);
+        let step = run.course.step_in(self.course, step);
         Some(Start { step, frame })
     }
 
@@ -139,6 +147,7 @@ impl Transport {
             serial: self.serial,
             from: start.step,
             pace: Pace::new(song, start.step),
+            course: self.course,
         };
         let before = self.run.replace(run);
         self.before = before.filter(|_| !start.is_now());
@@ -152,7 +161,9 @@ impl Transport {
         }
     }
 
-    pub fn edited(&mut self) {
+    pub fn edited(&mut self, song: &Song) {
+        let before = std::mem::replace(&mut self.course, song.course());
+        self.waits_at = before.step_in(self.course, self.waits_at);
         self.is_stale |= self.state == State::Playing;
     }
 

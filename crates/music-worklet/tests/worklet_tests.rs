@@ -3,8 +3,8 @@ use std::sync::Arc;
 use playdqmj1_audio::prepared::{Region, SequenceParts, Summary};
 use playdqmj1_audio::{AudioCommand, AudioQuality, MasterVolume, PreparedSequence};
 use playdqmj1_music_worklet::{MAX_FRAMES, WorkletPlayer};
-use playdqmj1_song::Instruments;
 use playdqmj1_song::wire::{Message, StudioReport};
+use playdqmj1_song::{FrameClock, Instruments};
 
 const HELD_NOTE: [u8; 8] = [60, 127, 0xFF, 0x7F, 0x80, 0xFF, 0x7F, 0xFF];
 
@@ -96,6 +96,7 @@ fn a_song_stopped_before_its_frame_never_starts() -> Result<(), String> {
 
 #[test]
 fn a_silence_cuts_what_fades_and_keeps_the_settings() -> Result<(), String> {
+    const BEFORE: u64 = 200 * 128;
     let mut player = WorkletPlayer::new(48_000)?;
     let stop_all = || Message::Audio(AudioCommand::StopAll).into_parts();
     for setting in [
@@ -120,23 +121,65 @@ fn a_silence_cuts_what_fades_and_keeps_the_settings() -> Result<(), String> {
     player.render(MAX_FRAMES);
     let cut = report(&mut player)?;
     assert!(cut.voices.iter().all(|voice| !voice.is_busy));
-    assert_eq!((cut.started, cut.ended), (None, None));
+    assert_eq!((cut.started, cut.ended), (fading.started, fading.ended));
     assert_eq!(cut.player.rejected_commands, 1);
     assert_eq!(cut.player.master_volume, MasterVolume::from_step(7));
     let metrics = cut.player.metrics.ok_or("no metrics")?;
     assert_eq!(metrics.quality, AudioQuality::High);
-    assert_eq!(metrics.frames_rendered, MAX_FRAMES as u64);
+    assert_eq!(metrics.frames_rendered, BEFORE + MAX_FRAMES as u64);
     let (tag, payload) = stop_all();
     assert!(player.apply(tag, payload));
     let metrics = report(&mut player)?.player.metrics;
     let frames = metrics.map(|metrics| metrics.frames_rendered);
-    assert_eq!(frames, Some(MAX_FRAMES as u64));
+    assert_eq!(frames, Some(BEFORE + MAX_FRAMES as u64));
     let (tag, payload) = play(3, 0, &HELD_NOTE)?;
     assert!(player.apply(tag, payload));
     player.render(MAX_FRAMES);
     let again = report(&mut player)?;
-    assert_eq!((again.serial, again.started), (3, Some(MAX_FRAMES as u64)));
-    assert!(again.voices.iter().any(|voice| voice.is_busy));
+    let start = BEFORE + MAX_FRAMES as u64;
+    assert_eq!((again.serial, again.started), (3, Some(start)));
+    player.render(MAX_FRAMES);
+    let heard = report(&mut player)?;
+    assert!(heard.voices.iter().any(|voice| voice.is_busy));
+    Ok(())
+}
+
+fn ticks_to_a_late_note(player: &mut WorkletPlayer, started: u64) -> Result<[u64; 2], String> {
+    const LATE_NOTE: [u8; 10] = [0x80, 9, 60, 127, 0xFF, 0x7F, 0x80, 0xFF, 0x7F, 0xFF];
+    let (tag, payload) = play(2, 0, &LATE_NOTE)?;
+    assert!(player.apply(tag, payload));
+    let clock = FrameClock::new(48_000);
+    for _ in 0..48_000 {
+        player.render(1);
+        let now = report(player)?;
+        assert_eq!((now.serial, now.started), (2, Some(started)));
+        if now.voices.iter().any(|voice| voice.is_busy) {
+            let frames = now.player.metrics.map_or(0, |m| m.frames_rendered);
+            return Ok([frames - 1, frames].map(|at| clock.ticks(started, at)));
+        }
+    }
+    Err(String::from("the note is not heard"))
+}
+
+#[test]
+fn a_song_after_a_silence_keeps_the_time_that_the_page_reads() -> Result<(), String> {
+    let [before, first] = ticks_to_a_late_note(&mut WorkletPlayer::new(48_000)?, 0)?;
+    assert_eq!(before + 1, first);
+    for frames in (900..2_800).step_by(311) {
+        let mut player = WorkletPlayer::new(48_000)?;
+        let (tag, payload) = play(1, 0, &HELD_NOTE)?;
+        assert!(player.apply(tag, payload));
+        for _ in 0..frames {
+            player.render(1);
+        }
+        let (tag, payload) = Message::Audio(AudioCommand::StopAll).into_parts();
+        assert!(player.apply(tag, payload));
+        player.render(1);
+        let silent = report(&mut player)?;
+        assert_eq!((silent.started, silent.ended), (Some(0), Some(frames)));
+        let late = ticks_to_a_late_note(&mut player, frames + 1)?;
+        assert_eq!(late, [before, first], "{frames}");
+    }
     Ok(())
 }
 
@@ -181,7 +224,7 @@ fn a_song_that_the_driver_halts_stays_counted_after_a_silence() -> Result<(), St
     assert_eq!(silent.rejected_commands, 1);
     assert_eq!(
         silent.metrics.map(|metrics| metrics.frames_rendered),
-        Some(0)
+        Some(3 * MAX_FRAMES as u64)
     );
     Ok(())
 }
