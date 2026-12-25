@@ -107,12 +107,14 @@ export async function addNotes({ api, model }: Context, notes: readonly NewNote[
 
 async function moveNotes(context: Context, steps: number, keys: number): Promise<unknown> {
   const { model } = context;
+  const placesOf = (notes: readonly Note[]) => notes.map(({ at, key }) => revealed(model.view, context.gridSize(), at, key));
+  const isShown = ({ left, top }: Pick<View, "left" | "top">): boolean => left === model.view.left && top === model.view.top;
+  const leading = (): readonly Note[] => model.selectedNotes().toSorted((a, b) => (b.at - a.at) * steps + (b.key - a.key) * keys);
+  const wasLeadingShown = placesOf(leading().slice(0, 1)).some(isShown);
   await updateNotes(context, (notes) => moved(notes, steps, keys));
-  const { left, top } = model.view;
-  const leading = model.selectedNotes().toSorted((a, b) => (b.at - a.at) * steps + (b.key - a.key) * keys);
-  const places = leading.map(({ at, key }) => revealed(model.view, context.gridSize(), at, key));
+  const places = placesOf(leading());
   const [first] = places;
-  return !first || places.some((place) => place.left === left && place.top === top) ? nothing() : setView(context, first);
+  return !first || (wasLeadingShown ? isShown(first) : places.some(isShown)) ? nothing() : setView(context, first);
 }
 
 export async function movePoint(context: Context, steps: number, keys: number): Promise<unknown> {

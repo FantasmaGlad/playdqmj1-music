@@ -338,3 +338,17 @@ test("walking through a large selection stays quick", async () => {
   assert.deepEqual(made.model.view.selection, all.slice(-1));
   assert.ok(read < 4 * all.length, String(read));
 });
+
+test("the arrows follow the first of the moved notes when it leaves the view", async () => {
+  const made = await gameBench();
+  const { api, context, model } = made;
+  const track = firstTrack(made);
+  const notes = [{ at: 0, key: 60, velocity: 90, length: 12 }, { at: 480, key: 60, velocity: 90, length: 12 }];
+  const added = await api.request<{ id: number }[]>({ method: "note.add", params: { track, notes } });
+  await api.request({ method: "view.set", params: { selection: added.map(({ id }) => id) } });
+  const arrow = SHORTCUTS.find(({ test: isIts }) => isIts(press("ArrowRight")));
+  for (let turn = 0; turn < 30; turn += 1) await arrow?.run(context, press("ArrowRight"));
+  const [, leading] = model.selectedNotes();
+  assert.equal(leading?.at, 840);
+  assert.ok(model.view.left + context.gridSize().width / model.view.step_width > 840, String(model.view.left));
+});
