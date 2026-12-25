@@ -49,6 +49,10 @@ export class Drags {
     target.addEventListener("pointercancel", (event) => lifted(event, (gesture) => gesture.cancel()));
   }
 
+  get isActive(): boolean {
+    return this.current !== null;
+  }
+
   cancel(): boolean {
     const { current } = this;
     this.current = null;

@@ -2,6 +2,7 @@ import type { Text } from "../../locales/text.ts";
 import { fill } from "../../locales/text.ts";
 import type { Action, ActionName, Context } from "../actions.ts";
 import { ACTIONS } from "../actions.ts";
+import { exportField } from "../export-fields.ts";
 import type { Field, FieldName } from "../fields.ts";
 import { FIELDS } from "../fields.ts";
 import { part, setText } from "./dom.ts";
@@ -11,19 +12,22 @@ type Run = (work: Promise<unknown>) => void;
 type Control = HTMLInputElement | HTMLSelectElement;
 
 const actionOf = (button: HTMLElement): Action => ACTIONS[button.dataset["action"] as ActionName];
-const fieldOf = (control: HTMLElement): Field => FIELDS[control.dataset["field"] as FieldName];
+const fieldOf = (control: HTMLElement): Field => {
+  const name = control.dataset["field"] ?? "";
+  return exportField(name) ?? FIELDS[name as FieldName];
+};
 export const targetOf = (element: Element): number => Number(element.closest<HTMLElement>("[data-target]")?.dataset["target"] ?? -1);
 
-const isCheck = (control: Control): control is HTMLInputElement => control instanceof HTMLInputElement && control.type === "checkbox";
+const isOf = (control: Control, type: "checkbox" | "radio"): control is HTMLInputElement => control instanceof HTMLInputElement && control.type === type;
 
 function setAttribute(element: Element, name: string, value: string): void {
   if (element.getAttribute(name) !== value) element.setAttribute(name, value);
 }
 
-function refusalOf({ errors, fields, limits }: Text, control: Control): string {
+function refusalOf({ errors, limits, range }: Text, control: Control): string {
   const [low = "", high = "", step = ""] = ["min", "max", "step"].map((name) => control.getAttribute(name) ?? "");
   if (low === "" || high === "") return errors.out_of_range;
-  return fill(limits, { name: fields[control.dataset["field"] as FieldName], low, high, step });
+  return fill(step === "any" ? range : limits, { name: control.getAttribute("aria-label") ?? "", low, high, step });
 }
 
 export class Controls {
@@ -48,7 +52,7 @@ export class Controls {
         this.show(control);
         return;
       }
-      run(field.write(context, isCheck(control) ? control.checked : control.value, targetOf(control)).finally(() => this.show(control)));
+      run(field.write(context, isOf(control, "checkbox") ? control.checked : control.value, targetOf(control)).finally(() => this.show(control)));
     };
     root.addEventListener("input", ({ target }) => {
       if (!this.isField(target)) return;
@@ -63,6 +67,10 @@ export class Controls {
     root.addEventListener("focusout", ({ target }) => {
       if (target === this.edited) this.edited = null;
     });
+  }
+
+  get isEdited(): boolean {
+    return this.edited !== null;
   }
 
   refresh(): void {
@@ -86,7 +94,8 @@ export class Controls {
 
   private show(control: Control): void {
     const value = fieldOf(control).read(this.model, targetOf(control), this.text);
-    if (isCheck(control)) control.checked = value === true;
+    if (isOf(control, "checkbox")) control.checked = value === true;
+    else if (isOf(control, "radio")) control.checked = control.value === String(value);
     else if (control.value !== String(value)) control.value = String(value);
   }
 }

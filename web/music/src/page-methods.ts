@@ -16,12 +16,12 @@ const invalid = (message: string): RequestError => new RequestError(-32602, mess
 type Projects = Pick<Autosave, "refresh" | "open" | "file" | "remove">;
 type PageParts = { model: Model; session: Session; files: Files; roms: RomLoader; projects: Projects };
 
-const viewOf = ({ view }: Model): View => ({ ...view, selection: [...view.selection] });
+const viewOf = ({ view }: Model): View => ({ ...view, selection: [...view.selection], export_options: { ...view.export_options } });
 
 const viewMethods = (model: Model) => ({
   "view.get": () => viewOf(model),
   "view.set": (params: Record<string, unknown>) => {
-    model.setView(checkedView(params));
+    model.setView(checkedView(params, model.view, model.formats));
     return viewOf(model);
   },
 });

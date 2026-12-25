@@ -241,21 +241,23 @@ for (const [name, refuse, cause] of REFUSALS) {
   });
 }
 
+function answersOnlyOnceWoken(): void {
+  const { transaction } = IDBDatabase.prototype;
+  const { promise, resolve } = Promise.withResolvers<void>();
+  Object.assign(window, { wake: resolve });
+  const { addEventListener } = IDBTransaction.prototype;
+  IDBDatabase.prototype.transaction = function (...given) {
+    const made = transaction.apply(this, given);
+    made.addEventListener = (type: string, listener: never) => addEventListener.call(made, type, (event) => void promise.then(() => (listener as (event: Event) => void)(event)));
+    return made;
+  };
+}
+
 test("a storage that wakes late gives the song back, and takes its warning away", async ({ studio, tab }) => {
   await work(studio, "MINE");
   await studio.page.close();
   const next = await tab();
-  await next.page.addInitScript(() => {
-    const { transaction } = IDBDatabase.prototype;
-    const { promise, resolve } = Promise.withResolvers<void>();
-    Object.assign(window, { wake: resolve });
-    const { addEventListener } = IDBTransaction.prototype;
-    IDBDatabase.prototype.transaction = function (...given) {
-      const made = transaction.apply(this, given);
-      made.addEventListener = (type: string, listener: never) => addEventListener.call(made, type, (event) => void promise.then(() => (listener as (event: Event) => void)(event)));
-      return made;
-    };
-  });
+  await next.page.addInitScript(answersOnlyOnceWoken);
   await next.start();
   await expect(next.kept).toContainText("the browser storage does not answer", { timeout: 10_000 });
   await next.ready();
@@ -263,6 +265,51 @@ test("a storage that wakes late gives the song back, and takes its warning away"
   await next.page.evaluate(() => (window as unknown as { wake: () => void }).wake());
   await expect.poll(() => next.title()).toBe("MINE");
   await expect(next.kept).toBeHidden();
+});
+
+for (const inHand of ["a title", "a drag"]) {
+  test(`a storage that wakes late leaves ${inHand} in hand, and offers the song`, async ({ studio, tab }) => {
+    await work(studio, "MINE");
+    await studio.page.close();
+    const next = await tab();
+    await next.page.addInitScript(answersOnlyOnceWoken);
+    await next.start();
+    await expect(next.kept).toContainText("the browser storage does not answer", { timeout: 10_000 });
+    await next.ready();
+    const grid = await next.page.locator("#note-grid").boundingBox();
+    if (!grid) throw new Error("no grid");
+    if (inHand === "a title") {
+      await next.page.locator("#title").fill("MY NEW IDEA");
+    } else {
+      await next.page.mouse.move(grid.x + 60, grid.y + 60);
+      await next.page.mouse.down();
+    }
+    await next.page.evaluate(() => (window as unknown as { wake: () => void }).wake());
+    await expect(next.kept).toContainText("“MINE”");
+    expect(await next.title()).toBe("New song");
+    if (inHand === "a title") await next.page.keyboard.press("Enter");
+    else await next.page.mouse.up();
+    await next.stores("MINE", inHand === "a title" ? "MY NEW IDEA" : "New song");
+    await expect(next.kept).toContainText("“MINE”");
+  });
+}
+
+test("a database of another version is made again, and keeps the songs", async ({ studio }) => {
+  await studio.quit();
+  await studio.page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const opening = indexedDB.open("playdqmj1-music", 1);
+    opening.onupgradeneeded = () => { for (const name of ["projects", "older"]) opening.result.createObjectStore(name); };
+    opening.onerror = () => reject(opening.error);
+    opening.onsuccess = () => {
+      opening.result.close();
+      resolve();
+    };
+  }));
+  await work(studio, "AFTER");
+  await expect(studio.kept).toBeHidden();
+  await studio.page.reload();
+  await studio.ready();
+  expect(await studio.title()).toBe("AFTER");
 });
 
 test("a message closes, and does not hide the song that is offered", async ({ studio, tab }) => {

@@ -1,6 +1,10 @@
-import { KEYS, MAX_VELOCITY, RequestError } from "../engine/contract.ts";
+import { KEYS, MAX_VELOCITY } from "../engine/contract.ts";
 import type { SettingName } from "../engine/settings.ts";
 import { SETTING_NAMES } from "../engine/settings.ts";
+import type { ExportChoice, ExportFormat } from "../exports.ts";
+import { checkedChoice } from "../exports.ts";
+import type { Rule } from "./rule.ts";
+import { accepts, outOfRange } from "./rule.ts";
 
 const TOOLS = ["select", "draw", "erase"] as const;
 export const MENUS = ["none", "project", "sound", "keyboard", "more", "track"] as const;
@@ -12,7 +16,7 @@ export type Dialog = (typeof DIALOGS)[number];
 export const MAX_STEP = 1 << 20;
 const MAX_SELECTION = 65_536;
 
-export type View = {
+export type View = ExportChoice & {
   track: number | null;
   tool: Tool;
   grid: number;
@@ -41,9 +45,6 @@ export type View = {
   menu: Menu;
   renaming: number | null;
   new_bank: number | null;
-  export_rate: number;
-  export_loops: number;
-  export_fade: number;
 };
 
 export const FIRST_VIEW: View = {
@@ -75,21 +76,11 @@ export const FIRST_VIEW: View = {
   menu: "none",
   renaming: null,
   new_bank: null,
-  export_rate: 32_768,
-  export_loops: 2,
-  export_fade: 5,
+  export_format: "",
+  export_options: {},
 };
 
-type Rule =
-  | { readonly type: "boolean" }
-  | { readonly type: "string"; readonly enum: readonly string[] }
-  | { readonly type: "number" | "integer"; readonly minimum: number; readonly maximum: number }
-  | { readonly type: readonly ["integer", "null"]; readonly minimum: number }
-  | { readonly type: "string"; readonly maxLength: number }
-  | { readonly type: "integer"; readonly enum: readonly number[] }
-  | { readonly type: "array"; readonly items: { readonly type: "integer" }; readonly maxItems: number };
-
-export const VIEW_RULES: { readonly [Field in keyof View]: Rule } = {
+export const VIEW_RULES: { readonly [Field in Exclude<keyof View, keyof ExportChoice>]: Rule } = {
   track: { type: ["integer", "null"], minimum: 0 },
   tool: { type: "string", enum: TOOLS },
   grid: { type: "integer", minimum: 1, maximum: 768 },
@@ -118,9 +109,6 @@ export const VIEW_RULES: { readonly [Field in keyof View]: Rule } = {
   menu: { type: "string", enum: MENUS },
   renaming: { type: ["integer", "null"], minimum: 0 },
   new_bank: { type: ["integer", "null"], minimum: 0 },
-  export_rate: { type: "integer", enum: [32_768, 48_000] },
-  export_loops: { type: "integer", minimum: 1, maximum: 20 },
-  export_fade: { type: "number", minimum: 0, maximum: 30 },
 };
 
 export function clampField(name: "left" | "top" | "step_width" | "key_height" | "octave" | "velocity" | "cursor_at" | "cursor_key", value: number): number {
@@ -128,21 +116,10 @@ export function clampField(name: "left" | "top" | "step_width" | "key_height" | 
   return Math.min(rule.maximum, Math.max(rule.minimum, value));
 }
 
-function accepts(rule: Rule, value: unknown): boolean {
-  if (rule.type === "boolean") return typeof value === "boolean";
-  if ("enum" in rule) return (rule.enum as readonly unknown[]).includes(value);
-  if (rule.type === "string") return typeof value === "string" && value.length <= rule.maxLength;
-  if (rule.type === "array") return Array.isArray(value) && value.length <= rule.maxItems && value.every(Number.isSafeInteger);
-  if (typeof rule.type !== "string") return value === null || (Number.isSafeInteger(value) && (value as number) >= rule.minimum);
-  const { type, minimum, maximum } = rule as { type: string; minimum: number; maximum: number };
-  if (typeof value !== "number" || !Number.isFinite(value) || (type === "integer" && !Number.isInteger(value))) return false;
-  return value >= minimum && value <= maximum;
-}
-
-export function checkedView(params: Record<string, unknown>): Partial<View> {
+export function checkedView(params: Readonly<Record<string, unknown>>, before: View, formats: readonly ExportFormat[]): Partial<View> {
   for (const [name, value] of Object.entries(params)) {
-    if (!accepts(VIEW_RULES[name as keyof View], value)) throw new RequestError(-32602, `${name} is out of range`, "out_of_range");
+    if (Object.hasOwn(VIEW_RULES, name) && !accepts(VIEW_RULES[name as keyof typeof VIEW_RULES], value)) throw outOfRange(name);
   }
   const view = params as Partial<View>;
-  return view.selection ? { ...view, selection: [...view.selection] } : { ...view };
+  return { ...view, ...(view.selection && { selection: [...view.selection] }), ...checkedChoice(params, before, formats) };
 }

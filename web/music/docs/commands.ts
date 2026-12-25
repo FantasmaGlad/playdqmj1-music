@@ -1,4 +1,5 @@
 import manual from "../../../crates/control/schema/music-v2.json" with { type: "json" };
+import type { ExportFormat } from "../src/exports.ts";
 import { PAGE_MANUAL, PAGE_REASONS } from "../src/page-manual.ts";
 
 export type Schema = {
@@ -39,6 +40,17 @@ export const ALL_REASONS = [...REASONS, ...PAGE_REASONS];
 export const EXPORTS: readonly { readonly name: string; readonly extension: string; readonly help: string; readonly options: Schema }[] = manual.exports;
 
 export const followed = (schema: Schema): Schema => (schema.$ref === undefined ? schema : followed(SHAPES[schema.$ref] ?? {}));
+
+type Shapes = Readonly<Record<string, object>>;
+
+export function whole(value: unknown, shapes: Shapes): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  if (Array.isArray(value)) return value.map((each) => whole(each, shapes));
+  const { $ref } = value as Schema;
+  return $ref === undefined ? Object.fromEntries(Object.entries(value).map(([name, each]) => [name, whole(each, shapes)])) : whole(shapes[$ref], shapes);
+}
+
+export const formatsOf = ({ exports, shapes }: { readonly exports: readonly object[]; readonly shapes: Shapes }): readonly ExportFormat[] => whole(exports, shapes) as readonly ExportFormat[];
 
 export const ENGINE_COMMANDS: readonly Command[] = (manual.methods as readonly Command[]).map((each) => ({ ...each, params: followed(each.params) }));
 export const PAGE_COMMANDS: readonly Command[] = Object.entries(PAGE_MANUAL).map(([name, each]) => ({ name, ...each }));

@@ -147,7 +147,11 @@ test("the engine takes every request that the buttons, the fields and the keys s
       made.model.replacement = [{ method: "song.new", params: { title: "Next", bank: { source: "console" } } }];
       if (name === "end_here") await made.api.request({ method: "view.set", params: { cursor_at: made.model.song?.steps ?? 0 } });
       const target = { open_song: 0, quality: 2, beats: 3 }[name as string] ?? track;
-      await answered(made, name, () => action.run(made.context, target));
+      await answered(made, name, () => {
+        const work = action.run(made.context, target);
+        made.finishExport();
+        return work;
+      });
     }
     const values: Partial<Record<FieldName, string>> = { title: "Air", tempo: "140", volume: "50", track_name: "Bass", instrument: "1", velocity: "90" };
     for (const [name, value] of Object.entries(values) as [FieldName, string][]) {

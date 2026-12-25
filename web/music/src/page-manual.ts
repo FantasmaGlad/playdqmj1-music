@@ -8,7 +8,11 @@ const NOTE = {
   required: ["id", "at", "key", "velocity", "length"],
 } as const;
 const NOTES = { type: "array", items: NOTE } as const;
-const VIEW = { type: "object", properties: VIEW_RULES, additionalProperties: false } as const;
+const EXPORT_CHOICE = {
+  export_format: { type: "string", description: "A format that contract lists." },
+  export_options: { description: "An object with the options of export.start that the person chose for this format. A format given alone keeps those that it takes too." },
+} as const;
+const VIEW = { type: "object", properties: { ...VIEW_RULES, ...EXPORT_CHOICE }, additionalProperties: false } as const;
 const ROM = {
   type: "object",
   properties: { loaded: { type: "boolean" }, region: { type: ["string", "null"] }, game_code: { type: ["string", "null"] }, songs: { type: "integer" }, unreadable_songs: { type: "integer" } },

@@ -1,4 +1,5 @@
 import type { ActionName } from "../src/actions.ts";
+import type { Family, Preset } from "../src/exports.ts";
 import type { Instrument, Reason } from "../src/engine/contract.ts";
 import type { SettingName } from "../src/engine/settings.ts";
 import type { FieldName } from "../src/fields.ts";
@@ -8,18 +9,20 @@ export type Shortcut = { keys: string; text: string };
 
 export type NamedAction = Exclude<ActionName, "open_song" | "select_track">;
 
+type OptionText = { readonly name: string; readonly unit?: string; readonly values?: Readonly<Record<string, string>> };
+
 export type Text = {
+  language: string;
   script: string;
   comma: string;
   regions: Record<"project" | "player" | "sound" | "songs" | "tracks" | "split" | "editor" | "tools" | "display" | "setting" | "budget" | "voices", string>;
-  actions: Record<NamedAction | "pause" | "change_rom", string>;
+  actions: Record<NamedAction | "pause" | "change_rom" | "export_cancel", string>;
   fields: Record<FieldName | "time" | "progress", string>;
   options: {
     quality: { classic: string; high: string; ultra: string };
     kind: { music: string; effect: string; all: string };
     grid: Record<"192" | "96" | "48" | "24" | "16" | "12" | "8" | "6" | "4" | "3" | "1", string>;
     instrument: Record<Instrument["kind"], string>;
-    rate: { "32768": string; "48000": string };
   };
   notes: readonly string[];
   voices: string;
@@ -30,11 +33,18 @@ export type Text = {
   song_stopped: string;
   song: { untitled: string; track: string; details: string; loops: string; none: string; past_end: string };
   budget: { voices: string; lost_new: string; lost_game: string; lost_file: string; size: string; truncated: string; halted: string; fits: string };
-  export: { title: string; rights: string; running: string; percent: string; done: string; failed: string };
+  export: {
+    title: string; rights: string; running: string; percent: string; done: string; failed: string; estimate: string; most: string; refused: string; changed: string;
+    family: string; format: string; preset: string;
+    families: Record<Family, string>;
+    presets: Record<Preset["id"], string>;
+    options: Readonly<Record<string, OptionText>>;
+  };
   replace: { title: string; text: string };
   create: { title: string; text: string; console: string; bank: string };
   remove: { title: string; text: string };
   limits: string;
+  range: string;
   kept: Record<KeptSong["state"] | "failed", string>;
   sound_failed: string;
   engine_failed: string;

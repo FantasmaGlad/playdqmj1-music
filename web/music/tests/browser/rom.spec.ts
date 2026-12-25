@@ -85,16 +85,37 @@ test("a copy waits for the one of another tab", async ({ studio, tab }) => {
   await holds(studio, recordName(ROM));
 });
 
-test("a ROM that does not fit is open, and the page says that it is not kept", async ({ studio }) => {
+async function keepsNoRom(studio: StudioPage): Promise<void> {
   await studio.page.route(/worker-.*\.js$/, async (route) => {
     const response = await route.fetch();
     const prologue = 'FileSystemSyncAccessHandle.prototype.write = () => { throw new DOMException("no space available", "QuotaExceededError"); };\n';
     await route.fulfill({ response, body: prologue + (await response.text()) });
   });
+}
+
+test("a ROM that does not fit is open, and the page says that it is not kept", async ({ studio }) => {
+  await keepsNoRom(studio);
   await studio.open();
   await studio.chooseRom(ROM);
   await expect(studio.notice).toContainText("The ROM is open, but this browser could not keep it: QuotaExceededError: no space available");
   await holds(studio);
+});
+
+test("a message from elsewhere stays through the gestures of a dialog, and after it closes", async ({ studio }) => {
+  await keepsNoRom(studio);
+  await studio.open();
+  await studio.request("view.set", { dialog: "export" });
+  await studio.chooseRom(ROM);
+  const message = studio.page.locator("#export-dialog").getByRole("alert");
+  await expect(message).toContainText("this browser could not keep it");
+  await studio.page.locator("#export-title").click();
+  await studio.page.keyboard.press("Tab");
+  await studio.drawn();
+  await expect(message).toContainText("this browser could not keep it");
+  await studio.request("view.set", { dialog: "none" });
+  await expect(studio.notice).toContainText("this browser could not keep it");
+  await studio.notice.getByRole("button", { name: "Close the message" }).click();
+  await expect(studio.notice).toBeHidden();
 });
 
 test("a song of the game waits for its ROM, and comes back with it", async ({ studio }) => {

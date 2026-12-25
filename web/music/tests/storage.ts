@@ -38,6 +38,7 @@ export class FakeBrowser {
       newId: () => `song-${++this.names}`,
       now: () => ++this.clock,
       askToLast: async () => { this.asked += 1; },
+      isInHand: () => false,
       close: () => {
         for (const [id, holder] of [...this.held]) if (holder === tab) this.held.delete(id);
       },

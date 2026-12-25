@@ -14,7 +14,7 @@ export type Field = {
   readonly live?: boolean;
 };
 
-type NumberField = "grid" | "setting_value" | "left" | "top" | "export_rate" | "export_loops" | "export_fade";
+type NumberField = "grid" | "setting_value" | "left" | "top";
 type OtherField = "setting" | "songs_kind" | "songs_search";
 
 const field = (name: NumberField | OtherField, live = false): Field => ({
@@ -80,9 +80,6 @@ export const FIELDS = {
     read: ({ view }) => view.new_bank ?? "",
     write: (context, value) => setView(context, { new_bank: value === "" ? null : Number(value) }),
   },
-  export_rate: field("export_rate"),
-  export_loops: field("export_loops"),
-  export_fade: field("export_fade"),
 } as const satisfies Record<string, Field>;
 
 export type FieldName = keyof typeof FIELDS;

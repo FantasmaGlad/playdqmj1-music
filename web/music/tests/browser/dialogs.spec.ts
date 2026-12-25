@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import type { StudioPage } from "./studio.ts";
 import { expect, test } from "./studio.ts";
 
@@ -39,18 +40,22 @@ test("a refusal of the export is read in its dialog until the next gesture", asy
   const [track] = (await studio.request<{ tracks: { id: number }[] }>("song.get")).tracks;
   await studio.request("track.remove", { track: track?.id });
   await studio.request("view.set", { dialog: "export" });
-  const [loops, start] = [studio.page.locator("#export-loops"), studio.page.locator("#export-start")];
+  const [loops, start, estimate] = ["#export-wav-loops", "#export", "#export-estimate"].map((id) => studio.page.locator(id)) as [Locator, Locator, Locator];
   await loops.fill("999");
   await loops.press("Enter");
-  await expectOnTop(studio, "export", "Times through the loop: from 1 to 20, in steps of 1.");
+  await expectOnTop(studio, "export", "Times through the loop: from 1 to 100, in steps of 1.");
+  await expect(loops).toHaveValue("2");
   await studio.page.keyboard.press("Tab");
   await expect(told(studio, "export")).toHaveText("");
-  await start.click();
-  await expect(told(studio, "export")).not.toHaveText("");
-  await expect(studio.notice).toBeHidden();
+  await expect(estimate).toHaveText("The song has no length.");
+  await expect(start).toHaveAttribute("aria-disabled", "true");
+  await expect(start).toHaveAccessibleDescription("The song has no length.");
+  await start.click({ force: true });
+  expect((await studio.request<{ state: string }>("export.status")).state).toBe("idle");
+  await studio.page.locator("#export-wav-fade_seconds").fill("61");
   await studio.page.locator("#export-title").click();
-  await expect(told(studio, "export")).toHaveText("");
-  await loops.fill("999");
-  await start.click();
-  await expect(told(studio, "export")).not.toHaveText("");
+  await expect(told(studio, "export")).toHaveText("Fade out, in seconds: from 0 to 60.");
+  await studio.request("track.add", { name: "Heard", program: 0 });
+  await expect(start).toHaveAttribute("aria-disabled", "false");
+  await expect(estimate).toHaveText(/^Estimated size: [\d.]+ kB\. Length: 0:|^Size: .+ at most\./);
 });

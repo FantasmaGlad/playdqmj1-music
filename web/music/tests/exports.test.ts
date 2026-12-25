@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { formatsOf } from "../docs/commands.ts";
+import { LANGUAGES } from "../../shared/languages.ts";
+import { musicContent } from "../content.ts";
+import { TEXTS } from "../locales/index.ts";
+import { sizeText } from "../locales/options.ts";
+import { ACTIONS } from "../src/actions.ts";
+import type { ExportStatus } from "../src/engine/contract.ts";
+import { RequestError } from "../src/engine/contract.ts";
+import { exportField, optionField } from "../src/export-fields.ts";
+import type { ExportFormat, OptionRule, OptionValue } from "../src/exports.ts";
+import { keptChoice, refusedValues, rulesOf } from "../src/exports.ts";
+import type { Bench } from "./bench.ts";
+import { bench } from "./bench.ts";
+import { CONTRACT } from "./engine/contract.ts";
+import { Studio } from "./engine/studio.ts";
+import { TRIAL } from "./engine/trial.ts";
+import { FakeBrowser } from "./storage.ts";
+
+const trialBench = (): Promise<Bench> => bench(new FakeBrowser().tab(), new Studio(TRIAL));
+const FORMATS = formatsOf(CONTRACT);
+const formatOf = (contract: typeof CONTRACT, name: string): ExportFormat => formatsOf(contract).find(({ format }) => format === name) ?? assert.fail(name);
+const write = async ({ context }: Bench, field: string, value: string | boolean): Promise<void> => void (await (exportField(field) ?? assert.fail(field)).write(context, value, -1));
+const read = ({ model, context }: Bench, field: string): unknown => exportField(field)?.read(model, -1, context.text);
+
+function otherValue(rule: OptionRule): OptionValue {
+  if (rule.type === "boolean") return rule.default !== true;
+  if ("enum" in rule) return rule.enum.find((value) => value !== rule.default) ?? assert.fail("one value only");
+  return "maxLength" in rule ? "x".repeat(rule.maxLength) : "maximum" in rule ? rule.maximum : assert.fail(rule.type);
+}
+
+test("each option of each format has its field in the page, and its value leaves in the request", async () => {
+  for (const contract of [CONTRACT, TRIAL]) {
+    const formats = formatsOf(contract);
+    const page = musicContent(TEXTS.en, [], formats);
+    for (const format of formats) {
+      const block = new RegExp(`data-format="${format.format}"[^]*?\\n</div>\\n(?=<div class="settings"|<p>)`).exec(page)?.[0] ?? assert.fail(format.format);
+      const fields = [...block.matchAll(/data-field="(option\.[^"]+)"/g)].map(([, name]) => name);
+      assert.deepEqual([...new Set(fields)], rulesOf(format).map(([name]) => optionField(name)));
+      for (const [name, rule] of rulesOf(format)) {
+        if ("enum" in rule && rule.enum.length === 1) continue;
+        const made = await bench(new FakeBrowser().tab(), new Studio(contract));
+        await write(made, "export_format", format.format);
+        const value = otherValue(rule);
+        await write(made, optionField(name), typeof value === "boolean" ? value : String(value));
+        assert.equal(read(made, optionField(name)), value);
+        const work = ACTIONS.export.run(made.context);
+        const { params } = made.calls.find(({ method }) => method === "export.start") ?? assert.fail("no export");
+        assert.deepEqual(params, { format: format.format, ...made.model.exportOptions, [name]: value });
+        made.finishExport();
+        await work;
+        assert.equal(made.downloads.length, 1);
+      }
+    }
+  }
+});
+
+test("each option of the engine, and each of its values, is named in the three languages, and no other", () => {
+  const rules = new Map(FORMATS.flatMap(rulesOf));
+  for (const { code } of LANGUAGES) {
+    const { options } = TEXTS[code].export;
+    assert.deepEqual(Object.keys(options).sort(), [...rules.keys()].sort(), code);
+    for (const [name, rule] of rules) {
+      if (!("enum" in rule) || options[name]?.unit) continue;
+      assert.deepEqual(Object.keys(options[name]?.values ?? {}).sort(), rule.enum.map(String).sort(), `${code}: ${name}`);
+    }
+  }
+});
+
+test("a value that a format does not take is shown off, with its reason, in the three languages", () => {
+  assert.deepEqual(refusedValues(formatOf(TRIAL, "trial"), "sample_rate", formatsOf(TRIAL)), [32_768, 44_100]);
+  assert.deepEqual(refusedValues(formatOf(TRIAL, "trial"), "bitrate", formatsOf(TRIAL)), []);
+  for (const [code, reason] of [["en", "Trial does not take 44,100 Hz, 32,768 Hz."], ["fr", "Trial n’accepte pas 44\u202f100 Hz, 32\u202f768 Hz."], ["ja", "Trial は 44,100 Hz、32,768 Hz に対応していません。"]] as const) {
+    const page = musicContent(TEXTS[code], [], formatsOf(TRIAL));
+    assert.ok(page.includes(`<p id="export-trial-sample_rate-refused" class="reason">${reason}</p>`), code);
+    assert.equal(page.match(/ disabled aria-describedby="export-trial-sample_rate-refused"/g)?.length, 2);
+    assert.doesNotMatch(musicContent(TEXTS[code], []), /export-family|-refused| disabled/);
+  }
+});
+
+test("another format keeps the choices that it takes, and tells the one that it changes", async () => {
+  const made = await trialBench();
+  await write(made, "option.sample_rate", "44100");
+  await write(made, "option.per_track", true);
+  await write(made, "option.loops", "7");
+  await write(made, "export_format", "aiff");
+  assert.deepEqual([made.model.view.export_options, made.said], [{ sample_rate: 44_100, per_track: true, loops: 7 }, []]);
+  await write(made, "export_family", "score");
+  assert.deepEqual([made.model.view.export_format, made.model.view.export_options], ["trial", { per_track: true }]);
+  assert.deepEqual(made.said, ["Trial does not take 44,100 Hz. Sample rate: 48,000 Hz."]);
+  assert.equal(made.model.exportOptions["sample_rate"], 48_000);
+});
+
+test("a preset sets its options and leaves the others, and is the one shown while they stay", async () => {
+  const made = await trialBench();
+  await write(made, "export_format", "trial");
+  assert.equal(read(made, "export_preset"), "best");
+  await write(made, "option.gain", "2.5");
+  await write(made, "export_preset", "balanced");
+  assert.deepEqual([read(made, "export_preset"), made.model.view.export_options], ["balanced", { gain: 2.5, bitrate: 190, bitrate_mode: "variable" }]);
+  await write(made, "option.bitrate", "200");
+  assert.equal(read(made, "export_preset"), "");
+});
+
+test("the rendering is the one of the playback until the person chooses it", async () => {
+  const made = await bench();
+  for (const quality of ["classic", "ultra"]) {
+    await made.api.request({ method: "transport.set", params: { quality } });
+    assert.equal(read(made, "option.quality"), quality);
+  }
+  await write(made, "option.quality", "high");
+  await made.api.request({ method: "transport.set", params: { quality: "classic" } });
+  assert.deepEqual([read(made, "option.quality"), made.model.exportParams["quality"]], ["high", "high"]);
+});
+
+test("a kept choice that the formats no longer take gives the default", (context) => {
+  const warned = context.mock.method(console, "warn", () => undefined);
+  assert.deepEqual(keptChoice('{"export_format":"aiff","export_options":{"loops":4,"sample_rate":11025,"gone":1,"channels":"2"}}', FORMATS), { export_format: "aiff", export_options: { loops: 4 } });
+  assert.deepEqual(keptChoice('{"export_format":"aiff"}', FORMATS), { export_format: "aiff", export_options: {} });
+  for (const json of [null, "", "{", "1", "null", "[]", '{"export_format":"gone","export_options":{"loops":4}}', '{"export_format":1}']) assert.deepEqual(keptChoice(json, FORMATS), {}, String(json));
+  assert.equal(warned.mock.callCount(), 2);
+});
+
+test("the button cancels the export that it started, and then nothing is downloaded", async () => {
+  const made = await bench();
+  const work = ACTIONS.export.run(made.context);
+  assert.deepEqual([made.model.exported.state, ACTIONS.export.label(made.model)], ["running", "export_cancel"]);
+  await ACTIONS.export.run(made.context);
+  await work;
+  assert.deepEqual([made.model.exported.state, ACTIONS.export.label(made.model), made.downloads.length], ["idle", "export", 0]);
+});
+
+test("an export that fails once its dialog is closed is told all the same", async () => {
+  const engine = new Studio();
+  const answer = engine.request.bind(engine);
+  let hasFailed = false;
+  engine.request = (json) => {
+    const failed = hasFailed && (JSON.parse(json) as { method: string }).method === "export.status";
+    return failed ? JSON.stringify({ result: { state: "failed", progress: 0.5, bytes: 1, reason: "too_large" } }) : answer(json);
+  };
+  for (const [dialog, said] of [["export", []], ["none", ["The export failed: The file would hold 4 GiB or more."]]] as const) {
+    hasFailed = false;
+    const made = await bench(new FakeBrowser().tab(), engine);
+    await made.api.request({ method: "view.set", params: { dialog } });
+    await made.api.request({ method: "export.cancel" });
+    const work = ACTIONS.export.run(made.context);
+    hasFailed = true;
+    made.session.emit("export.changed", { state: "failed" });
+    await work;
+    assert.deepEqual([made.said, made.downloads.length], [said, 0]);
+  }
+});
+
+test("a song that cannot be exported turns the button off, and the refusal of a start reaches the person", async () => {
+  const made = await bench();
+  made.model.refreshEstimate();
+  assert.equal(ACTIONS.export.enabled(made.model), true);
+  await made.api.request({ method: "track.remove", params: { track: made.model.track?.id } });
+  made.model.refreshEstimate();
+  assert.ok(made.model.estimate instanceof RequestError && made.model.estimate.reason === "empty_song");
+  assert.equal(ACTIONS.export.enabled(made.model), false);
+  await assert.rejects(ACTIONS.export.run(made.context), RequestError);
+  assert.equal((await made.api.request<ExportStatus>({ method: "export.status" })).state, "idle");
+});
+
+test("a size is told in the unit that fits it", () => {
+  assert.deepEqual([0, 999, 1_000, 4_812_345, 3_900_000_000, 5e12].map((bytes) => sizeText(TEXTS.en, bytes)), ["0 byte", "999 byte", "1 kB", "4.8 MB", "3.9 GB", "5,000 GB"]);
+  assert.equal(sizeText(TEXTS.fr, 4_812_345).replace(/\s/g, " "), "4,8 Mo");
+});

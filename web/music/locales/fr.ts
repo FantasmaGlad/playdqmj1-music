@@ -1,6 +1,9 @@
 import type { Text } from "./text.ts";
 
+const QUALITY = { classic: "Console", high: "Haute", ultra: "Ultra" };
+
 export const fr: Text = {
+  language: "fr",
   script: "Cette page a besoin de JavaScript et de WebAssembly.",
   comma: ", ",
   regions: {
@@ -18,8 +21,8 @@ export const fr: Text = {
     taller: "Touches plus hautes", shorter: "Touches moins hautes", fit: "Voir toute la piste", loop_here: "Boucler depuis le curseur",
     loop_off: "Ne pas boucler", end_here: "Finir au curseur", set_setting: "Appliquer", remove_setting: "Enlever", quality: "Qualité du son",
     louder: "Plus fort", quieter: "Moins fort", write: "Écrire les notes jouées", octave_up: "Octave plus haute", octave_down: "Octave plus basse",
-    follow: "Suivre la lecture", beats: "Temps par mesure", show_export: "Exporter le son", export_start: "Créer le fichier WAV",
-    export_cancel: "Annuler l’export", export_save: "Enregistrer le fichier WAV", show_help: "Aide", close: "Fermer",
+    follow: "Suivre la lecture", beats: "Temps par mesure", show_export: "Exporter le son", export: "Exporter",
+    export_cancel: "Annuler l’export", show_help: "Aide", close: "Fermer",
     replace: "Ouvrir sans enregistrer", keep: "Revenir au morceau", close_notice: "Fermer le message", open_kept: "L’ouvrir",
     save_kept: "L’enregistrer dans un fichier", delete_kept: "Le supprimer", confirm_delete: "Supprimer pour de bon", close_kept: "Plus tard", menu_project: "Projet",
     menu_sound: "Son", menu_keyboard: "Piano au clavier", menu_more: "Plus d’actions", menu_track: "Actions de la piste",
@@ -29,14 +32,13 @@ export const fr: Text = {
     songs_kind: "Afficher", songs_search: "Rechercher", track_name: "Nom de la piste", instrument: "Instrument",
     grid: "Grille", velocity: "Force",
     setting: "Réglage", setting_value: "Valeur", left: "Défiler dans le temps", top: "Défiler en hauteur",
-    new_bank: "Instruments", export_rate: "Échantillonnage", export_loops: "Tours de la boucle", export_fade: "Fondu final, en secondes", progress: "Avancement de l’export",
+    new_bank: "Instruments", progress: "Avancement de l’export",
   },
   options: {
-    quality: { classic: "Console", high: "Haute", ultra: "Ultra" },
+    quality: QUALITY,
     kind: { music: "Musiques", effect: "Effets", all: "Tout" },
     grid: { "192": "4 temps", "96": "2 temps", "48": "1 temps", "24": "1/2", "16": "1/3", "12": "1/4", "8": "1/6", "6": "1/8", "4": "1/12", "3": "1/16", "1": "Libre" },
     instrument: { wave: "son enregistré", square: "onde carrée", noise: "bruit", drums: "percussions", split: "plusieurs sons" },
-    rate: { "32768": "32 768 Hz, comme la console", "48000": "48 000 Hz" },
   },
   notes: ["do", "do#", "ré", "ré#", "mi", "fa", "fa#", "sol", "sol#", "la", "la#", "si"],
   voices: "{count} / {limit} voix",
@@ -64,13 +66,23 @@ export const fr: Text = {
     lost_file: "La console laisse {lost} {lost|note muette|notes muettes}, comme à l’ouverture.",
     size: "Taille : {bytes} octets", truncated: "Le morceau est trop long pour être vérifié jusqu’au bout.", halted: "La console arrête ce morceau : trop de réglages partagent le même pas.", fits: "La console joue toutes les notes." },
   export: {
-    title: "Exporter en WAV", rights: "Un morceau fait avec les instruments du jeu contient des sons du jeu. L’usage du fichier relève de votre responsabilité.",
-    running: "Création du fichier", percent: "{percent} %", done: "Le fichier est prêt : {bytes} octets.", failed: "L’export a échoué : {cause}",
+    title: "Exporter", rights: "Un morceau fait avec les instruments du jeu contient des sons du jeu. L’usage du fichier relève de votre responsabilité.",
+    running: "Création du fichier", percent: "{percent} %", done: "{name} est prêt : {size}.", failed: "L’export a échoué : {cause}",
+    estimate: "Taille estimée : {size}. Durée : {time}.", most: "Taille : {size} au plus. Durée : {time} au plus.",
+    refused: "{format} n’accepte pas {values}.", changed: "{format} n’accepte pas {value}. {name} : {chosen}.",
+    family: "Type", format: "Format", preset: "Qualité",
+    families: { sound: "Son", score: "Partition", console: "Nintendo DS" },
+    presets: { best: "Meilleure", balanced: "Équilibrée", light: "Légère" },
+    options: {
+      sample_rate: { name: "Fréquence", unit: "{value} Hz" }, channels: { name: "Canaux", values: { "1": "Mono", "2": "Stéréo" } }, quality: { name: "Rendu", values: QUALITY },
+      loops: { name: "Tours de la boucle" }, fade_seconds: { name: "Fondu final, en secondes" }, per_track: { name: "Un fichier par piste, dans un ZIP" },
+    },
   },
   replace: { title: "Quitter ce morceau ?", text: "Les changements de « {title} » ne sont pas enregistrés dans un fichier. Ouvrir un autre morceau les perd." },
   create: { title: "Nouveau morceau", text: "Les instruments du jeu demandent la ROM.", console: "Générateurs de la console", bank: "Ceux de {names}" },
   remove: { title: "Supprimer ce morceau ?", text: "« {title} » n’est gardé que dans ce navigateur. Une fois supprimé, il ne peut pas revenir." },
   limits: "{name} : de {low} à {high}, par pas de {step}.",
+  range: "{name} : de {low} à {high}.",
   kept: {
     ready: "« {title} » est gardé dans ce navigateur, avec des changements qui ne sont pas enregistrés dans un fichier.",
     no_rom: "« {title} » emploie les instruments de la ROM. Ouvrez la ROM pour le retrouver.",

@@ -1,6 +1,9 @@
 import type { Text } from "./text.ts";
 
+const QUALITY = { classic: "本体", high: "高音質", ultra: "最高音質" };
+
 export const ja: Text = {
+  language: "ja",
   script: "このページには JavaScript と WebAssembly が必要です。",
   comma: "、",
   regions: {
@@ -15,7 +18,7 @@ export const ja: Text = {
     select_all: "すべて選択", zoom_in: "拡大", zoom_out: "縮小", taller: "鍵盤を高くする", shorter: "鍵盤を低くする", fit: "トラック全体を表示", loop_here: "カーソルからループ",
     loop_off: "ループしない", end_here: "カーソルで終了", set_setting: "設定", remove_setting: "消去", quality: "音質", louder: "音量を上げる", quieter: "音量を下げる",
     write: "弾いた音を入力", octave_up: "1 オクターブ上げる", octave_down: "1 オクターブ下げる", follow: "再生位置を追う", beats: "1 小節の拍数", show_export: "音声を書き出す",
-    export_start: "WAV ファイルを作成", export_cancel: "書き出しを中止", export_save: "WAV ファイルを保存", show_help: "ヘルプ", close: "閉じる", replace: "保存せずに開く",
+    export: "書き出す", export_cancel: "書き出しを中止", show_help: "ヘルプ", close: "閉じる", replace: "保存せずに開く",
     keep: "曲に戻る", close_notice: "メッセージを閉じる", open_kept: "この曲を開く",
     save_kept: "この曲をファイルに保存", delete_kept: "この曲を削除", confirm_delete: "完全に削除", close_kept: "あとで", menu_project: "プロジェクト", menu_sound: "サウンド", menu_keyboard: "キーボードのピアノ", menu_more: "その他の操作",
     menu_track: "トラックの操作",
@@ -25,14 +28,13 @@ export const ja: Text = {
     songs_kind: "表示", songs_search: "検索", track_name: "トラック名", instrument: "楽器",
     grid: "グリッド", velocity: "強さ",
     setting: "設定項目", setting_value: "値", left: "時間方向のスクロール", top: "音程方向のスクロール",
-    new_bank: "楽器", export_rate: "サンプリング周波数", export_loops: "ループの回数", export_fade: "フェードアウト（秒）", progress: "書き出しの進み具合",
+    new_bank: "楽器", progress: "書き出しの進み具合",
   },
   options: {
-    quality: { classic: "本体", high: "高音質", ultra: "最高音質" },
+    quality: QUALITY,
     kind: { music: "音楽", effect: "効果音", all: "すべて" },
     grid: { "192": "4 拍", "96": "2 拍", "48": "1 拍", "24": "1/2", "16": "1/3", "12": "1/4", "8": "1/6", "6": "1/8", "4": "1/12", "3": "1/16", "1": "自由" },
     instrument: { wave: "録音された音", square: "矩形波", noise: "ノイズ", drums: "ドラム", split: "複数の音" },
-    rate: { "32768": "32,768 Hz（本体と同じ）", "48000": "48,000 Hz" },
   },
   notes: ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"],
   voices: "ボイス {count} / {limit}",
@@ -60,13 +62,23 @@ export const ja: Text = {
     lost_file: "開いたときと同じく、本体では {lost} 個の音符が鳴りません。",
     size: "サイズ：{bytes} バイト", truncated: "曲が長すぎるため、最後まで確認できません。", halted: "本体ではこの曲が止まります：1 つのステップに設定が多すぎます。", fits: "本体ですべての音符が鳴ります。" },
   export: {
-    title: "WAV に書き出し", rights: "ゲームの楽器で作った曲には、ゲームの音が含まれます。ファイルの利用はご自身の責任で行ってください。",
-    running: "ファイルを作成しています", percent: "{percent}%", done: "ファイルができました：{bytes} バイト", failed: "書き出しに失敗しました：{cause}",
+    title: "書き出し", rights: "ゲームの楽器で作った曲には、ゲームの音が含まれます。ファイルの利用はご自身の責任で行ってください。",
+    running: "ファイルを作成しています", percent: "{percent}%", done: "{name} ができました：{size}", failed: "書き出しに失敗しました：{cause}",
+    estimate: "推定サイズ：{size}、長さ：{time}", most: "サイズ：最大 {size}、長さ：最大 {time}",
+    refused: "{format} は {values} に対応していません。", changed: "{format} は {value} に対応していません。{name}：{chosen}",
+    family: "種類", format: "形式", preset: "品質",
+    families: { sound: "音声", score: "楽譜", console: "ニンテンドー DS" },
+    presets: { best: "最高", balanced: "標準", light: "軽量" },
+    options: {
+      sample_rate: { name: "サンプリング周波数", unit: "{value} Hz" }, channels: { name: "チャンネル", values: { "1": "モノラル", "2": "ステレオ" } }, quality: { name: "音質", values: QUALITY },
+      loops: { name: "ループの回数" }, fade_seconds: { name: "フェードアウト（秒）" }, per_track: { name: "トラックごとに 1 ファイル（ZIP）" },
+    },
   },
   replace: { title: "この曲を閉じますか", text: "「{title}」の変更はファイルに保存されていません。別の曲を開くと失われます。" },
   create: { title: "新しい曲", text: "ゲームの楽器を使うには ROM が必要です。", console: "本体の音源", bank: "{names} の楽器" },
   remove: { title: "この曲を削除しますか", text: "「{title}」はこのブラウザにだけ保存されています。削除すると元に戻せません。" },
   limits: "{name}：{low} から {high} まで、{step} 刻みで指定してください。",
+  range: "{name}：{low} から {high} までで指定してください。",
   kept: {
     ready: "「{title}」はこのブラウザに残っています。変更はファイルに保存されていません。",
     no_rom: "「{title}」は ROM の楽器を使っています。ROM を開くと元に戻せます。",

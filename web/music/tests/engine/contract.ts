@@ -14,12 +14,11 @@ type Shape = {
   readonly properties?: Readonly<Record<string, Shape>>;
   readonly required?: readonly string[];
 };
-type Contract = { readonly shapes: Readonly<Record<string, Shape>>; readonly methods: readonly { readonly name: string; readonly params: Shape; readonly result: Shape }[] };
+export type Contract = { readonly shapes: Readonly<Record<string, Shape>>; readonly methods: readonly { readonly name: string; readonly params: Shape; readonly result: Shape }[]; readonly exports: readonly object[] };
 type Fault = { readonly kind: "shape" | "range"; readonly message: string };
 
-const CONTRACT = music as unknown as Contract;
-const METHODS = new Map(CONTRACT.methods.map((method) => [method.name, method]));
-export const METHOD_NAMES: readonly string[] = [...METHODS.keys()];
+export const CONTRACT = music as unknown as Contract;
+export const METHOD_NAMES: readonly string[] = CONTRACT.methods.map(({ name }) => name);
 
 function typeOf(value: unknown): string {
   if (value === null) return "null";
@@ -27,10 +26,10 @@ function typeOf(value: unknown): string {
   return Number.isInteger(value) ? "integer" : typeof value;
 }
 
-function faultOfObject(value: Readonly<Record<string, unknown>>, { properties = {}, required = [] }: Shape, at: string): Fault | null {
+function faultOfObject(value: Readonly<Record<string, unknown>>, { properties, required = [] }: Shape, at: string): Fault | null {
   for (const name of required) if (!Object.hasOwn(value, name)) return { kind: "shape", message: `${at} has no ${name}` };
-  for (const [name, each] of Object.entries(value)) {
-    const shape = Object.hasOwn(properties, name) ? properties[name] : undefined;
+  for (const [name, each] of properties ? Object.entries(value) : []) {
+    const shape = properties && Object.hasOwn(properties, name) ? properties[name] : undefined;
     const fault = shape ? faultOf(each, shape, `${at}.${name}`) : { kind: "shape" as const, message: `${at} has an unknown ${name}` };
     if (fault) return fault;
   }
@@ -60,5 +59,6 @@ function faultOf(value: unknown, shape: Shape, at: string): Fault | null {
   return type === "object" ? faultOfObject(value as Record<string, unknown>, shape, at) : null;
 }
 
-export const faultOfParams = (method: string, params: unknown): Fault | null => faultOf(params, METHODS.get(method)?.params ?? {}, "params");
-export const faultOfResult = (method: string, result: unknown): Fault | null => faultOf(result, METHODS.get(method)?.result ?? {}, "result");
+const methodOf = ({ methods }: Contract, method: string) => methods.find(({ name }) => name === method);
+export const faultOfParams = (method: string, params: unknown, contract = CONTRACT): Fault | null => faultOf(params, methodOf(contract, method)?.params ?? {}, "params");
+export const faultOfResult = (method: string, result: unknown, contract = CONTRACT): Fault | null => faultOf(result, methodOf(contract, method)?.result ?? {}, "result");

@@ -97,7 +97,9 @@ export class ProjectStore {
     try {
       const request = this.factory().open(DATABASE, VERSION);
       request.addEventListener("upgradeneeded", () => {
-        for (const name of [PROJECTS, FILES]) request.result.createObjectStore(name);
+        const { result: database } = request;
+        for (const name of [...database.objectStoreNames]) database.deleteObjectStore(name);
+        for (const name of [PROJECTS, FILES]) database.createObjectStore(name);
       });
       const database = await settled(request);
       database.addEventListener("close", () => { this.database = null; });

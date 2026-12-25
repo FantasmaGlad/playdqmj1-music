@@ -1,3 +1,4 @@
+import { remember, remembered } from "../memory.ts";
 import type { View } from "../view/view.ts";
 import { find } from "./dom.ts";
 
@@ -5,22 +6,9 @@ const REMEMBERED = "playdqmj1-music.songs";
 const NARROW = "(max-width: 56rem)";
 const COVERED = ["tracks", "split", "editor"];
 
-function remembered(): boolean | null {
-  try {
-    const state = localStorage.getItem(REMEMBERED);
-    return state === null ? null : state === "open";
-  } catch (error) {
-    console.warn(error);
-    return null;
-  }
-}
-
-function remember(isOpen: boolean): void {
-  try {
-    localStorage.setItem(REMEMBERED, isOpen ? "open" : "closed");
-  } catch (error) {
-    console.warn(error);
-  }
+function wasOpen(): boolean | null {
+  const state = remembered(REMEMBERED);
+  return state === null ? null : state === "open";
 }
 
 export class Drawer {
@@ -37,9 +25,9 @@ export class Drawer {
     this.tab = find(root, "show-songs", HTMLElement);
     this.title = find(root, "songs-title", HTMLElement);
     this.narrow = matchMedia(NARROW);
-    this.isOpen = remembered() ?? !this.narrow.matches;
+    this.isOpen = wasOpen() ?? !this.narrow.matches;
     this.narrow.addEventListener("change", ({ matches }) => {
-      this.isOpen = !matches && (remembered() ?? true);
+      this.isOpen = !matches && (wasOpen() ?? true);
       set({ songs: this.isOpen });
     });
     const close = (): void => set({ songs: false });
@@ -59,7 +47,7 @@ export class Drawer {
 
   refresh({ songs }: View): void {
     const changes = songs !== this.isOpen;
-    if (changes) remember(songs);
+    if (changes) remember(REMEMBERED, songs ? "open" : "closed");
     this.isOpen = songs;
     this.show();
     if (changes && this.covers() && document.activeElement === this.tab) this.title.focus();

@@ -65,7 +65,7 @@ export async function bench(tab = new FakeBrowser().tab(), engine: Engine = new 
       autosave.after(method);
     },
   });
-  const recorded = { request: <T>(call: Call): Promise<T> => { calls.push(call); return api.request<T>(call); } };
+  const recorded = { request: <T>(call: Call): Promise<T> => { calls.push(call); return api.request<T>(call); }, on: api.on };
   const context: Context = { api: recorded, model, text: TEXTS.en, say: (text) => void said.push(text), gridSize: () => ({ width: 960, height: 420 }) };
   for (const call of newSong(context)) session.request(call);
   model.savedRevision = model.song?.revision ?? null;
