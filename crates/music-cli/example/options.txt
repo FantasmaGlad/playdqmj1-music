@@ -30,7 +30,7 @@ Options:
   --bitrate <one of 128, 160, 192, 224, 256, 320>  (mp3)
       Kilobits per second: more sounds better and takes more room. 320 when left out.
   --bitrate-mode <one of constant, variable>  (mp3)
-      constant spends the bitrate on each moment. variable spends more where the sound needs it and less elsewhere: its mean comes near the bitrate, up to about 245, and well under it for a simple sound or for one channel. constant when left out.
+      constant spends the bitrate on each moment. variable spends more where the sound needs it and less elsewhere: its mean comes near the bitrate, up to about 280 for the music of the game, and well under it for a simple sound or for one channel. constant when left out.
   --sample-rate <one of 44100, 48000>  (mp3)
       Samples per second. The format does not take the 32768 of the console. 48000 when left out.
   --package <one of sdat, zip>  (nds)

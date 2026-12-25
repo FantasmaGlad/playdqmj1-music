@@ -313,7 +313,7 @@
       "type": "string",
       "enum": ["constant", "variable"],
       "default": "constant",
-      "description": "constant spends the bitrate on each moment. variable spends more where the sound needs it and less elsewhere: its mean comes near the bitrate, up to about 245, and well under it for a simple sound or for one channel."
+      "description": "constant spends the bitrate on each moment. variable spends more where the sound needs it and less elsewhere: its mean comes near the bitrate, up to about 280 for the music of the game, and well under it for a simple sound or for one channel."
     },
     "Channels": {"type": "integer", "enum": [1, 2], "default": 2, "description": "2 for the left and the right, 1 for the mean of both."},
     "Quality": {"type": "string", "enum": ["classic", "high", "ultra"], "description": "Rendering: classic sounds as the console, high and ultra are cleaner. Left out, it is the one of the playback, ultra until transport.set changes it."},
