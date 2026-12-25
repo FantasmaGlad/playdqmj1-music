@@ -47,7 +47,7 @@ test("the reference gives the values and the default that the engine has for eac
     assert.equal(forms.length, EXPORTS.length);
     for (const [index, { options: { properties = {} } }] of EXPORTS.map(({ options, ...each }) => ({ ...each, options: followed(options) })).entries()) {
       const format = properties["format"]?.const;
-      const { options = {} } = await api.request<ExportStatus>({ method: "export.start", params: { format } });
+      const { options = {} } = await api.request<ExportStatus>({ method: "export.start", params: { format, ...("artist" in properties && { artist: "Someone" }) } });
       await api.request({ method: "export.cancel" });
       assert.deepEqual(Object.keys(options).sort(), Object.keys(properties).sort());
       for (const [field, value] of Object.entries(options)) {

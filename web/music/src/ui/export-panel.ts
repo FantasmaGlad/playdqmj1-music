@@ -67,9 +67,10 @@ export class ExportPanel {
     }));
   }
 
-  private estimateText({ bytes, exact, seconds }: ExportEstimate): string {
-    const { export: { estimate, most, turn } } = this.text;
+  private estimateText({ approximate, bytes, exact, seconds }: ExportEstimate): string {
+    const { export: { about, about_most, estimate, most, turn } } = this.text;
     const isOneTurn = ruleOf(this.model.exportFormat, "loops") === undefined && isLooped(this.model);
-    return fill(isOneTurn ? turn : exact ? estimate : most, { size: sizeText(this.text, bytes), time: timeText(seconds) });
+    const length = approximate ? (exact ? about : about_most) : exact ? estimate : most;
+    return fill(isOneTurn ? turn : length, { size: sizeText(this.text, bytes), time: timeText(seconds) });
   }
 }

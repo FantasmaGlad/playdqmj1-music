@@ -25,7 +25,12 @@ const LAYERS: [Layer; 7] = [
     ),
     (
         "crates/export",
-        &["playdqmj1-audio", "playdqmj1-core", "playdqmj1-song"],
+        &[
+            "flac-codec",
+            "playdqmj1-audio",
+            "playdqmj1-core",
+            "playdqmj1-song",
+        ],
     ),
     (
         "crates/music-cli",

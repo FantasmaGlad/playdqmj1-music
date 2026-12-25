@@ -47,9 +47,10 @@ fn another(rule: &Value, value: &Value) -> Value {
     if let Some(other) = list(&rule["enum"]).iter().find(|other| *other != value) {
         return other.clone();
     }
-    match value.as_bool() {
-        Some(value) => json!(!value),
-        None => rule["maximum"].clone(),
+    match (value.as_bool(), rule["maxLength"].as_u64()) {
+        (Some(value), _) => json!(!value),
+        (None, Some(most)) => json!("é".repeat(most as usize)),
+        (None, None) => rule["maximum"].clone(),
     }
 }
 
@@ -69,15 +70,19 @@ fn each_option_of_the_manual_has_its_default_and_is_followed() -> Result<(), Str
             assert_eq!(entry["options"]["required"], json!(["format"]));
             let value = |(name, rule): (&String, &Value)| {
                 let value = rule.get("default").or_else(|| rule.get("const"));
-                (name.clone(), value.cloned().unwrap_or(json!(heard)))
+                let played = || (name == "quality").then(|| json!(heard));
+                Some((name.clone(), value.cloned().or_else(played)?))
             };
-            let defaults: Map<String, Value> = rules.iter().map(value).collect();
+            let defaults: Map<String, Value> = rules.iter().filter_map(value).collect();
             let start = desk.call("export.start", &json!({"format": format}))?;
             assert_eq!(start["options"], json!(defaults));
             desk.call("export.cancel", &json!({}))?;
             for (name, rule) in rules.iter().filter(|(name, _)| *name != "format") {
                 let mut options = defaults.clone();
-                options.insert(name.clone(), another(rule, &defaults[name]));
+                options.insert(
+                    name.clone(),
+                    another(rule, defaults.get(name).unwrap_or(&Value::Null)),
+                );
                 let given = json!({"format": format, name: options[name]});
                 let start = desk.call("export.start", &given)?;
                 assert_eq!(start["options"], json!(options), "{given}");
@@ -115,6 +120,26 @@ fn a_refused_option_says_what_is_admitted() -> Result<(), String> {
             json!({"format": "wav", "quality": "loud"}),
             -32_000,
             r#"quality is "loud", not one of "classic", "high", "ultra""#,
+        ),
+        (
+            json!({"format": "flac", "artist": "a".repeat(65)}),
+            -32_000,
+            "artist is \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", not a line of at most 64 characters",
+        ),
+        (
+            json!({"format": "flac", "artist": "a\u{85}b"}),
+            -32_000,
+            "artist is \"a\u{85}b\", not a line of at most 64 characters",
+        ),
+        (
+            json!({"format": "flac", "artist": 7}),
+            -32_602,
+            "artist is 7, not a line of at most 64 characters",
+        ),
+        (
+            json!({"format": "wav", "artist": "a"}),
+            -32_602,
+            "wav takes no artist, only channels, fade_seconds, format, loops, per_track, quality, sample_rate",
         ),
         (
             json!({"format": "wav", "per_track": 1}),
@@ -294,15 +319,18 @@ fn an_estimate_is_the_size_of_the_file_or_the_most_that_it_takes() -> Result<(),
     for is_looped in [false, true] {
         let start = is_looped.then_some(0);
         desk.call("song.loop", &json!({"start": start, "steps": 48}))?;
-        for format in ["wav", "aiff"] {
+        for format in ["wav", "aiff", "flac"] {
             for per_track in [false, true] {
                 let options = json!({"format": format, "channels": 1, "per_track": per_track});
                 let told = desk.call("export.estimate", &options)?;
                 let file = finished(&mut desk, &options)?.len();
                 let most = told["bytes"].as_u64().unwrap_or_default() as usize;
                 assert_eq!(told["exact"], is_looped);
-                assert_eq!(most == file, is_looped, "{options}: {most} {file}");
-                assert!(most >= file);
+                assert_eq!(told["approximate"], format == "flac");
+                if format != "flac" {
+                    assert_eq!(most == file, is_looped, "{options}: {most} {file}");
+                    assert!(most >= file);
+                }
                 let seconds = told["seconds"].as_f64().unwrap_or_default();
                 let expected = if is_looped { 6.0 } else { 10.5 };
                 assert!((seconds - expected).abs() < 0.02, "{seconds}");
@@ -330,7 +358,7 @@ fn a_file_per_track_stays_under_4_gib() -> Result<(), String> {
         }
         let error = &answer["error"];
         assert_eq!(error["data"]["reason"], "too_large");
-        let message = "the file would hold 4492801748 bytes, not less than 4 GiB";
+        let message = "the file could hold 4492801748 bytes, not less than 4 GiB";
         assert_eq!(error["message"], message);
         assert_eq!(desk.reason("export.start", &per_track), "too_large");
         assert_eq!(status(&mut desk)?, idle());

@@ -10,7 +10,7 @@ const NOTE = {
 const NOTES = { type: "array", items: NOTE } as const;
 const EXPORT_CHOICE = {
   export_format: { type: "string", description: "A format that contract lists." },
-  export_options: { description: "An object with the options of export.start that the person chose for this format. A format given alone keeps those that it takes too." },
+  export_options: { description: "An object with the options of export.start that the person chose. A format given alone keeps those that it takes, and those of another format, which wait for it." },
 } as const;
 const VIEW = { type: "object", properties: { ...VIEW_RULES, ...EXPORT_CHOICE }, additionalProperties: false } as const;
 const ROM = {

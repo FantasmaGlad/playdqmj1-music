@@ -1,5 +1,6 @@
 playdqmj1-music export notes.json notes.wav
 playdqmj1-music export notes.json notes.aiff --sample-rate 44100 --channels 1
+playdqmj1-music export notes.json notes.flac --artist Someone
 playdqmj1-music export notes.json notes.zip --per-track --format wav
 playdqmj1-music export --rom game.nds --song 0 game.wav --quality classic
 playdqmj1-music export --rom game.nds --all --format wav songs

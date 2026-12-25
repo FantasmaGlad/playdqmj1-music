@@ -130,6 +130,7 @@ impl ConsoleSounds<'_> {
             seconds: seconds_of(once),
             bytes: bytes.len() as u64,
             exact: true,
+            approximate: false,
             losses: losses_of(&budget),
             truncated: budget.truncated,
         };

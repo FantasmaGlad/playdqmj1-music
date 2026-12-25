@@ -393,7 +393,7 @@ export class Studio {
       },
       "export.estimate": (): ExportEstimate => {
         if (this.steps() === 0) throw new Refusal("empty_song");
-        return { seconds: 25, bytes: 4_800_000, exact: this.song.tracks.some(({ loop_start }) => loop_start !== null), losses: [], truncated: false };
+        return { seconds: 25, bytes: 4_800_000, exact: this.song.tracks.some(({ loop_start }) => loop_start !== null), approximate: false, losses: [], truncated: false };
       },
       "export.status": () => this.exporting,
       "export.cancel": () => this.exports("idle"),

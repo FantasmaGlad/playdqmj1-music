@@ -92,9 +92,23 @@ test("another format keeps the choices that it takes, and tells the one that it 
   await write(made, "export_format", "aiff");
   assert.deepEqual([made.model.view.export_options, made.said], [{ sample_rate: 44_100, per_track: true, loops: 7 }, []]);
   await write(made, "export_family", "score");
-  assert.deepEqual([made.model.view.export_format, made.model.view.export_options], ["trial", { per_track: true }]);
+  assert.deepEqual([made.model.view.export_format, made.model.view.export_options], ["trial", { per_track: true, loops: 7 }]);
   assert.deepEqual(made.said, ["Trial does not take 44,100 Hz. Sample rate: 48,000 Hz."]);
   assert.equal(made.model.exportOptions["sample_rate"], 48_000);
+});
+
+test("the artist waits for a format that takes one, and is not sent before", async () => {
+  const made = await bench();
+  await write(made, "export_format", "flac");
+  await write(made, "option.artist", "作者 Zoé");
+  await write(made, "export_format", "wav");
+  assert.equal(Object.hasOwn(made.model.exportParams, "artist"), false);
+  await write(made, "option.loops", "3");
+  const kept = keptChoice(JSON.stringify(made.model.view), FORMATS);
+  assert.deepEqual(kept, { export_format: "wav", export_options: { artist: "作者 Zoé", loops: 3 } });
+  await write(made, "export_format", "flac");
+  assert.deepEqual([made.model.exportParams["artist"], made.said], ["作者 Zoé", []]);
+  for (const artist of ["x".repeat(65), "a\tb"]) await assert.rejects(write(made, "option.artist", artist), RequestError);
 });
 
 test("only the rendering comes from the playback, and an option left empty is not sent", async () => {
@@ -165,7 +179,7 @@ test("the button cancels the export that it started, and then nothing is downloa
 });
 
 test("an export that fails once its dialog is closed is told all the same", async () => {
-  for (const [dialog, said] of [["export", []], ["none", ["The export failed: The file would hold 4 GiB or more."]]] as const) {
+  for (const [dialog, said] of [["export", []], ["none", ["The export failed: The file could hold 4 GiB or more."]]] as const) {
     const made = await bench();
     await made.api.request({ method: "song.rename", params: { title: FAILING } });
     await made.api.request({ method: "view.set", params: { dialog } });

@@ -19,14 +19,19 @@ fn long_song(name: &str) -> Result<Desk, Fault> {
 #[cfg(target_os = "linux")]
 #[test]
 fn half_an_hour_of_sound_is_written_within_64_mib() -> Result<(), Fault> {
-    const LIMITED: &str = "ulimit -v 65536 && exec \"$0\" export long.json long.wav";
+    const LIMITED: &str = "ulimit -v 65536 && exec \"$0\" export long.json $1";
     let desk = long_song("memory")?;
-    let mut limited = std::process::Command::new("sh");
-    limited.args(["-c", LIMITED, env!("CARGO_BIN_EXE_playdqmj1-music")]);
-    let output = limited.current_dir(&desk.folder).output()?;
-    assert!(output.status.success(), "{output:?}");
-    let len = fs::metadata(desk.path("long.wav"))?.len();
-    assert!(len > 1_780 * 48_000 * 4, "{len}");
+    for (file, least) in [
+        ("long.wav", 1_780 * 48_000 * 4),
+        ("long.flac", 1_780 * 48_000 / 4_096 * 10),
+    ] {
+        let mut limited = std::process::Command::new("sh");
+        limited.args(["-c", LIMITED, env!("CARGO_BIN_EXE_playdqmj1-music"), file]);
+        let output = limited.current_dir(&desk.folder).output()?;
+        assert!(output.status.success(), "{output:?}");
+        let len = fs::metadata(desk.path(file))?.len();
+        assert!(len > least, "{file} {len}");
+    }
     Ok(())
 }
 

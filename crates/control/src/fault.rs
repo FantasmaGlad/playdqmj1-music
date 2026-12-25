@@ -165,9 +165,10 @@ impl From<ExportError> for Fault {
             ExportError::TooLong => Reason::OutOfRange,
             ExportError::TooLarge(_) => Reason::TooLarge,
             ExportError::NoRoom(_) => Reason::NoRoom,
-            ExportError::Unplayable | ExportError::Halted | ExportError::Compile(_) => {
-                Reason::Unsupported
-            }
+            ExportError::Unplayable
+            | ExportError::Unencodable
+            | ExportError::Halted
+            | ExportError::Compile(_) => Reason::Unsupported,
         };
         Self::new(reason, err.to_string())
     }

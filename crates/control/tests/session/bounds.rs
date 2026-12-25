@@ -85,6 +85,7 @@ impl Workshop {
                     "loops": 1, "fade_seconds": 1, "per_track": true}),
             ),
             ("export.start", json!({"format": "aiff"})),
+            ("export.start", json!({"format": "flac", "artist": "a"})),
             ("export.estimate", json!({"format": "wav", "loops": 3})),
             (
                 "export.estimate",

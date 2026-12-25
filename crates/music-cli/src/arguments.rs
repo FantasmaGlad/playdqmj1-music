@@ -79,7 +79,10 @@ fn rules(exports: &Value) -> impl Iterator<Item = (&String, &Value)> {
     })
 }
 
-fn read_value(text: &str) -> Value {
+fn read_value(text: &str, rule: &Value) -> Value {
+    if rule["type"] == "string" {
+        return text.into();
+    }
     serde_json::from_str::<Number>(text).map_or_else(|_| text.into(), Value::Number)
 }
 
@@ -172,8 +175,8 @@ impl Given {
             }
             _ => {
                 let known = rules(exports).find(|(field, _)| option_name(field) == name);
-                let (field, _) = known.ok_or_else(|| unknown(name, exports))?;
-                let value = read_value(&text(value()?)?);
+                let (field, rule) = known.ok_or_else(|| unknown(name, exports))?;
+                let value = read_value(&text(value()?)?, rule);
                 self.options.insert(field.clone(), value);
             }
         }

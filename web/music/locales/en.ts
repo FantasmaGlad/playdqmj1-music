@@ -68,6 +68,7 @@ export const en: Text = {
     title: "Export", rights: "A song made with the instruments of the game holds sounds of the game. How you use the file is your responsibility.",
     running: "Making the file", percent: "{percent}%", done: "{name} is ready: {size}.", failed: "The export failed: {cause}",
     estimate: "Estimated size: {size}. Length: {time}.", most: "Size: {size} at most. Length: {time} at most.",
+    about: "Size: about {size}. Length: {time}.", about_most: "Size: about {size}. Length: {time} at most.",
     turn: "Estimated size: {size}. Length of one turn: {time}, then the song loops.",
     lossy: "Export is possible, but the file would not play every note.", truncated: "Only the start of the song was checked: notes may stay silent further on.",
     refused: "{format} does not take {values}.", changed: "{format} does not take {value}. {name}: {chosen}.",
@@ -77,6 +78,7 @@ export const en: Text = {
     options: {
       sample_rate: { name: "Sample rate", unit: "{value} Hz" }, channels: { name: "Channels", values: { "1": "Mono", "2": "Stereo" } }, quality: { name: "Rendering", values: QUALITY },
       loops: { name: "Times through the loop" }, fade_seconds: { name: "Fade out, in seconds" }, per_track: { name: "One file per track, in a ZIP file" },
+      artist: { name: "Artist (optional)" },
       package: { name: "File", values: { sdat: "SDAT archive", zip: "ZIP of SSEQ, SBNK and SWAR" } },
     },
     losses: {
@@ -102,11 +104,10 @@ export const en: Text = {
   engine_failed: "The page could not start: {cause}",
   errors: {
     no_rom: "Open the ROM first.", unknown_song: "This song does not exist.", unknown_track: "This track does not exist.", unknown_event: "This note or value does not exist.",
-    out_of_range: "This value is out of range.", too_large: "The file would hold 4 GiB or more.", no_room: "The song is too heavy for the game, which would fall silent: its notes and settings, its bank and its waves take more than the memory of a music. Remove notes or settings, or export it as sound.", empty_song: "The song has no length.", silent: "Every track is muted.", invalid_file: "This file cannot be read.", other_version: "This project was saved by another version of this page, which cannot open it.", busy: "Another task is running.", unsupported: "The console cannot do this.", in_use: "This song is open in another tab.", other: "This did not work: {cause}",
-  },
+    out_of_range: "This value is out of range.", too_large: "The file could hold 4 GiB or more.", no_room: "The song is too heavy for the game, which would fall silent: its notes and settings, its bank and its waves take more than the memory of a music. Remove notes or settings, or export it as sound.", empty_song: "The song has no length.", silent: "Every track is muted.", invalid_file: "This file cannot be read.", other_version: "This project was saved by another version of this page, which cannot open it.", busy: "Another task is running.", unsupported: "The console cannot do this.", in_use: "This song is open in another tab.", other: "This did not work: {cause}",  },
   cursor: { empty: "{key}, bar {bar}, beat {beat}", note: "{key}, bar {bar}, beat {beat}: note", selected: "Notes selected: {count}" },
   exported: "Formats of an export: {formats}.",
-  coming: "Not supported: MIDI files and keyboards, touch screens, FLAC, Opus and MP3.",
+  coming: "Not supported: MIDI files and keyboards, touch screens, Opus and MP3.",
   icons: "Icons: Phosphor 2.1.1, MIT license",
   licenses: "Licenses of the sound engine and its libraries",
   keys: { PageUp: "Page Up", PageDown: "Page Down" },

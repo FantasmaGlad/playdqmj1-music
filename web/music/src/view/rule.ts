@@ -14,7 +14,7 @@ export const outOfRange = (name: string): RequestError => new RequestError(-3260
 export function accepts(rule: Rule, value: unknown): boolean {
   if (rule.type === "boolean") return typeof value === "boolean";
   if ("enum" in rule) return (rule.enum as readonly unknown[]).includes(value);
-  if (rule.type === "string") return typeof value === "string" && value.length <= rule.maxLength;
+  if (rule.type === "string") return typeof value === "string" && value.length <= rule.maxLength && !/\p{Cc}/u.test(value);
   if (rule.type === "array") return Array.isArray(value) && value.length <= rule.maxItems && value.every(Number.isSafeInteger);
   if (typeof rule.type !== "string") return value === null || (Number.isSafeInteger(value) && (value as number) >= rule.minimum);
   const { type, minimum, maximum } = rule as { type: string; minimum: number; maximum: number };

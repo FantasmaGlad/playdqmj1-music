@@ -1,19 +1,21 @@
 use playdqmj1_audio::AudioQuality;
 use playdqmj1_music_export::{
-    Channels, Container, Estimate, ExportError, FileExport, Piece, SoundOptions, estimate,
+    Channels, Container, Estimate, ExportError, FileExport, Piece, SoundFormat, SoundOptions,
+    estimate,
 };
 use playdqmj1_song::song::Bank;
 use playdqmj1_song::{Instruments, Player, Song, open};
 
 pub const fn options(sample_rate: u32, loops: u32, fade_seconds: f64) -> SoundOptions {
     SoundOptions {
-        container: Container::Wav,
+        format: SoundFormat::Pcm(Container::Wav),
         sample_rate,
         channels: Channels::Stereo,
         quality: AudioQuality::Classic,
         loops,
         fade_seconds,
         per_track: false,
+        artist: String::new(),
     }
 }
 

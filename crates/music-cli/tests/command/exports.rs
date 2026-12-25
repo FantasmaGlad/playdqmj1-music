@@ -51,6 +51,7 @@ fn another(rule: &Value) -> Value {
     let mut others = values.filter(|value| **value != rule["default"]);
     match (others.next(), &rule["default"]) {
         (Some(other), _) => other.clone(),
+        _ if rule["maxLength"].is_u64() => json!("1"),
         (None, Value::Bool(value)) => json!(!value),
         _ => rule["minimum"].clone(),
     }
@@ -107,7 +108,7 @@ fn each_option_of_the_manual_has_its_own_and_is_followed() -> Result<(), Fault> 
 #[test]
 fn a_wrong_option_is_refused_before_a_file_is_read() -> Result<(), Fault> {
     let desk = Desk::new("refused")?;
-    let known = "--all, --channels, --fade-seconds, --force, --format, --help, --loops, --package, --per-track, --quality, --rom, --sample-rate, --song";
+    let known = "--all, --artist, --channels, --fade-seconds, --force, --format, --help, --loops, --package, --per-track, --quality, --rom, --sample-rate, --song";
     for (line, cause) in [
         (
             "export absent.json a.wav --loops 0",
@@ -125,11 +126,11 @@ fn a_wrong_option_is_refused_before_a_file_is_read() -> Result<(), Fault> {
         ("export absent.json a.wav --loops", "--loops needs a value"),
         (
             "export absent.json a.mp3",
-            "--format names the format: wav, aiff, nds",
+            "--format names the format: wav, aiff, flac, nds",
         ),
         (
             "export absent.json a",
-            "--format names the format: wav, aiff, nds",
+            "--format names the format: wav, aiff, flac, nds",
         ),
         (
             "export absent.json a.wav --format mp3",
@@ -216,9 +217,12 @@ fn a_refusal_names_what_is_wrong_and_what_is_near() -> Result<(), Fault> {
         ),
         (
             "export a.json a.wav --format WAV",
-            "there is no export to WAV, only wav, aiff, nds, did you mean wav?",
+            "there is no export to WAV, only wav, aiff, flac, nds, did you mean wav?",
         ),
-        ("export a.json a.aif", "wav, aiff, nds, did you mean aiff?"),
+        (
+            "export a.json a.aif",
+            "wav, aiff, flac, nds, did you mean aiff?",
+        ),
         (
             "export a.json a.wav --loops 2 --loops=3",
             "--loops is given twice",

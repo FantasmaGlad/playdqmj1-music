@@ -2,7 +2,7 @@ use playdqmj1_audio::AudioQuality;
 use playdqmj1_song::live::{VoiceNames, prepare};
 use playdqmj1_song::{Instruments, Song};
 
-use crate::container::Container;
+use crate::encoder::{Encoder, SoundFormat};
 use crate::error::ExportError;
 use crate::length::Length;
 use crate::name::track_name;
@@ -18,15 +18,16 @@ pub enum Piece {
     Rewrite { at: u64, bytes: Vec<u8> },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SoundOptions {
-    pub container: Container,
+    pub format: SoundFormat,
     pub sample_rate: u32,
     pub channels: Channels,
     pub quality: AudioQuality,
     pub loops: u32,
     pub fade_seconds: f64,
     pub per_track: bool,
+    pub artist: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +58,7 @@ pub struct Estimate {
     pub seconds: f64,
     pub bytes: u64,
     pub exact: bool,
+    pub approximate: bool,
     pub losses: Vec<Loss>,
     pub truncated: bool,
 }
@@ -64,6 +66,7 @@ pub struct Estimate {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Stem {
     track: u32,
+    title: String,
     file: String,
 }
 
@@ -71,6 +74,7 @@ fn stems_of(song: &Song, extension: &str) -> Vec<Stem> {
     let heard = (1..).zip(&song.tracks).filter(|(_, t)| song.is_heard(t));
     let stems = heard.map(|(number, track)| Stem {
         track: track.id,
+        title: track.head.name.clone(),
         file: format!("{}.{extension}", track_name(number, &track.head.name)),
     });
     stems.collect()
@@ -88,22 +92,24 @@ impl Plan {
         let rate = options.sample_rate;
         let length = Length::of(song, options.loops, options.fade_seconds, rate)?;
         let channels = options.channels.count();
-        let mut bytes = options.container.len(channels, length.frames);
+        let (mut bytes, mut most) = options.format.lens(channels, length.frames);
         let mut stems = Vec::new();
         if options.per_track {
             stems = stems_of(song, extension);
             if stems.is_empty() {
                 return Err(ExportError::Silent);
             }
-            bytes = Zip::len_of(stems.iter().map(|stem| stem.file.as_str()), bytes);
+            let zipped = |len| Zip::len_of(stems.iter().map(|stem| stem.file.as_str()), len);
+            (bytes, most) = (zipped(bytes), zipped(most));
         }
-        if bytes > LARGEST_FILE {
-            return Err(ExportError::TooLarge(bytes));
+        if most > LARGEST_FILE {
+            return Err(ExportError::TooLarge(most));
         }
         let estimate = Estimate {
             seconds: length.frames as f64 / f64::from(rate),
             bytes,
             exact: length.silent_after.is_none(),
+            approximate: bytes != most,
             losses: Vec::new(),
             truncated: false,
         };
@@ -208,6 +214,8 @@ struct SoundExport {
     stems: Vec<Stem>,
     zip: Zip,
     renderer: Renderer,
+    encoder: Encoder,
+    head: Vec<u8>,
     stage: Stage,
     part: usize,
     turns: usize,
@@ -254,14 +262,18 @@ impl SoundExport {
             Some(stem) => renderer(&alone(song, stem.track), instruments, options, length)?,
             None => renderer(song, instruments, options, length)?,
         };
+        let title = first.map_or(&song.title, |stem| &stem.title);
+        let (encoder, head) = Encoder::new(options, title, length.frames)?;
         Ok(Self {
             song: song.clone(),
             instruments: instruments.clone(),
-            options: *options,
+            options: options.clone(),
             length,
             stems,
             zip: Zip::default(),
             renderer,
+            encoder,
+            head,
             stage: if is_measured {
                 Stage::Measure
             } else {
@@ -301,12 +313,7 @@ impl SoundExport {
                 Some(self.open())
             }
             Stage::Sound => {
-                let frames = self.renderer.fill(&mut self.block);
-                if self.renderer.is_over() {
-                    self.stage = Stage::Close;
-                }
-                let samples = &self.block[..frames * self.options.channels.count()];
-                let bytes = self.options.container.encode(samples);
+                let bytes = self.sound()?;
                 self.zip.add(&bytes);
                 Some(Piece::Append(bytes))
             }
@@ -327,37 +334,34 @@ impl SoundExport {
         Ok(piece)
     }
 
-    fn header(&self, frames: usize) -> Vec<u8> {
-        let channels = self.options.channels.count();
-        let rate = self.options.sample_rate;
-        self.options.container.header(rate, channels, frames)
-    }
-
     fn open(&mut self) -> Piece {
-        let header = self.header(self.length.frames);
-        let Some(stem) = self.stems.get(self.part) else {
-            return Piece::Append(header);
-        };
-        let channels = self.options.channels.count();
-        let len = self.options.container.len(channels, self.length.frames);
-        let mut bytes = self.zip.open(&stem.file, len, self.bytes);
-        self.zip.add(&header);
-        bytes.extend(header);
+        let stem = self.stems.get(self.part);
+        let mut bytes = stem.map_or_default(|stem| self.zip.open(&stem.file, self.bytes));
+        bytes.extend(&self.head);
         Piece::Append(bytes)
     }
 
+    fn sound(&mut self) -> Result<Vec<u8>, ExportError> {
+        let frames = self.renderer.fill(&mut self.block);
+        let samples = &self.block[..frames * self.options.channels.count()];
+        let mut bytes = self.encoder.encode(samples)?;
+        if self.renderer.is_over() {
+            self.stage = Stage::Close;
+            let end = self.encoder.finish(self.renderer.frames())?;
+            bytes.extend(end.sound);
+            self.head = end.head;
+        }
+        Ok(bytes)
+    }
+
     fn close(&mut self) -> Result<Option<Piece>, ExportError> {
+        let head = std::mem::take(&mut self.head);
         if !self.stems.is_empty() {
             self.start_stem()?;
-            return Ok(self.zip.close());
+            return Ok(self.zip.close(&head));
         }
         self.stage = Stage::Done;
-        let frames = self.renderer.frames();
-        let is_shorter = frames != self.length.frames;
-        Ok(is_shorter.then(|| Piece::Rewrite {
-            at: 0,
-            bytes: self.header(frames),
-        }))
+        Ok(Some(Piece::Rewrite { at: 0, bytes: head }))
     }
 
     fn start_stem(&mut self) -> Result<(), ExportError> {
@@ -367,6 +371,7 @@ impl SoundExport {
         };
         let song = alone(&self.song, stem.track);
         self.renderer = renderer(&song, &self.instruments, &self.options, self.length)?;
+        (self.encoder, self.head) = Encoder::new(&self.options, &stem.title, self.length.frames)?;
         self.stage = Stage::Open;
         Ok(())
     }

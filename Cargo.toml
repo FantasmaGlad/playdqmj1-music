@@ -16,6 +16,7 @@ license = "MIT"
 repository = "https://github.com/FantasmaGlad/playdqmj1-music"
 
 [workspace.dependencies]
+flac-codec = "1.3.3"
 playdqmj1-audio = { version = "0.1.0", git = "https://github.com/FantasmaGlad/playdqmj1-client", rev = "d7f6140115b7346a6070b1cb689a259b9096b721" }
 playdqmj1-core = { version = "0.1.0", git = "https://github.com/FantasmaGlad/playdqmj1-core", rev = "2fb574842d1e362365e88b9cb253820372a8d90a" }
 serde = { version = "1.0.230", features = ["derive"] }
@@ -49,6 +50,9 @@ panic = "abort"
 [profile.web]
 inherits = "release"
 opt-level = "z"
+
+[profile.web.package.flac-codec]
+opt-level = 3
 
 [profile.web.package.playdqmj1-audio]
 opt-level = 3

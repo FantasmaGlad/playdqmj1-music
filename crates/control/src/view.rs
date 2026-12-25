@@ -277,6 +277,7 @@ pub struct EstimateView {
     pub seconds: f64,
     pub bytes: u64,
     pub exact: bool,
+    pub approximate: bool,
     pub losses: Vec<LossView>,
     pub truncated: bool,
 }
