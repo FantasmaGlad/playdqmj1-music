@@ -10,8 +10,8 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-playdqmj1-music-control = { version = "0.1.0", path = "../control" }
-playdqmj1-song = { version = "0.1.0", path = "../song" }
+playdqmj1-music-control = { version = "0.2.0", path = "../control" }
+playdqmj1-song = { version = "0.2.0", path = "../song" }
 wasm-bindgen.workspace = true
 
 [lints]

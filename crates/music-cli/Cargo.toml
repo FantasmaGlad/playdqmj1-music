@@ -11,8 +11,8 @@ name = "playdqmj1-music"
 path = "src/main.rs"
 
 [dependencies]
-playdqmj1-music-control = { version = "0.1.0", path = "../control" }
-playdqmj1-music-mp3 = { version = "0.1.0", path = "../mp3" }
+playdqmj1-music-control = { version = "0.2.0", path = "../control" }
+playdqmj1-music-mp3 = { version = "0.2.0", path = "../mp3" }
 serde_json.workspace = true
 
 [lints]
