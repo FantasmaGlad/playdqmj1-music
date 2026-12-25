@@ -1,3 +1,7 @@
+Works: opens the music of your ROM, edits it, writes new songs; exports WAV, AIFF, FLAC, MP3 and Nintendo DS files, in the page and from a [command](https://music.dqmj1.wiki/cli/) to build from the source.<br>
+Not yet: MIDI files and keyboards, touch screens, sounds of your own. No Nintendo DS file was tried on a real console.<br>
+Planned: MIDI, SoundFont, Opus, Ogg Vorbis, an installer for each system.
+
 ## Files
 
 | File | Content |

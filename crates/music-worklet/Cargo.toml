@@ -11,7 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 playdqmj1-audio.workspace = true
-playdqmj1-song = { version = "0.1.0", path = "../song" }
+playdqmj1-song = { version = "0.2.0", path = "../song" }
 wasm-bindgen.workspace = true
 
 [lints]

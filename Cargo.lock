@@ -180,7 +180,7 @@ source = "git+https://github.com/FantasmaGlad/playdqmj1-core?rev=2fb574842d1e362
 
 [[package]]
 name = "playdqmj1-music-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "playdqmj1-music-control",
  "playdqmj1-music-mp3",
@@ -189,7 +189,7 @@ dependencies = [
 
 [[package]]
 name = "playdqmj1-music-control"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "playdqmj1-audio",
  "playdqmj1-core",
@@ -202,7 +202,7 @@ dependencies = [
 
 [[package]]
 name = "playdqmj1-music-export"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flac-codec",
  "playdqmj1-audio",
@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "playdqmj1-music-mp3"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cc",
  "mp3lame-encoder",
@@ -221,7 +221,7 @@ dependencies = [
 
 [[package]]
 name = "playdqmj1-music-wasm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "playdqmj1-music-control",
  "playdqmj1-song",
@@ -230,7 +230,7 @@ dependencies = [
 
 [[package]]
 name = "playdqmj1-music-worklet"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "playdqmj1-audio",
  "playdqmj1-song",
@@ -272,7 +272,7 @@ dependencies = [
 
 [[package]]
 name = "playdqmj1-song"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "playdqmj1-audio",
  "playdqmj1-core",

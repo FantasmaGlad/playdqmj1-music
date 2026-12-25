@@ -9,13 +9,13 @@ publish = false
 [dependencies]
 playdqmj1-audio.workspace = true
 playdqmj1-core.workspace = true
-playdqmj1-music-export = { version = "0.1.0", path = "../export" }
-playdqmj1-song = { version = "0.1.0", path = "../song" }
+playdqmj1-music-export = { version = "0.2.0", path = "../export" }
+playdqmj1-song = { version = "0.2.0", path = "../song" }
 serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-playdqmj1-music-worklet = { version = "0.1.0", path = "../music-worklet" }
+playdqmj1-music-worklet = { version = "0.2.0", path = "../music-worklet" }
 
 [lints]
 workspace = true
