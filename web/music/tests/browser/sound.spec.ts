@@ -115,3 +115,27 @@ test("an export is named after the song that it holds, and leaves with it", asyn
   await next("Last");
   expect([await exportState(studio), await exported()]).toEqual(["idle", { name: "", bytes: 0 }]);
 });
+
+test("an export is announced when it starts and when it ends, not at each percent", async ({ studio }) => {
+  await studio.open();
+  await addNote(studio);
+  await makeLong(studio);
+  await studio.request("view.set", { dialog: "export" });
+  await studio.page.evaluate(() => {
+    const announced: string[] = [];
+    Object.assign(window, { announced });
+    const dialog = document.querySelector("#export-dialog");
+    if (!dialog) throw new Error("no dialog");
+    new MutationObserver((changes) => {
+      for (const { target } of changes) {
+        const live = target instanceof Element ? target.closest("output, [role=status], [role=alert], [aria-live]") : null;
+        if (live && live.getAttribute("aria-live") !== "off" && live.textContent) announced.push(live.textContent);
+      }
+    }).observe(dialog, { childList: true, subtree: true });
+  });
+  await studio.page.locator("#export-start").click();
+  await expect(studio.page.locator("#export-percent")).toHaveText(/^[1-9]\d?%$/);
+  await expect(studio.page.locator("#export-state")).toHaveText(/^The file is ready/, { timeout: 20_000 });
+  await expect(studio.page.locator("#export-percent")).toHaveText("");
+  expect(await studio.page.evaluate("window.announced")).toEqual(["Making the file", expect.stringMatching(/^The file is ready/)]);
+});

@@ -61,7 +61,7 @@ export const ja: Text = {
     size: "サイズ：{bytes} バイト", truncated: "曲が長すぎるため、最後まで確認できません。", halted: "本体ではこの曲が止まります：1 つのステップに設定が多すぎます。", fits: "本体ですべての音符が鳴ります。" },
   export: {
     title: "WAV に書き出し", rights: "ゲームの楽器で作った曲には、ゲームの音が含まれます。ファイルの利用はご自身の責任で行ってください。",
-    running: "ファイルを作成しています：{percent}%", done: "ファイルができました：{bytes} バイト", failed: "書き出しに失敗しました：{cause}",
+    running: "ファイルを作成しています", percent: "{percent}%", done: "ファイルができました：{bytes} バイト", failed: "書き出しに失敗しました：{cause}",
   },
   replace: { title: "この曲を閉じますか", text: "「{title}」の変更はファイルに保存されていません。別の曲を開くと失われます。" },
   create: { title: "新しい曲", text: "ゲームの楽器を使うには ROM が必要です。", console: "本体の音源", bank: "{names} の楽器" },

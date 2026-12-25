@@ -64,7 +64,7 @@ export const en: Text = {
     size: "Size: {bytes} bytes", truncated: "The song is too long to be checked to its end.", halted: "The console stops this song: too many settings share one step.", fits: "The console plays every note." },
   export: {
     title: "Export to WAV", rights: "A song made with the instruments of the game holds sounds of the game. How you use the file is your responsibility.",
-    running: "Making the file: {percent}%", done: "The file is ready: {bytes} bytes.", failed: "The export failed: {cause}",
+    running: "Making the file", percent: "{percent}%", done: "The file is ready: {bytes} bytes.", failed: "The export failed: {cause}",
   },
   replace: { title: "Leave this song?", text: "The changes to “{title}” are not saved in a file. Opening another song loses them." },
   create: { title: "New song", text: "The instruments of the game need the ROM.", console: "Generators of the console", bank: "Those of {names}" },

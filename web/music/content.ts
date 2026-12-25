@@ -225,7 +225,7 @@ ${labelled(text, "export_loops", input(text, "export_loops", 'type="number" min=
 ${labelled(text, "export_fade", input(text, "export_fade", 'type="number" min="0" max="30" step="0.5"', "boxed"))}
 <p>${escape(text.export.rights)}</p>
 <progress id="export-progress" max="1" value="0" aria-label="${escape(text.fields.progress)}"></progress>
-<output id="export-state"></output>`;
+<p><output id="export-state"></output> <output id="export-percent" aria-live="off"></output></p>`;
 }
 
 function dialogs(text: Text, shortcuts: readonly (readonly [string, string])[]): string {

@@ -65,7 +65,7 @@ export const fr: Text = {
     size: "Taille : {bytes} octets", truncated: "Le morceau est trop long pour être vérifié jusqu’au bout.", halted: "La console arrête ce morceau : trop de réglages partagent le même pas.", fits: "La console joue toutes les notes." },
   export: {
     title: "Exporter en WAV", rights: "Un morceau fait avec les instruments du jeu contient des sons du jeu. L’usage du fichier relève de votre responsabilité.",
-    running: "Création du fichier : {percent} %", done: "Le fichier est prêt : {bytes} octets.", failed: "L’export a échoué : {cause}",
+    running: "Création du fichier", percent: "{percent} %", done: "Le fichier est prêt : {bytes} octets.", failed: "L’export a échoué : {cause}",
   },
   replace: { title: "Quitter ce morceau ?", text: "Les changements de « {title} » ne sont pas enregistrés dans un fichier. Ouvrir un autre morceau les perd." },
   create: { title: "Nouveau morceau", text: "Les instruments du jeu demandent la ROM.", console: "Générateurs de la console", bank: "Ceux de {names}" },

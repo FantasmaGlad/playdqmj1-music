@@ -30,7 +30,7 @@ export type Text = {
   song_stopped: string;
   song: { untitled: string; track: string; details: string; loops: string; none: string; past_end: string };
   budget: { voices: string; lost_new: string; lost_game: string; lost_file: string; size: string; truncated: string; halted: string; fits: string };
-  export: { title: string; rights: string; running: string; done: string; failed: string };
+  export: { title: string; rights: string; running: string; percent: string; done: string; failed: string };
   replace: { title: string; text: string };
   create: { title: string; text: string; console: string; bank: string };
   remove: { title: string; text: string };
