@@ -84,6 +84,7 @@ export class Workshop {
   private readonly frame = new Frame((run) => requestAnimationFrame(run));
   private readonly session: Session;
   private readonly model: Model;
+  private readonly files: Files;
   private readonly roms: RomLoader;
   private readonly autosave: Autosave;
   private readonly stage: Stage;
@@ -103,7 +104,7 @@ export class Workshop {
     this.session = new Session(engine, (message) => audio.send(message));
     this.model = new Model(this.session, this.frame);
     const inputs = { rom: find(root, "rom-input", HTMLInputElement), project: find(root, "project-input", HTMLInputElement) };
-    const files = new Files(this.session, this.model, browserFiles(document, inputs));
+    this.files = new Files(this.session, this.model, browserFiles(document, inputs));
     this.roms = new RomLoader(this.session, new RomClient(assets.romWorkerUrl), this.romEvents());
     this.autosave = new Autosave(this.session, this.model, {
       store: new ProjectStore(() => indexedDB),
@@ -114,7 +115,7 @@ export class Workshop {
       open: (project) => this.openKept(project),
       askToLast: () => askToLast(navigator.storage),
     });
-    this.api = pageApi(this.session, pageMethods({ model: this.model, session: this.session, files, roms: this.roms, projects: this.autosave }), {
+    this.api = pageApi(this.session, pageMethods({ model: this.model, session: this.session, files: this.files, roms: this.roms, projects: this.autosave }), {
       before: (method) => {
         this.autosave.before(method);
         if (method === "transport.play") audio.check();
@@ -122,7 +123,7 @@ export class Workshop {
       },
       after: (method) => {
         this.requested(method);
-        if (method === "export.start") files.forgetExport();
+        if (method === "export.start") this.files.exportStarted();
         this.autosave.after(method);
       },
     }, opened);
@@ -203,6 +204,8 @@ export class Workshop {
   private requested(method: string): void {
     const from = OPENINGS[method];
     if (from === undefined) return;
+    if (this.model.exported.state !== "idle") this.session.request({ method: "export.cancel" });
+    this.files.forgetExport();
     this.model.opened(from);
     this.model.savedRevision = this.model.song?.revision ?? null;
     this.say("");
