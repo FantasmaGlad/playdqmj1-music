@@ -6,15 +6,17 @@ No data, text, image or sound of the game enters this repository, apart from the
 
 ## Checks
 
-They need [rustup](https://rustup.rs), `cargo-deny`, Node.js 24, pnpm, and Linux x86_64 with `curl` and binutils:
+They need [rustup](https://rustup.rs), `cargo-deny`, `clang`, Node.js 24, pnpm, and Linux x86_64 with `curl` and binutils:
 
 ```bash
 cargo fmt --all --check
 cargo fmt --manifest-path fuzz/Cargo.toml --check
 cargo clippy --workspace --exclude playdqmj1-music-wasm \
   --all-targets --locked -- -D warnings
-cargo clippy -p playdqmj1-music-wasm -p playdqmj1-music-worklet \
-  --target wasm32-unknown-unknown --locked -- -D warnings
+CFLAGS_wasm32_unknown_unknown="-I$PWD/crates/mp3/libc/include" \
+  cargo clippy -p playdqmj1-music-wasm -p playdqmj1-music-worklet \
+  -p playdqmj1-music-mp3 --target wasm32-unknown-unknown \
+  --locked -- -D warnings
 cargo test --workspace --exclude playdqmj1-music-wasm --locked
 cargo deny check
 cargo deny --manifest-path fuzz/Cargo.toml check

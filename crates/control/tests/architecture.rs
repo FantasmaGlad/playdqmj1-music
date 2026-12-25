@@ -10,7 +10,7 @@ const TABLES: [(&str, &str); 3] = [
     ("build-dependencies", "build:"),
 ];
 
-const LAYERS: [Layer; 7] = [
+const LAYERS: [Layer; 8] = [
     (
         "crates/control",
         &[
@@ -31,6 +31,10 @@ const LAYERS: [Layer; 7] = [
             "playdqmj1-core",
             "playdqmj1-song",
         ],
+    ),
+    (
+        "crates/mp3",
+        &["build:cc", "mp3lame-encoder", "wasm-bindgen"],
     ),
     (
         "crates/music-cli",
