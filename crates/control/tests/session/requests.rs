@@ -104,7 +104,7 @@ fn a_refusal_names_its_reason_and_changes_nothing() -> Result<(), String> {
         ),
         (
             "export.start",
-            json!({"format": "wav", "sample_rate": 44_100, "loops": 1, "fade_seconds": 0}),
+            json!({"format": "wav", "sample_rate": 22_050, "loops": 1, "fade_seconds": 0}),
             Reason::OutOfRange,
         ),
     ] {

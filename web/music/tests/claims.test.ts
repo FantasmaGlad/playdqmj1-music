@@ -55,7 +55,7 @@ test("the members do what the reference tells", async () => {
     if (params.oneOf || (params.required ?? []).length > 0) continue;
     await (await pageBench()).api.request({ method: name });
   }
-  const { api } = await pageBench();
+  const { api, finishExport } = await pageBench();
   const described: readonly MethodHelp[] = await api.describe();
   assert.deepEqual(described.map(({ name }) => name), COMMANDS.map(({ name }) => name));
   for (const each of described) assert.deepEqual(Object.keys(each).sort(), ["events", "example", "help", "name", "params", "reasons", "result"]);
@@ -66,8 +66,8 @@ test("the members do what the reference tells", async () => {
   await api.request({ method: "song.rename", params: { title: "b" } });
   assert.deepEqual(heard, [{ revision }]);
   assert.equal(await api.takeExport(), null);
-  await api.request({ method: "export.start", params: { format: "wav", sample_rate: 48_000, loops: 1, fade_seconds: 0 } });
-  while ((await api.request<{ state: string }>({ method: "export.status" })).state === "running");
+  await api.request({ method: "export.start", params: { format: "wav" } });
+  finishExport();
   assert.ok((await api.takeExport()) instanceof Blob);
 });
 

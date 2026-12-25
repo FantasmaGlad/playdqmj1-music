@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { COMMANDS, ENGINE_COMMANDS, EVENTS, PAGE_COMMANDS } from "../docs/commands.ts";
+import { COMMANDS, ENGINE_COMMANDS, EVENTS, PAGE_COMMANDS, variantsOf } from "../docs/commands.ts";
 import { apiCatalog, CATALOG_TYPE, openrpc, PATHS, requestSchema } from "../docs/standards.ts";
 import { MUSIC } from "../site.ts";
 import { faultsOf, OPENRPC } from "./standards/validate.ts";
@@ -26,7 +26,7 @@ test("the OpenRPC document has each command once, with its fields, its refusals 
   assert.deepEqual(DOCUMENT.methods.map(({ name }) => name), COMMANDS.map(({ name }) => name));
   for (const [index, { name, params, reasons, events }] of COMMANDS.entries()) {
     const method = DOCUMENT.methods[index] ?? assert.fail();
-    const variants = params.oneOf ?? [params];
+    const variants = variantsOf(params);
     assert.deepEqual(method.params.map((each) => each.name).sort(), [...new Set(variants.flatMap(({ properties = {} }) => Object.keys(properties)))].sort(), name);
     for (const field of method.params) assert.equal(field.required, variants.every(({ required = [] }) => required.includes(field.name)), `${name}.${field.name}`);
     assert.deepEqual(method.params.map(({ required }) => required), method.params.map(({ required }) => required).sort((a, b) => Number(b) - Number(a)), name);

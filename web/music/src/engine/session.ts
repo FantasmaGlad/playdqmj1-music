@@ -3,12 +3,16 @@ import { RequestError } from "./contract.ts";
 
 export type AudioMessage = { tag(): number; take_payload(): Uint8Array; free(): void };
 
+export type ExportPiece = { at(): number | undefined; take_bytes(): Uint8Array; free(): void };
+
 export type Engine = {
   request(json: string): string;
   attach_rom(bytes: Uint8Array): string;
   take_audio(): AudioMessage | undefined;
   report_audio(words: Uint32Array): void;
-  take_export(): Uint8Array | undefined;
+  step_export(): boolean;
+  take_export_piece(): ExportPiece | undefined;
+  file_name(title: string): string;
   take_event(): string | undefined;
 };
 
@@ -51,8 +55,17 @@ export class Session {
     this.drain();
   }
 
-  takeExport(): Uint8Array | undefined {
-    return this.engine.take_export();
+  stepExport(add: (bytes: Uint8Array, at: number | undefined) => void): void {
+    this.engine.step_export();
+    for (let piece = this.engine.take_export_piece(); piece; piece = this.engine.take_export_piece()) {
+      add(piece.take_bytes(), piece.at());
+      piece.free();
+    }
+    this.drain();
+  }
+
+  fileName(title: string): string {
+    return this.engine.file_name(title);
   }
 
   exportStatus(): ExportStatus {

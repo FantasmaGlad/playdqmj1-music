@@ -27,7 +27,7 @@ const finished = new Promise((resolve, reject) => {
 });
 await music.request({
   method: "export.start",
-  params: { format: "wav", sample_rate: 48000, loops: 1, fade_seconds: 0 },
+  params: { format: "wav", loops: 1 },
 });
 await finished;
 const sound = await music.takeExport();

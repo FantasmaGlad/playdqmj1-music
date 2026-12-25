@@ -1,89 +1,133 @@
-use playdqmj1_music_export::WavExport;
+use playdqmj1_music_export::{FileExport, Piece, file_name};
+use serde_json::{Value, json};
 
 use crate::fault::{Fault, Reason};
+use crate::methods::export::Order;
+use crate::session::Session;
 use crate::view::ExportView;
 
-const FRAMES_PER_TURN: usize = 4_096;
+const ZIP: (&str, &str) = ("zip", "application/zip");
 
 #[derive(Debug, Default)]
 enum State {
     #[default]
     Idle,
-    Running(Box<WavExport>),
-    Done {
-        bytes: usize,
-    },
+    Running(Box<FileExport>),
+    Done,
     Failed(&'static str),
 }
 
 #[derive(Debug, Default)]
 pub struct Export {
     state: State,
-    file: Option<Vec<u8>>,
-    refusal: Option<String>,
+    file: ExportView,
+    piece: Option<Piece>,
 }
 
 impl Export {
-    pub fn check_free(&self) -> Result<(), Fault> {
-        if matches!(self.state, State::Running(_)) {
-            return Err(Fault::new(Reason::Busy, "an export is already running"));
-        }
-        Ok(())
-    }
-
-    pub const fn is_idle(&self) -> bool {
+    const fn is_idle(&self) -> bool {
         matches!(self.state, State::Idle)
     }
 
-    pub fn start_wav(&mut self, export: WavExport) {
-        self.state = State::Running(Box::new(export));
-        self.file = None;
+    const fn is_running(&self) -> bool {
+        matches!(self.state, State::Running(_))
     }
 
-    pub fn keep_refusal(&mut self, started: Result<(), Fault>) -> Result<(), Fault> {
-        let refused = started.as_ref().err();
-        self.refusal = refused.map(|fault| fault.message.clone());
-        started
-    }
-
-    pub fn refusal(&self) -> Option<&str> {
-        self.refusal.as_deref()
-    }
-
-    pub fn advance(&mut self) -> bool {
+    fn step(&mut self) {
         let State::Running(export) = &mut self.state else {
-            return false;
+            return;
         };
-        export.advance(FRAMES_PER_TURN);
-        if !export.is_done() {
-            return false;
+        if self.piece.is_some() {
+            return;
         }
-        if let State::Running(export) = core::mem::take(&mut self.state) {
-            self.file = export.into_bytes();
+        let stepped = export.step();
+        self.file.bytes = export.bytes();
+        self.file.progress = export.progress();
+        let is_done = export.is_done();
+        match stepped {
+            Ok(piece) => self.piece = piece,
+            Err(err) => {
+                let reason = Fault::from(err).reason.unwrap_or(Reason::Unsupported.id());
+                self.state = State::Failed(reason);
+            }
         }
-        self.state = match &self.file {
-            Some(bytes) => State::Done { bytes: bytes.len() },
-            None => State::Failed(Reason::Unsupported.id()),
-        };
-        true
-    }
-
-    pub const fn take(&mut self) -> Option<Vec<u8>> {
-        self.file.take()
+        if is_done {
+            self.state = State::Done;
+        }
     }
 
     pub fn view(&self) -> ExportView {
-        let (state, progress, bytes, reason) = match &self.state {
-            State::Idle => ("idle", 0.0, 0, None),
-            State::Running(export) => ("running", export.progress(), export.byte_len(), None),
-            State::Done { bytes } => ("done", 1.0, *bytes, None),
-            State::Failed(reason) => ("failed", 0.0, 0, Some(*reason)),
+        let (state, reason) = match &self.state {
+            State::Idle => ("idle", None),
+            State::Running(_) => ("running", None),
+            State::Done => ("done", None),
+            State::Failed(reason) => ("failed", Some(*reason)),
         };
         ExportView {
             state,
-            progress,
-            bytes,
             reason,
+            ..self.file.clone()
         }
+    }
+}
+
+impl Session {
+    pub(crate) fn start_export(&mut self, order: Order) -> Result<(), Fault> {
+        if self.export.is_running() {
+            return Err(Fault::new(Reason::Busy, "an export is already running"));
+        }
+        let (song, instruments) = self.song_and_instruments()?;
+        let export = FileExport::new(song, instruments, &order.sound, &order.extension)?;
+        let (extension, mime) = if order.sound.per_track {
+            ZIP
+        } else {
+            (order.extension.as_str(), order.mime.as_str())
+        };
+        let file = ExportView {
+            name: Some(format!("{}.{extension}", file_name(&song.title))),
+            mime: Some(mime.to_owned()),
+            format: Some(order.format),
+            options: Some(Value::Object(order.options)),
+            ..ExportView::default()
+        };
+        self.export = Export {
+            state: State::Running(Box::new(export)),
+            file,
+            piece: None,
+        };
+        self.export_changed();
+        Ok(())
+    }
+
+    pub fn step_export(&mut self) -> bool {
+        if !self.export.is_running() {
+            return false;
+        }
+        self.export.step();
+        let is_running = self.export.is_running();
+        if !is_running {
+            self.export_changed();
+        }
+        is_running
+    }
+
+    pub const fn take_export_piece(&mut self) -> Option<Piece> {
+        self.export.piece.take()
+    }
+
+    pub(crate) fn cancel_export(&mut self) {
+        self.export = Export::default();
+        self.export_changed();
+    }
+
+    pub(crate) fn drop_export(&mut self) {
+        if !self.export.is_idle() {
+            self.cancel_export();
+        }
+    }
+
+    fn export_changed(&mut self) {
+        let state = self.export.view().state;
+        self.notify("export.changed", &json!({"state": state}));
     }
 }

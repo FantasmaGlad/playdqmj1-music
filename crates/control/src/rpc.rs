@@ -2,17 +2,13 @@ use playdqmj1_song::song::MAX_EVENTS;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::fault::Fault;
+use crate::fault::{Fault, INVALID_REQUEST};
 use crate::methods::present;
 
 pub const MAX_REQUEST: usize = 48 << 20;
 const MOST_VALUES: usize = 8 * MAX_EVENTS;
 const LONGEST_REFUSAL: usize = 256;
 const UNREADABLE: i32 = -32_700;
-const INVALID_REQUEST: i32 = -32_600;
-const UNKNOWN_METHOD: i32 = -32_601;
-const INVALID_PARAMETERS: i32 = -32_602;
-const REFUSED: i32 = -32_000;
 
 #[derive(Debug, Deserialize)]
 struct Request {
@@ -90,21 +86,16 @@ pub fn read(request: &[u8]) -> Result<Call, String> {
     })
 }
 
-pub fn unknown_method(id: &Value, method: &str) -> String {
-    let shown: String = method.chars().take(64).collect();
-    error(id, UNKNOWN_METHOD, &format!("there is no method {shown}"))
-}
-
 pub fn answer(id: &Value, result: Result<Value, Fault>) -> String {
     let fault = match result {
         Ok(result) => return json!({"jsonrpc": "2.0", "id": id, "result": result}).to_string(),
         Err(fault) => fault,
     };
     let Some(reason) = fault.reason else {
-        return error(id, INVALID_PARAMETERS, &fault.message);
+        return error(id, fault.code, &fault.message);
     };
-    let data = json!({"reason": reason.id()});
-    let error = json!({"code": REFUSED, "message": clipped(&fault.message), "data": data});
+    let data = json!({"reason": reason});
+    let error = json!({"code": fault.code, "message": clipped(&fault.message), "data": data});
     json!({"jsonrpc": "2.0", "id": id, "error": error}).to_string()
 }
 

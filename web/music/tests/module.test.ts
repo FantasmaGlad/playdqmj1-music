@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { LANGUAGES } from "../../shared/languages.ts";
-import { ENGINE_COMMANDS, ERRORS, EVENTS, PAGE_COMMANDS, REASONS, SHAPES, VERSION } from "../docs/commands.ts";
+import { ENGINE_COMMANDS, ERRORS, EVENTS, EXPORTS, PAGE_COMMANDS, REASONS, SHAPES, VERSION } from "../docs/commands.ts";
 import { openrpc } from "../docs/standards.ts";
 import { MUSIC } from "../site.ts";
 import type { ActionName } from "../src/actions.ts";
@@ -65,7 +65,7 @@ function expanded(value: unknown): unknown {
 test("the published reference is the contract of the engine and of the page", async () => {
   const session = new Session(await realEngine(), () => undefined);
   assert.deepEqual(session.request({ method: "describe" }), expanded(ENGINE_COMMANDS));
-  assert.deepEqual(session.request({ method: "contract" }), { version: VERSION, events: EVENTS, errors: ERRORS, reasons: REASONS });
+  assert.deepEqual(session.request({ method: "contract" }), { version: VERSION, events: EVENTS, errors: ERRORS, reasons: REASONS, exports: expanded(EXPORTS) });
   const { api } = await bench();
   assert.deepEqual((await api.describe()).slice(-PAGE_COMMANDS.length), PAGE_COMMANDS);
 });
@@ -108,6 +108,7 @@ test("a command of the page causes the events that the reference gives, and no o
     const [note] = await api.request<{ id: number }[]>({ method: "note.add", params: { track, notes: [{ at: 0, key: 60, velocity: 90, length: 24 }] } });
     await api.request({ method: "view.set", params: { selection: [note?.id ?? -1] } });
     await api.request({ method: "clipboard.copy" });
+    await api.request({ method: "export.start", params: { format: "wav" } });
     const heard = new Set<string>();
     for (const { name: event } of EVENTS) api.on(event, () => heard.add(event));
     await api.request({ method: name, params: TAKEN[name] ?? { ...example } });
@@ -174,6 +175,25 @@ test("the page reads what the engine answers: its songs, its instruments, its li
   const { file } = await api.request<{ file: string }>({ method: "song.save" });
   await api.request({ method: "song.open", params: { file } });
   assert.equal(model.song?.bank.source, "rom");
+});
+
+test("a sound file is put together from its pieces, and named by the engine as a project is", async () => {
+  const { api, model, downloads, finishExport } = await realBench(false);
+  await api.request({ method: "song.rename", params: { title: "音/A: b" } });
+  await api.request({ method: "file.save", params: { kind: "project" } });
+  for (const [params, name, type, magic] of [[{ format: "wav" }, "音 A b.wav", "audio/wav", "RIFF"], [{ format: "aiff", per_track: true }, "音 A b.zip", "application/zip", "PK"]] as const) {
+    await api.request({ method: "export.start", params });
+    await api.request({ method: "song.rename", params: { title: "Later" } });
+    finishExport();
+    const saved = await api.request<{ name: string; bytes: number }>({ method: "file.save", params: { kind: "export" } });
+    const blob = (await api.takeExport()) ?? assert.fail("no file");
+    assert.deepEqual([saved.name, saved.bytes, blob.type], [name, model.exported.bytes, type]);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    assert.equal(new TextDecoder().decode(bytes.subarray(0, magic.length)), magic);
+    if (type === "audio/wav") assert.equal(new DataView(bytes.buffer).getUint32(40, true), bytes.length - 44);
+    await api.request({ method: "song.undo" });
+  }
+  assert.deepEqual(downloads.map(({ name }) => name), ["音 A b.dqmj1-song.json", "音 A b.wav", "音 A b.zip"]);
 });
 
 type Processor = { process(inputs: [], outputs: Float32Array[][]): boolean; readonly port: { onmessage(event: { data: object }): void } };

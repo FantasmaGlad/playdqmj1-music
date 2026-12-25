@@ -1,4 +1,4 @@
-import manual from "../../../crates/control/schema/music-v1.json" with { type: "json" };
+import manual from "../../../crates/control/schema/music-v2.json" with { type: "json" };
 import { PAGE_MANUAL, PAGE_REASONS } from "../src/page-manual.ts";
 
 export type Schema = {
@@ -17,6 +17,7 @@ export type Schema = {
   readonly maxLength?: number;
   readonly maxItems?: number;
   readonly pattern?: string;
+  readonly default?: unknown;
 };
 
 export type Command = {
@@ -35,14 +36,18 @@ export const EVENTS: readonly { readonly name: string; readonly help: string; re
 export const ERRORS = manual.errors;
 export const REASONS = manual.reasons;
 export const ALL_REASONS = [...REASONS, ...PAGE_REASONS];
-export const ENGINE_COMMANDS: readonly Command[] = manual.methods;
+export const EXPORTS: readonly { readonly name: string; readonly extension: string; readonly help: string; readonly options: Schema }[] = manual.exports;
+
+export const followed = (schema: Schema): Schema => (schema.$ref === undefined ? schema : followed(SHAPES[schema.$ref] ?? {}));
+
+export const ENGINE_COMMANDS: readonly Command[] = (manual.methods as readonly Command[]).map((each) => ({ ...each, params: followed(each.params) }));
 export const PAGE_COMMANDS: readonly Command[] = Object.entries(PAGE_MANUAL).map(([name, each]) => ({ name, ...each }));
 export const COMMANDS: readonly Command[] = [...ENGINE_COMMANDS, ...PAGE_COMMANDS];
 
 export const groupOf = ({ name }: Command): string => (name.includes(".") ? name.slice(0, name.indexOf(".")) : "manual");
 
 export function variantsOf({ oneOf, ...schema }: Schema): readonly Schema[] {
-  return oneOf ?? [schema];
+  return oneOf?.map(followed) ?? [schema];
 }
 
 export function fieldsOf(schema: Schema): { readonly name: string; readonly isRequired: boolean; readonly schemas: readonly Schema[] }[] {

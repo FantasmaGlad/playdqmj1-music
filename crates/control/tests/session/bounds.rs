@@ -81,7 +81,14 @@ impl Workshop {
             ("transport.set", json!({"volume": 50, "quality": "classic"})),
             (
                 "export.start",
-                json!({"format": "wav", "sample_rate": 32_768, "loops": 1, "fade_seconds": 1}),
+                json!({"format": "wav", "sample_rate": 32_768, "channels": 1, "quality": "high",
+                    "loops": 1, "fade_seconds": 1, "per_track": true}),
+            ),
+            ("export.start", json!({"format": "aiff"})),
+            ("export.estimate", json!({"format": "wav", "loops": 3})),
+            (
+                "export.estimate",
+                json!({"format": "aiff", "fade_seconds": 2.5}),
             ),
         ];
         let named: BTreeSet<&str> = uses.iter().map(|(name, _)| *name).collect();

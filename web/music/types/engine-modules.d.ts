@@ -5,6 +5,12 @@ declare module "playdqmj1-music-wasm" {
     tag(): number;
     take_payload(): Uint8Array;
   }
+  export class ExportPiece {
+    private constructor();
+    free(): void;
+    at(): number | undefined;
+    take_bytes(): Uint8Array;
+  }
   export class Studio {
     constructor();
     free(): void;
@@ -12,7 +18,9 @@ declare module "playdqmj1-music-wasm" {
     attach_rom(bytes: Uint8Array): string;
     take_audio(): AudioMessage | undefined;
     report_audio(words: Uint32Array): void;
-    take_export(): Uint8Array | undefined;
+    step_export(): boolean;
+    take_export_piece(): ExportPiece | undefined;
+    file_name(title: string): string;
     take_event(): string | undefined;
   }
   export default function init(options: { module_or_path: string }): Promise<unknown>;

@@ -6,10 +6,12 @@ import { escape } from "../../shared/escape.ts";
 import { apiPage, EXAMPLE, MEMBERS } from "../docs/api-page.ts";
 import { cliPage } from "../docs/cli-page.ts";
 import type { Schema } from "../docs/commands.ts";
-import { ALL_REASONS, COMMANDS, ENGINE_COMMANDS, ERRORS, EVENTS, SHAPES } from "../docs/commands.ts";
+import { ALL_REASONS, COMMANDS, ENGINE_COMMANDS, ERRORS, EVENTS, EXPORTS, followed, SHAPES } from "../docs/commands.ts";
 import { MUSIC } from "../site.ts";
+import type { ExportStatus } from "../src/engine/contract.ts";
 import { bench } from "./bench.ts";
 import { plainText } from "./plain-text.ts";
+import { realBench } from "./real.ts";
 
 const API = apiPage();
 const CLI = cliPage();
@@ -20,7 +22,7 @@ function factsOf(schema: Schema): string[] {
   const { $ref, properties = {}, items, oneOf = [], description, minimum, maximum, maxLength, maxItems, enum: values = [] } = schema;
   const numbers = [minimum, maximum, maxItems].flatMap((value) => (value === undefined ? [] : [value.toLocaleString("en-US")]));
   const own = [...numbers, ...(maxLength === undefined ? [] : [String(maxLength)]), ...($ref === undefined ? [] : [$ref]), ...(description === undefined ? [] : [description]), ...values.map((value) => JSON.stringify(value))];
-  const constant = "const" in schema ? [JSON.stringify(schema.const)] : [];
+  const constant = ["const", "default"].flatMap((name) => (name in schema ? [JSON.stringify(schema[name as "const" | "default"])] : []));
   return [...own, ...constant, ...Object.keys(properties), ...[...Object.values(properties), ...(items ? [items] : []), ...oneOf].flatMap(factsOf)];
 }
 
@@ -34,6 +36,29 @@ test("the reference has a section for each command, with every field, bound, ref
     assert.deepEqual(linked(section, "Events"), [...events], name);
     assert.ok(plainText(section).includes(`method: "${name}"`), name);
   }
+});
+
+test("the reference gives the values and the default that the engine has for each option of an export", async () => {
+  const { api } = await realBench(false);
+  let told = 0;
+  for (const name of ["export.start", "export.estimate"]) {
+    const forms = [...between(API, name).matchAll(/<li>(.*?)<\/li>/g)].map(([, form = ""]) => form.split("<br>").map(plainText));
+    assert.equal(forms.length, EXPORTS.length);
+    for (const [index, { options: { properties = {} } }] of EXPORTS.map(({ options, ...each }) => ({ ...each, options: followed(options) })).entries()) {
+      const format = properties["format"]?.const;
+      const { options = {} } = await api.request<ExportStatus>({ method: "export.start", params: { format } });
+      await api.request({ method: "export.cancel" });
+      assert.deepEqual(Object.keys(options).sort(), Object.keys(properties).sort());
+      for (const [field, value] of Object.entries(options)) {
+        const row = forms[index]?.find((each) => each.startsWith(`${field}: `)) ?? assert.fail(`${name}: ${field}`);
+        const { description = "", default: known, enum: values = [], minimum, maximum } = followed(properties[field] ?? {});
+        for (const fact of [description, ...values.map((each) => JSON.stringify(each)), ...[minimum, maximum].flatMap((each) => each ?? [])]) assert.ok(row.includes(String(fact)), `${field}: ${String(fact)}`);
+        assert.equal(row.includes(`Default: ${JSON.stringify(value)}.`), known !== undefined, `${field}: ${row}`);
+        told += 1;
+      }
+    }
+  }
+  assert.ok(told >= 28, String(told));
 });
 
 test("the reference says which field is required", () => {

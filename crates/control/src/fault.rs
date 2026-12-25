@@ -1,9 +1,15 @@
 use std::fmt;
 
 use playdqmj1_audio::ExtractError;
-use playdqmj1_music_export::WavError;
+use playdqmj1_music_export::ExportError;
 use playdqmj1_song::file::FileError;
 use playdqmj1_song::{CompileError, EditError, OpenError};
+
+pub(crate) const INVALID_REQUEST: i32 = -32_600;
+const UNKNOWN_METHOD: i32 = -32_601;
+const INVALID_PARAMETERS: i32 = -32_602;
+const REFUSED: i32 = -32_000;
+const LONGEST_METHOD: usize = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
@@ -12,6 +18,7 @@ pub enum Reason {
     UnknownTrack,
     UnknownEvent,
     OutOfRange,
+    TooLarge,
     EmptySong,
     InvalidFile,
     Busy,
@@ -19,12 +26,13 @@ pub enum Reason {
 }
 
 impl Reason {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::NoRom,
         Self::UnknownSong,
         Self::UnknownTrack,
         Self::UnknownEvent,
         Self::OutOfRange,
+        Self::TooLarge,
         Self::EmptySong,
         Self::InvalidFile,
         Self::Busy,
@@ -38,6 +46,7 @@ impl Reason {
             Self::UnknownTrack => "unknown_track",
             Self::UnknownEvent => "unknown_event",
             Self::OutOfRange => "out_of_range",
+            Self::TooLarge => "too_large",
             Self::EmptySong => "empty_song",
             Self::InvalidFile => "invalid_file",
             Self::Busy => "busy",
@@ -48,22 +57,34 @@ impl Reason {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fault {
-    pub reason: Option<Reason>,
+    pub(crate) code: i32,
+    pub reason: Option<&'static str>,
     pub message: String,
 }
 
 impl Fault {
     pub fn new(reason: Reason, message: impl Into<String>) -> Self {
         Self {
-            reason: Some(reason),
+            code: REFUSED,
+            reason: Some(reason.id()),
             message: message.into(),
         }
     }
 
     pub fn parameters(message: impl Into<String>) -> Self {
         Self {
+            code: INVALID_PARAMETERS,
             reason: None,
             message: message.into(),
+        }
+    }
+
+    pub fn unknown_method(name: &str) -> Self {
+        let shown: String = name.chars().take(LONGEST_METHOD).collect();
+        Self {
+            code: UNKNOWN_METHOD,
+            reason: None,
+            message: format!("there is no method {shown}"),
         }
     }
 
@@ -119,12 +140,13 @@ impl From<ExtractError> for Fault {
     }
 }
 
-impl From<WavError> for Fault {
-    fn from(err: WavError) -> Self {
+impl From<ExportError> for Fault {
+    fn from(err: ExportError) -> Self {
         let reason = match err {
-            WavError::Empty => Reason::EmptySong,
-            WavError::TooLong => Reason::OutOfRange,
-            WavError::NoRoom | WavError::Refused => Reason::Unsupported,
+            ExportError::Empty | ExportError::Silent => Reason::EmptySong,
+            ExportError::TooLong => Reason::OutOfRange,
+            ExportError::TooLarge(_) => Reason::TooLarge,
+            ExportError::Unplayable | ExportError::Compile(_) => Reason::Unsupported,
         };
         Self::new(reason, err.to_string())
     }

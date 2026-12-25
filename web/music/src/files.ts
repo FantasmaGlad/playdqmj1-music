@@ -1,37 +1,33 @@
+import type { ExportStatus } from "./engine/contract.ts";
 import type { Session } from "./engine/session.ts";
+import { ExportFile } from "./export-file.ts";
 import type { Model } from "./view/model.ts";
 
 type FileKind = "rom" | "project";
 type SavedFile = { name: string; bytes: number };
 export type FileSystem = { choose(kind: FileKind): void; download(name: string, blob: Blob): void };
 
-const LONGEST_NAME = 64;
-
-export function fileName(title: string): string {
-  const name = title.normalize("NFC").replace(/[\s\p{Cc}\p{Cf}<>:"/\\|?*]+/gu, " ").trim().slice(0, LONGEST_NAME).replace(/[\ud800-\udbff]$/, "").replace(/[. ]+$/, "");
-  return name === "" ? "song" : name;
-}
-
 export class Files {
   private readonly session: Session;
   private readonly model: Model;
   private readonly system: FileSystem;
+  private written: ExportFile | null = null;
   private lastExport: Blob | null = null;
-  private exportTitle = "";
 
   constructor(session: Session, model: Model, system: FileSystem) {
     this.session = session;
     this.model = model;
     this.system = system;
+    session.on("export.changed", (params) => {
+      const { state } = params as ExportStatus;
+      if (state === "done") return;
+      this.lastExport = null;
+      this.written = state === "running" ? new ExportFile() : null;
+    });
   }
 
-  exportStarted(): void {
-    this.forgetExport();
-    this.exportTitle = this.model.song?.title ?? "";
-  }
-
-  forgetExport(): void {
-    this.lastExport = null;
+  advanceExport(): void {
+    this.session.stepExport((bytes, at) => this.written?.add(bytes, at));
   }
 
   choose(kind: FileKind): void {
@@ -39,20 +35,23 @@ export class Files {
   }
 
   exported(): Blob | null {
-    const bytes = this.session.takeExport();
-    if (bytes) this.lastExport = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "audio/wav" });
+    const { state, mime = "" } = this.session.exportStatus();
+    if (state === "done" && this.written) {
+      this.lastExport = this.written.blob(mime);
+      this.written = null;
+    }
     return this.lastExport;
   }
 
   save(kind: "project" | "export"): SavedFile {
-    if (kind === "export") return this.download(`${fileName(this.exportTitle)}.wav`, this.exported());
+    if (kind === "export") return this.download(this.session.exportStatus().name ?? "", this.exported());
     const saved = this.saveProject({ title: this.model.song?.title ?? "", ...this.session.request<{ file: string }>({ method: "song.save" }) });
     this.model.savedRevision = this.model.song?.revision ?? null;
     return saved;
   }
 
   saveProject({ title, file }: { title: string; file: string }): SavedFile {
-    return this.download(`${fileName(title)}.dqmj1-song.json`, new Blob([file], { type: "application/json" }));
+    return this.download(`${this.session.fileName(title)}.dqmj1-song.json`, new Blob([file], { type: "application/json" }));
   }
 
   private download(name: string, blob: Blob | null): SavedFile {

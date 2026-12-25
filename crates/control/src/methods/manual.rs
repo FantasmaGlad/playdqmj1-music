@@ -4,7 +4,7 @@ use super::parameters::{Nothing, read};
 use crate::fault::{Fault, Reason};
 use crate::session::Session;
 
-const MANUAL: &str = include_str!("../../schema/music-v1.json");
+const MANUAL: &str = include_str!("../../schema/music-v2.json");
 
 fn expand(value: Value, shapes: &Value) -> Value {
     match value {
@@ -31,7 +31,18 @@ pub fn contract(_: &mut Session, params: Value) -> Result<Value, Fault> {
     let manual = manual()?;
     let [version, events, errors, reasons] =
         ["version", "events", "errors", "reasons"].map(|part| &manual[part]);
-    Ok(json!({"version": version, "events": events, "errors": errors, "reasons": reasons}))
+    let exports = expand(manual["exports"].clone(), &manual["shapes"]);
+    Ok(
+        json!({"version": version, "events": events, "errors": errors, "reasons": reasons,
+        "exports": exports}),
+    )
+}
+
+pub fn export_format(name: &str) -> Result<Option<Value>, Fault> {
+    let manual = manual()?;
+    let entries = manual["exports"].as_array().into_iter().flatten();
+    let entry = entries.into_iter().find(|entry| entry["format"] == name);
+    Ok(entry.map(|entry| expand(entry.clone(), &manual["shapes"])))
 }
 
 pub fn describe(_: &mut Session, params: Value) -> Result<Value, Fault> {

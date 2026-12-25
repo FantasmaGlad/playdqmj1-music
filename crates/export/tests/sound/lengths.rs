@@ -1,65 +1,19 @@
+use crate::files::{self, File, export, finished, options, samples};
 use playdqmj1_audio::AudioQuality;
-use playdqmj1_music_export::{MAX_SECONDS, SampleRate, WavError, WavExport, WavOptions};
-use playdqmj1_song::live::{VoiceNames, prepare};
-use playdqmj1_song::song::Bank;
-use playdqmj1_song::{Instruments, Player, Song, open};
+use playdqmj1_music_export::{Channels, Container, ExportError, MAX_SECONDS, SoundOptions};
 
+const CONSOLE: u32 = 32_768;
+const STUDIO: u32 = 48_000;
 const ONCE: &[u8] = &[0x81, 2, 60, 127, 96, 0xFF];
 const REPEATED: &[u8] = &[0xC7, 0, 0x81, 2, 60, 127, 96, 0x80, 96, 0x94, 4, 0, 0];
 
-const fn options(sample_rate: SampleRate, loops: u32, fade_seconds: f64) -> WavOptions {
-    WavOptions {
-        sample_rate,
-        quality: AudioQuality::Classic,
-        loops,
-        fade_seconds,
-    }
-}
-
-fn export(bytecode: &[u8], options: &WavOptions) -> Result<Result<WavExport, WavError>, String> {
-    let mut song = Song::new(String::new(), Bank::Console, Player::default());
-    open(&mut song, bytecode).map_err(|err| err.to_string())?;
-    let mut names = VoiceNames::default();
-    let sequence = prepare(&song, 0, &Instruments::console(), &mut names);
-    let sequence = sequence.map_err(|err| err.to_string())?;
-    let sequence = sequence.ok_or("a refused song")?;
-    Ok(WavExport::new(&song, sequence, options))
-}
-
-fn finished(bytecode: &[u8], options: &WavOptions, slice: usize) -> Result<Vec<u8>, String> {
-    let mut export = export(bytecode, options)?.map_err(|err| err.to_string())?;
-    let mut before = 0.0;
-    while !export.is_done() {
-        export.advance(slice);
-        assert!(export.progress() >= before);
-        before = export.progress();
-    }
-    assert!((before - 1.0).abs() < f64::EPSILON);
-    export
-        .into_bytes()
-        .ok_or_else(|| String::from("an export that is done has no bytes"))
-}
-
-fn seconds(wav: &[u8], rate: SampleRate) -> f64 {
-    (wav.len() - 44) as f64 / 4.0 / f64::from(rate.hertz())
-}
-
-#[test]
-fn the_size_of_the_slices_does_not_change_the_sound() -> Result<(), String> {
-    let options = options(SampleRate::Console, 1, 0.0);
-    let whole = finished(ONCE, &options, usize::MAX)?;
-    let sliced = finished(ONCE, &options, 1_000)?;
-    assert_eq!(sliced.len(), whole.len());
-    assert!(sliced == whole);
-    let length = seconds(&whole, SampleRate::Console);
-    assert!((1.0..1.2).contains(&length), "{length}");
-    assert!(whole[44..].iter().any(|&byte| byte != 0));
-    Ok(())
+fn seconds(wav: &[u8], rate: u32) -> f64 {
+    (wav.len() - 44) as f64 / 4.0 / f64::from(rate)
 }
 
 #[test]
 fn the_header_describes_the_samples() -> Result<(), String> {
-    let wav = finished(REPEATED, &options(SampleRate::Studio, 2, 1.0), 4_096)?;
+    let wav = finished(REPEATED, &options(STUDIO, 2, 1.0))?;
     let word = |at: usize| {
         wav[at..]
             .first_chunk()
@@ -71,20 +25,15 @@ fn the_header_describes_the_samples() -> Result<(), String> {
     assert_eq!(wav[32..40], [4, 0, 16, 0, b'd', b'a', b't', b'a']);
     assert_eq!(word(4), Some(wav.len() as u32 - 8));
     assert_eq!(word(40), Some(wav.len() as u32 - 44));
-    let length = seconds(&wav, SampleRate::Studio);
+    let length = seconds(&wav, STUDIO);
     assert!((2.98..3.02).contains(&length), "{length}");
     Ok(())
 }
 
 fn sides(wav: &[u8]) -> [Vec<i32>; 2] {
-    let frames = wav[44..].as_chunks::<4>().0;
-    let side = |at: usize| {
-        let samples = frames
-            .iter()
-            .map(|f| i16::from_le_bytes([f[at], f[at + 1]]));
-        samples.map(i32::from).collect()
-    };
-    [side(0), side(2)]
+    let sounds = samples(&wav[44..], i16::from_le_bytes);
+    let side = |at: usize| sounds.iter().skip(at).step_by(2).copied().collect();
+    [side(0), side(1)]
 }
 
 fn peak(side: &[i32], from: f64, to: f64) -> i32 {
@@ -99,8 +48,8 @@ fn level(side: &[i32]) -> i32 {
 }
 
 fn heard(bytecode: &[u8], loops: u32, fade_seconds: f64) -> Result<[Vec<i32>; 2], String> {
-    let options = options(SampleRate::Console, loops, fade_seconds);
-    Ok(sides(&finished(bytecode, &options, 4_096)?))
+    let options = options(CONSOLE, loops, fade_seconds);
+    Ok(sides(&finished(bytecode, &options)?))
 }
 
 #[test]
@@ -170,12 +119,9 @@ fn lasting(steps: u32) -> Vec<u8> {
 
 #[test]
 fn a_file_lasts_1800_seconds_with_its_fade() -> Result<(), String> {
-    let console = SampleRate::Console;
     let seconds = |bytecode: &[u8], loops, fade| {
-        let export = export(bytecode, &options(console, loops, fade))?;
-        let mut export = export.map_err(|err| err.to_string())?;
-        export.advance(32_768);
-        Ok::<_, String>((1.0 / export.progress()).round())
+        let told = files::estimated(bytecode, &options(CONSOLE, loops, fade))?;
+        Ok::<_, String>(told.map_err(|err| err.to_string())?.seconds)
     };
     let whole = |found: Result<f64, String>, expected: f64| {
         let found = found?;
@@ -208,11 +154,10 @@ fn a_track_without_a_loop_is_kept_until_it_ends() -> Result<(), String> {
         assert!((length - expected).abs() < 0.02, "{loops}: {length}");
         assert!(peak(&left, 5.45, 5.49) > 10_000, "{loops}");
     }
-    let console = SampleRate::Console;
     let long = beside_a_loop(&lasting(96 * 1_795));
-    assert!(export(&long, &options(console, 1, 4.0))?.is_ok());
-    let refused = export(&long, &options(console, 1, 6.0))?;
-    assert_eq!(refused.err(), Some(WavError::TooLong));
+    assert!(export(&long, &options(CONSOLE, 1, 4.0))?.is_ok());
+    let refused = export(&long, &options(CONSOLE, 1, 6.0))?;
+    assert_eq!(refused.err(), Some(ExportError::TooLong));
     Ok(())
 }
 
@@ -230,16 +175,71 @@ fn loops_of_two_lengths_last_the_turns_of_the_one_that_ends_last() -> Result<(),
 #[test]
 fn a_song_without_a_length_or_too_long_is_refused() -> Result<(), String> {
     let refused =
-        |bytecode, options: &WavOptions| Ok::<_, String>(export(bytecode, options)?.err());
-    let console = SampleRate::Console;
+        |bytecode, options: &SoundOptions| Ok::<_, String>(export(bytecode, options)?.err());
     assert_eq!(
-        refused(&[0xFF], &options(console, 1, 0.0))?,
-        Some(WavError::Empty)
+        refused(&[0xFF], &options(CONSOLE, 1, 0.0))?,
+        Some(ExportError::Empty)
     );
-    let long = options(console, MAX_SECONDS + 1, 0.0);
-    assert_eq!(refused(REPEATED, &long)?, Some(WavError::TooLong));
-    let unfinished = export(REPEATED, &options(console, 1, 0.0))?;
-    let unfinished = unfinished.map_err(|err| err.to_string())?;
-    assert_eq!(unfinished.into_bytes(), None);
+    let long = options(CONSOLE, MAX_SECONDS + 1, 0.0);
+    assert_eq!(refused(REPEATED, &long)?, Some(ExportError::TooLong));
+    Ok(())
+}
+
+#[test]
+fn a_song_that_ends_alone_has_the_header_of_what_was_written() -> Result<(), String> {
+    for container in [Container::Wav, Container::Aiff] {
+        let mut options = options(CONSOLE, 1, 0.0);
+        options.container = container;
+        let told = files::estimated(ONCE, &options)?.map_err(|err| err.to_string())?;
+        let file = finished(ONCE, &options)?;
+        assert!(!told.exact && (file.len() as u64) < told.bytes);
+        let File { frames, sound, .. } = files::read(&file)?;
+        assert_eq!(frames, sound.len() / 2);
+        let seconds = frames as f64 / f64::from(CONSOLE);
+        assert!((1.0..1.2).contains(&seconds), "{seconds}");
+        assert!(sound.iter().any(|sample| *sample != 0));
+    }
+    Ok(())
+}
+
+#[test]
+fn both_containers_hold_the_same_sound_at_each_rate() -> Result<(), String> {
+    for rate in [CONSOLE, 44_100, STUDIO] {
+        for channels in [Channels::Mono, Channels::Stereo] {
+            let mut options = options(rate, 1, 0.5);
+            options.channels = channels;
+            let wav = files::read(&finished(REPEATED, &options)?)?;
+            options.container = Container::Aiff;
+            let aiff = files::read(&finished(REPEATED, &options)?)?;
+            assert!(wav == aiff, "{rate} {channels:?}");
+            assert_eq!((wav.rate, wav.channels), (rate, channels.count()));
+            assert_eq!(wav.sound.len(), wav.frames * wav.channels);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn one_channel_is_the_mean_of_the_two() -> Result<(), String> {
+    let panned = [
+        0xC0, 90, 0xC7, 0, 0x81, 2, 60, 127, 96, 0x80, 96, 0x94, 6, 0, 0,
+    ];
+    for quality in [AudioQuality::Classic, AudioQuality::Ultra] {
+        let mut options = options(STUDIO, 1, 0.5);
+        options.quality = quality;
+        let both = files::read(&finished(&panned, &options)?)?;
+        options.channels = Channels::Mono;
+        let one = files::read(&finished(&panned, &options)?)?;
+        let pairs = both.sound.as_chunks::<2>().0;
+        assert_eq!((one.channels, one.sound.len()), (1, pairs.len()));
+        assert!(
+            pairs
+                .iter()
+                .any(|[left, right]| (left - right).abs() > 1_000)
+        );
+        for (one, [left, right]) in one.sound.iter().zip(pairs) {
+            assert!((2 * one - left - right).abs() <= 2, "{one} {left} {right}");
+        }
+    }
     Ok(())
 }

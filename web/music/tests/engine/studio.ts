@@ -34,6 +34,18 @@ class AudioMessage {
   free(): void {}
 }
 
+class ExportPiece {
+  private readonly bytes = new TextEncoder().encode("RIFF....WAVE");
+
+  at(): undefined {}
+
+  take_bytes(): Uint8Array {
+    return this.bytes;
+  }
+
+  free(): void {}
+}
+
 export class Studio {
   readonly calls: string[] = [];
   private song: FakeSong = { title: "", bank: { source: "console" }, tracks: [] };
@@ -44,7 +56,7 @@ export class Studio {
   private rom = false;
   private events: string[] = [];
   private audio: AudioMessage[] = [];
-  private wav: Uint8Array | undefined;
+  private piece: ExportPiece | undefined;
   private held: { track: number; key: number } | null = null;
   private exporting: ExportStatus = { state: "idle", progress: 0, bytes: 0 };
   private transport: Pick<Transport, "state" | "at" | "volume" | "quality"> = { state: "stopped", at: 0, volume: 100, quality: "high" };
@@ -96,18 +108,39 @@ export class Studio {
     this.notify("transport.changed");
   }
 
-  take_export(): Uint8Array | undefined {
-    const { wav } = this;
-    this.wav = undefined;
-    return wav;
+  step_export(): boolean {
+    if (this.exporting.state !== "running") return false;
+    const progress = this.exporting.progress + 1 / EXPORT_SLICES;
+    this.exporting = { ...this.exporting, progress };
+    if (progress < 1) return true;
+    this.piece = new ExportPiece();
+    this.exporting = { ...this.exporting, state: "done", progress: 1, bytes: this.piece.take_bytes().length };
+    this.notify("export.changed", { state: "done" });
+    return false;
+  }
+
+  take_export_piece(): ExportPiece | undefined {
+    const { piece } = this;
+    this.piece = undefined;
+    return piece;
+  }
+
+  file_name(title: string): string {
+    return title.replace(/[:/ ]+/g, " ") || "song";
   }
 
   take_event(): string | undefined {
     return this.events.shift();
   }
 
-  private notify(method: string): void {
-    this.events.push(JSON.stringify({ jsonrpc: "2.0", method, params: { revision: this.revision } }));
+  private notify(method: string, params: object = { revision: this.revision }): void {
+    this.events.push(JSON.stringify({ jsonrpc: "2.0", method, params }));
+  }
+
+  private exports(state: "idle" | "running", name?: string): ExportStatus {
+    this.exporting = { state, progress: 0, bytes: 0, ...(name !== undefined && { name, mime: "audio/wav" }) };
+    this.notify("export.changed", { state });
+    return this.exporting;
   }
 
   private nextId = (): number => ++this.lastId;
@@ -130,6 +163,7 @@ export class Studio {
     this.song = song;
     this.past = [];
     this.future = [];
+    if (this.exporting.state !== "idle") this.exports("idle");
     this.transport = { ...this.transport, state: "stopped", at: 0 };
     this.notify("transport.changed");
     return this.changed(() => this.current());
@@ -323,18 +357,6 @@ export class Studio {
     };
   }
 
-  private advanceExport(): ExportStatus {
-    if (this.exporting.state !== "running") return this.exporting;
-    const progress = this.exporting.progress + 1 / EXPORT_SLICES;
-    this.exporting = { ...this.exporting, progress };
-    if (progress >= 1) {
-      this.wav = new TextEncoder().encode("RIFF....WAVE");
-      this.exporting = { state: "done", progress: 1, bytes: this.wav.length };
-    }
-    this.notify("export.changed");
-    return this.exporting;
-  }
-
   private otherMethods(): Record<string, Method> {
     return {
       describe: () => Object.keys(this.methods).map((name) => ({ name, help: name, params: {}, result: {}, example: {}, reasons: [], events: [] })),
@@ -345,17 +367,9 @@ export class Studio {
         { program: 1, kind: "square", low_key: 0, high_key: 127 },
         { program: 2, kind: "drums", low_key: 36, high_key: 60 },
       ],
-      "export.start": () => {
-        this.exporting = { state: "running", progress: 0, bytes: 0 };
-        this.notify("export.changed");
-        return this.exporting;
-      },
-      "export.status": () => this.advanceExport(),
-      "export.cancel": () => {
-        this.exporting = { state: "idle", progress: 0, bytes: 0 };
-        this.notify("export.changed");
-        return this.exporting;
-      },
+      "export.start": () => this.exports("running", `${this.file_name(this.song.title)}.wav`),
+      "export.status": () => this.exporting,
+      "export.cancel": () => this.exports("idle"),
       "budget.get": (): Budget => {
         const high = this.song.tracks.flatMap(({ id, list }) => list.filter(({ key }) => key > 100).map((note) => ({ track: id, id: note.id })));
         return { voices_peak: this.song.tracks.length, voices_limit: 16, lost: high, bytecode_bytes: 100 * this.song.tracks.length, truncated: false, halted: false };

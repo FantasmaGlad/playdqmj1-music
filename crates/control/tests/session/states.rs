@@ -1,8 +1,4 @@
-use playdqmj1_audio::AudioQuality;
-use playdqmj1_music_export::{SampleRate, WavExport, WavOptions};
-use playdqmj1_song::live::{VoiceNames, prepare};
 use playdqmj1_song::wire::Message;
-use playdqmj1_song::{Instruments, Song, file};
 use serde_json::{Value, json};
 
 use crate::desk::{Desk, RATE, status};
@@ -10,21 +6,6 @@ use crate::manual::list;
 
 fn note(at: u32, key: u8, velocity: u8, length: u32) -> Value {
     json!({"at": at, "key": key, "velocity": velocity, "length": length})
-}
-
-fn wav(rate: u32) -> Value {
-    json!({"format": "wav", "sample_rate": rate, "loops": 1, "fade_seconds": 0})
-}
-
-fn finished(desk: &mut Desk, params: &Value) -> Result<Vec<u8>, String> {
-    let mut state = desk.call("export.start", params)?;
-    while state["state"] == "running" {
-        state = desk.call("export.status", &json!({}))?;
-    }
-    assert_eq!(state["state"], "done", "{state}");
-    desk.session
-        .take_export()
-        .ok_or_else(|| String::from("no sound file"))
 }
 
 fn act(desk: &mut Desk, method: &str, params: &Value) -> Result<(), String> {
@@ -337,22 +318,6 @@ fn a_loop_brings_the_step_and_the_seconds_back() -> Result<(), String> {
 }
 
 #[test]
-fn an_export_that_starts_drops_the_file_before() -> Result<(), String> {
-    let mut desk = Desk::new()?;
-    let track = desk.song_with(&json!([note(0, 60, 100, 40)]))?;
-    desk.call("track.update", &json!({"track": track, "steps": 48}))?;
-    for _ in 0..2 {
-        let mut state = desk.call("export.start", &wav(32_768))?;
-        assert_eq!(desk.session.take_export(), None);
-        while state["state"] == "running" {
-            state = desk.call("export.status", &json!({}))?;
-        }
-    }
-    assert!(desk.session.take_export().is_some());
-    Ok(())
-}
-
-#[test]
 fn a_lost_note_is_named_by_the_budget() -> Result<(), String> {
     let mut desk = Desk::new()?;
     let notes: Vec<Value> = (60..68).map(|key| note(0, key, 100, 9)).collect();
@@ -442,132 +407,5 @@ fn notes_are_listed_up_to_the_last_step_and_removed_apart_from_settings() -> Res
     desk.call("note.remove", &ids(&first))?;
     desk.call("setting.remove", &ids(&setting))?;
     assert_eq!(keys(&mut desk, &between(0, 30))?, [61, 62]);
-    Ok(())
-}
-
-fn song_of(desk: &mut Desk) -> Result<Song, String> {
-    let saved = desk.call("song.save", &json!({}))?["file"].take();
-    file::load(saved.as_str().unwrap_or_default()).map_err(|err| err.to_string())
-}
-
-#[test]
-fn a_file_at_the_rate_of_the_console_sounds_as_the_console() -> Result<(), String> {
-    let mut desk = Desk::new()?;
-    let track = desk.song_with(&json!([note(0, 60, 100, 40)]))?;
-    desk.call("track.update", &json!({"track": track, "steps": 48}))?;
-    let mut files = Vec::new();
-    for quality in ["classic", "ultra"] {
-        desk.call("transport.set", &json!({"quality": quality}))?;
-        files.push([32_768, 48_000].map(|rate| finished(&mut desk, &wav(rate))));
-    }
-    let [Ok(classic), Ok(plain)] = &files[0] else {
-        return Err(String::from("a classic file is refused"));
-    };
-    let [Ok(console), Ok(ultra)] = &files[1] else {
-        return Err(String::from("an ultra file is refused"));
-    };
-    assert_eq!(classic, console);
-    assert_ne!(plain, ultra);
-    let song = song_of(&mut desk)?;
-    let heard = |quality| {
-        let options = WavOptions {
-            sample_rate: SampleRate::Console,
-            quality,
-            loops: 1,
-            fade_seconds: 0.0,
-        };
-        let sequence = prepare(
-            &song,
-            0,
-            &Instruments::console(),
-            &mut VoiceNames::default(),
-        );
-        let sequence = sequence.ok().flatten().ok_or("a refused song")?;
-        let export = WavExport::new(&song, sequence, &options);
-        let mut export = export.map_err(|err| err.to_string())?;
-        export.advance(usize::MAX);
-        export
-            .into_bytes()
-            .ok_or_else(|| String::from("no sound file"))
-    };
-    assert_eq!(console, &heard(AudioQuality::Classic)?);
-    assert_ne!(console, &heard(AudioQuality::Ultra)?);
-    Ok(())
-}
-
-#[test]
-fn each_state_of_an_export_follows_from_the_one_before() -> Result<(), String> {
-    let mut desk = Desk::new()?;
-    let state = |desk: &mut Desk| desk.call("export.status", &json!({}));
-    assert_eq!(
-        state(&mut desk)?,
-        json!({"state": "idle", "progress": 0.0, "bytes": 0})
-    );
-    assert_eq!(desk.reason("export.start", &wav(48_000)), "empty_song");
-    assert_eq!(state(&mut desk)?["state"], "idle");
-    let track = desk.song_with(&json!([note(0, 60, 100, 40)]))?;
-    desk.call("track.update", &json!({"track": track, "steps": 48}))?;
-    finished(&mut desk, &wav(48_000))?;
-    assert_eq!(state(&mut desk)?["state"], "done");
-    assert_eq!(desk.call("export.start", &wav(48_000))?["state"], "running");
-    assert_eq!(desk.reason("export.start", &wav(48_000)), "busy");
-    assert_eq!(desk.call("export.cancel", &json!({}))?["state"], "idle");
-    let mut running = desk.call("export.start", &wav(48_000))?;
-    while running["state"] == "running" {
-        running = state(&mut desk)?;
-    }
-    assert_eq!(desk.call("export.cancel", &json!({}))?["bytes"], 0);
-    assert_eq!(desk.session.take_export(), None);
-    Ok(())
-}
-
-#[test]
-fn another_song_drops_the_export_of_the_one_before() -> Result<(), String> {
-    let console = json!({"title": "", "bank": {"source": "console"}});
-    for is_finished in [false, true] {
-        for method in ["song.new", "song.open"] {
-            let mut desk = Desk::new()?;
-            desk.song_with(&json!([note(0, 60, 100, 40)]))?;
-            let saved = desk.call("song.save", &json!({}))?;
-            let mut state = desk.call("export.start", &wav(32_768))?;
-            while is_finished && state["state"] == "running" {
-                state = desk.call("export.status", &json!({}))?;
-            }
-            assert_eq!(
-                desk.reason("song.open", &json!({"file": ""})),
-                "invalid_file"
-            );
-            assert_eq!(
-                desk.call("export.status", &json!({}))?["state"],
-                state["state"]
-            );
-            desk.events();
-            let params = if method == "song.new" {
-                &console
-            } else {
-                &saved
-            };
-            desk.call(method, params)?;
-            let events = desk.events();
-            assert!(events.contains(&"export.changed".to_owned()), "{events:?}");
-            let left = desk.call("export.status", &json!({}))?;
-            assert_eq!(left, json!({"state": "idle", "progress": 0.0, "bytes": 0}));
-            assert_eq!(desk.session.take_export(), None, "{method}");
-        }
-    }
-    Ok(())
-}
-
-#[test]
-fn a_change_leaves_the_export_that_is_under_way() -> Result<(), String> {
-    let mut desk = Desk::new()?;
-    let track = desk.song_with(&json!([note(0, 60, 100, 40)]))?;
-    let before = finished(&mut desk, &wav(32_768))?;
-    desk.call("export.start", &wav(32_768))?;
-    let added = json!({"track": track, "notes": [note(48, 72, 100, 40)]});
-    desk.call("note.add", &added)?;
-    desk.call("track.update", &json!({"track": track, "steps": 96}))?;
-    while desk.call("export.status", &json!({}))?["state"] == "running" {}
-    assert_eq!(desk.session.take_export(), Some(before));
     Ok(())
 }

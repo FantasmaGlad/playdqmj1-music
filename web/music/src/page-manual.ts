@@ -65,8 +65,8 @@ export const PAGE_MANUAL = {
     params: NOTHING, result: { type: "array", items: KEPT }, example: {}, reasons: [], events: [],
   },
   "project.open": {
-    help: "Open a kept song in this tab. A song with changes that it replaces is kept.",
-    params: KEPT_ID, result: NOTHING, example: { id: ID }, reasons: ["no_rom", "unknown_song", "out_of_range", "invalid_file", "in_use"], events: ["song.changed", "transport.changed"],
+    help: "Open a kept song in this tab. A song with changes that it replaces is kept, and its export is dropped.",
+    params: KEPT_ID, result: NOTHING, example: { id: ID }, reasons: ["no_rom", "unknown_song", "out_of_range", "invalid_file", "in_use"], events: ["export.changed", "song.changed", "transport.changed"],
   },
   "project.save": {
     help: "Download a kept song as a file, readable or not.",

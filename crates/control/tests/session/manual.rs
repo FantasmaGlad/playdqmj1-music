@@ -33,7 +33,9 @@ pub fn fits(schema: &Value, value: &Value) -> bool {
         return expected == value;
     }
     if let Some(options) = schema["enum"].as_array() {
-        return options.contains(value);
+        let number = value.as_f64();
+        let is_equal = |known: &Value| known == value || number.is_some_and(|n| known == n);
+        return options.iter().any(is_equal);
     }
     let is = |kind: &Value| match kind.as_str() {
         Some("null") => value.is_null(),
@@ -89,7 +91,7 @@ fn object_fits(schema: &Value, value: &Value) -> bool {
 fn the_contract_names_every_reason_and_its_version() -> Result<(), String> {
     let mut desk = Desk::new()?;
     let contract = desk.call("contract", &json!({}))?;
-    assert_eq!(contract["version"], 1);
+    assert_eq!(contract["version"], 2);
     let reasons = list(&contract["reasons"]).iter().map(|its| &its["reason"]);
     let known: Vec<Value> = Reason::ALL.iter().map(|its| json!(its.id())).collect();
     assert_eq!(reasons.cloned().collect::<Vec<_>>(), known);

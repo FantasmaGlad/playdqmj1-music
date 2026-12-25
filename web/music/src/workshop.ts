@@ -124,7 +124,6 @@ export class Workshop {
       },
       after: (method) => {
         this.requested(method);
-        if (method === "export.start") this.files.exportStarted();
         this.autosave.after(method);
       },
     }, opened);
@@ -205,8 +204,6 @@ export class Workshop {
   private requested(method: string): void {
     const from = OPENINGS[method];
     if (from === undefined) return;
-    if (this.model.exported.state !== "idle") this.session.request({ method: "export.cancel" });
-    this.files.forgetExport();
     this.model.opened(from);
     this.model.savedRevision = this.model.song?.revision ?? null;
     this.say("");
@@ -278,8 +275,9 @@ export class Workshop {
 
   private advanceExport(): void {
     const end = performance.now() + EXPORT_TURN_MS;
-    do this.model.refreshExport();
+    do this.files.advanceExport();
     while (this.model.exported.state === "running" && performance.now() < end);
+    this.model.refreshExport();
     this.exporting = this.model.exported.state === "running";
     if (this.exporting) this.turns.port2.postMessage(null);
   }

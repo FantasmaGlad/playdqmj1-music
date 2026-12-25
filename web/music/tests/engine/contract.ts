@@ -1,4 +1,4 @@
-import music from "../../../../crates/control/schema/music-v1.json" with { type: "json" };
+import music from "../../../../crates/control/schema/music-v2.json" with { type: "json" };
 
 type Shape = {
   readonly $ref?: string;
