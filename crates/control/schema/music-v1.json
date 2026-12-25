@@ -225,7 +225,7 @@
         "state": {"type": "string", "enum": ["idle", "running", "done", "failed"]},
         "progress": {"type": "number", "minimum": 0, "maximum": 1},
         "bytes": {"type": "integer", "minimum": 0},
-        "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "invalid_file", "busy", "unsupported"]}
+        "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "empty_song", "invalid_file", "busy", "unsupported"]}
       },
       "required": ["state", "progress", "bytes"],
       "additionalProperties": false
@@ -244,7 +244,7 @@
         "type": "object",
         "properties": {
           "state": {"type": "string", "enum": ["stopped", "playing", "paused"]},
-          "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "invalid_file", "busy", "unsupported"]},
+          "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "empty_song", "invalid_file", "busy", "unsupported"]},
           "message": {"type": "string"}
         },
         "required": ["state"],
@@ -275,6 +275,7 @@
     {"reason": "unknown_track", "help": "The song has no track of this identifier."},
     {"reason": "unknown_event", "help": "The track has no note or setting of this identifier."},
     {"reason": "out_of_range", "help": "A value, a place, a length or a count is out of its range."},
+    {"reason": "empty_song", "help": "The song has no step to export."},
     {"reason": "invalid_file", "help": "The ROM or the song file cannot be read."},
     {"reason": "busy", "help": "An export is already running."},
     {"reason": "unsupported", "help": "The song, the sequence or the format has no equivalent here, or finds no memory."}
@@ -1190,7 +1191,7 @@
         "additionalProperties": false
       },
       "result": {"$ref": "Export"},
-      "reasons": ["no_rom", "out_of_range", "invalid_file", "busy", "unsupported"],
+      "reasons": ["no_rom", "out_of_range", "empty_song", "invalid_file", "busy", "unsupported"],
       "events": ["export.changed"],
       "example": {"format": "wav", "sample_rate": 48000, "loops": 2, "fade_seconds": 5}
     },

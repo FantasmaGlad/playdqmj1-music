@@ -12,18 +12,20 @@ pub enum Reason {
     UnknownTrack,
     UnknownEvent,
     OutOfRange,
+    EmptySong,
     InvalidFile,
     Busy,
     Unsupported,
 }
 
 impl Reason {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::NoRom,
         Self::UnknownSong,
         Self::UnknownTrack,
         Self::UnknownEvent,
         Self::OutOfRange,
+        Self::EmptySong,
         Self::InvalidFile,
         Self::Busy,
         Self::Unsupported,
@@ -36,6 +38,7 @@ impl Reason {
             Self::UnknownTrack => "unknown_track",
             Self::UnknownEvent => "unknown_event",
             Self::OutOfRange => "out_of_range",
+            Self::EmptySong => "empty_song",
             Self::InvalidFile => "invalid_file",
             Self::Busy => "busy",
             Self::Unsupported => "unsupported",
@@ -119,7 +122,8 @@ impl From<ExtractError> for Fault {
 impl From<WavError> for Fault {
     fn from(err: WavError) -> Self {
         let reason = match err {
-            WavError::Empty | WavError::TooLong => Reason::OutOfRange,
+            WavError::Empty => Reason::EmptySong,
+            WavError::TooLong => Reason::OutOfRange,
             WavError::NoRoom | WavError::Refused => Reason::Unsupported,
         };
         Self::new(reason, err.to_string())

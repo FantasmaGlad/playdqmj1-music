@@ -503,7 +503,7 @@ fn each_state_of_an_export_follows_from_the_one_before() -> Result<(), String> {
         state(&mut desk)?,
         json!({"state": "idle", "progress": 0.0, "bytes": 0})
     );
-    assert_eq!(desk.reason("export.start", &wav(48_000)), "out_of_range");
+    assert_eq!(desk.reason("export.start", &wav(48_000)), "empty_song");
     assert_eq!(state(&mut desk)?["state"], "idle");
     let track = desk.song_with(&json!([note(0, 60, 100, 40)]))?;
     desk.call("track.update", &json!({"track": track, "steps": 48}))?;

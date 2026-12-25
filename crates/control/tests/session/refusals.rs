@@ -174,6 +174,7 @@ fn of_sounds() -> Vec<Case> {
         (Before::Track, "export.start", wav("wav", 0)),
         (Before::Track, "export.start", wav("midi", 1)),
         (Before::Exporting, "export.start", wav("wav", 1)),
+        (Before::Nothing, "export.start", wav("wav", 1)),
         (Before::Missing, "budget.get", json!({})),
     ];
     for (method, params) in [
