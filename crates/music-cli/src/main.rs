@@ -7,6 +7,8 @@ use serde_json::Value;
 
 const USAGE: &str = include_str!("usage.txt");
 const LONGEST_LINE: u64 = MAX_REQUEST as u64 + 1;
+const LARGEST_ROM_MIB: u64 = 512;
+const LARGEST_ROM: u64 = LARGEST_ROM_MIB << 20;
 
 #[derive(Debug, Default)]
 struct Options {
@@ -41,7 +43,16 @@ fn refusal(answer: &str) -> Option<String> {
 }
 
 fn attach(session: &mut Session, path: &PathBuf) -> Result<(), String> {
-    let bytes = std::fs::read(path).map_err(|err| format!("{}: {err}", path.display()))?;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|file| file.take(LARGEST_ROM + 1).read_to_end(&mut bytes))
+        .map_err(|err| format!("{}: {err}", path.display()))?;
+    if bytes.len() as u64 > LARGEST_ROM {
+        return Err(format!(
+            "{} is larger than {LARGEST_ROM_MIB} MiB, the size of the largest Nintendo DS ROM",
+            path.display()
+        ));
+    }
     refusal(&session.attach_rom(&bytes)).map_or(Ok(()), Err)
 }
 
@@ -94,9 +105,7 @@ fn export(session: &mut Session, path: &PathBuf) -> Result<(), String> {
             .as_ref()
             .and_then(|a| a.get("result")?.get("state")?.as_str());
         if state != Some("running") {
-            let refused = session
-                .refused_export()
-                .unwrap_or("no request started an export");
+            let refused = session.refused_export().unwrap_or("no export is under way");
             return Err(refused.to_owned());
         }
     }

@@ -191,6 +191,42 @@ fn a_file_lasts_1800_seconds_with_its_fade() -> Result<(), String> {
     Ok(())
 }
 
+fn beside_a_loop(second: &[u8]) -> Vec<u8> {
+    const LOOPED: &[u8] = &[
+        0xFE, 3, 0, 0x93, 1, 21, 0, 0, 0xC7, 0, 0x81, 2, 60, 127, 40, 0x80, 96, 0x94, 12, 0, 0,
+    ];
+    [LOOPED, second].concat()
+}
+
+#[test]
+fn a_track_without_a_loop_is_kept_until_it_ends() -> Result<(), String> {
+    let once = [&lasting(480)[..5], &[72, 127, 48, 0x80, 48, 0xFF]].concat();
+    let song = beside_a_loop(&[&[0xC7, 0], &once[..]].concat());
+    for (loops, fade, expected) in [(1, 0.0, 5.5), (2, 1.0, 6.5), (8, 1.0, 9.0)] {
+        let [left, _] = heard(&song, loops, fade)?;
+        let length = left.len() as f64 / 32_768.0;
+        assert!((length - expected).abs() < 0.02, "{loops}: {length}");
+        assert!(peak(&left, 5.45, 5.49) > 10_000, "{loops}");
+    }
+    let console = SampleRate::Console;
+    let long = beside_a_loop(&lasting(96 * 1_795));
+    assert!(export(&long, &options(console, 1, 4.0))?.is_ok());
+    let refused = export(&long, &options(console, 1, 6.0))?;
+    assert_eq!(refused.err(), Some(WavError::TooLong));
+    Ok(())
+}
+
+#[test]
+fn loops_of_two_lengths_last_the_turns_of_the_one_that_ends_last() -> Result<(), String> {
+    let song = beside_a_loop(&[0xC7, 0, 0x81, 2, 0x80, 0x81, 16, 0x94, 23, 0, 0]);
+    for (loops, expected) in [(1, 1.5), (2, 3.0), (3, 4.5)] {
+        let [left, _] = heard(&song, loops, 0.0)?;
+        let length = left.len() as f64 / 32_768.0;
+        assert!((length - expected).abs() < 0.02, "{loops}: {length}");
+    }
+    Ok(())
+}
+
 #[test]
 fn a_song_without_a_length_or_too_long_is_refused() -> Result<(), String> {
     let refused =

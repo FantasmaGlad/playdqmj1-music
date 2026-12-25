@@ -151,7 +151,7 @@ impl Session {
     fn edited(&mut self) {
         self.pace = Pace::new(&self.editor.song, 0);
         self.listeners.forget();
-        self.transport.edited();
+        self.transport.edited(&self.editor.song);
         let song = &self.editor.song;
         let is_gone = |held: &Held| song.track(held.track).is_none();
         self.outbox.extend(self.transport.silence(is_gone));
@@ -179,8 +179,10 @@ impl Session {
         let revision = self.editor.revision() + 1;
         self.editor = Editor::at(song, revision);
         self.names.retire();
-        self.heard = Memory::default();
         self.budget = None;
+        if !self.export.is_idle() {
+            self.cancel_export();
+        }
         self.transport_changed();
         Ok(())
     }
@@ -255,6 +257,7 @@ impl Session {
     }
 
     pub(crate) fn silence(&mut self) {
+        self.heard = Memory::default();
         drop(self.transport.silence(|_| true));
         if self.is_awake {
             self.send([Message::Audio(AudioCommand::StopAll)]);

@@ -13,6 +13,7 @@ pub const FORMAT: &str = "playdqmj1-song";
 pub const VERSION: u32 = 1;
 pub const MAX_FILE: usize = 16 << 20;
 const LARGEST_ID: u32 = u32::MAX / 2;
+const LARGEST_KEPT_ID: u32 = LARGEST_ID / 2;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FileError {
@@ -224,8 +225,13 @@ pub fn load(text: &str) -> Result<Song, FileError> {
     if identity.version != VERSION {
         return Err(FileError::OtherVersion(identity.version));
     }
-    let file: FileSong = serde_json::from_str(text).map_err(unreadable)?;
+    let mut file: FileSong = serde_json::from_str(text).map_err(unreadable)?;
     check(&file)?;
+    if file.tracks.iter().any(|track| track.id > LARGEST_KEPT_ID) {
+        for (id, track) in (1..).zip(&mut file.tracks) {
+            track.id = id;
+        }
+    }
     let player = Player {
         volume: file.player.volume,
         voice_priority: file.player.voice_priority,

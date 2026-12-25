@@ -1,7 +1,7 @@
 use playdqmj1_core::nds::Region;
 use playdqmj1_song::file::{FileError, MAX_FILE, load, save};
 use playdqmj1_song::song::Bank;
-use playdqmj1_song::{Event, Song};
+use playdqmj1_song::{Editor, Event, Song};
 
 use crate::opened;
 
@@ -94,6 +94,36 @@ fn a_file_is_bounded_as_a_song_is() {
     assert_eq!(refused(127, &most), None);
     let more = [track_of(1, &full.join(","))];
     assert_eq!(refused(127, &more), invalid("more than 65536 events"));
+}
+
+#[test]
+fn a_song_opened_with_the_largest_identifiers_can_grow_and_open_again() -> Result<(), String> {
+    const LARGEST: usize = (1 << 31) - 1;
+    for ids in [[LARGEST, 3], [2, LARGEST - 1], [5, 9]] {
+        let file = file_of(
+            127,
+            &ids.map(|id| track_of(id, r#"{"at":1,"repeats":true}"#)),
+        );
+        let song = load(&file).map_err(|err| err.to_string())?;
+        let opened: Vec<u32> = song.tracks.iter().map(|track| track.id).collect();
+        let mut editor = Editor::new(song);
+        let added = editor.add_track(String::new(), 0);
+        let added = added.map_err(|err| err.to_string())?;
+        let of_tracks = editor.song.tracks.iter().map(|track| track.id);
+        let of_events = editor.song.tracks.iter().flat_map(|track| &track.events);
+        let mut every: Vec<u32> = of_tracks.chain(of_events.map(|event| event.id)).collect();
+        let count = every.len();
+        every.sort_unstable();
+        every.dedup();
+        assert_eq!(every.len(), count);
+        let saved = save(&editor.song).map_err(|err| err.to_string())?;
+        let again = load(&saved).map_err(|err| format!("{ids:?}: {err}"))?;
+        assert!(again.track(added).is_some());
+        assert!(editor.undo() && editor.song.track(added).is_none());
+        let expected = if ids == [5, 9] { [5, 9] } else { [1, 2] };
+        assert_eq!(opened, expected);
+    }
+    Ok(())
 }
 
 #[test]

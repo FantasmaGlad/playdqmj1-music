@@ -157,6 +157,26 @@ impl Track {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Course {
+    Ends(u32),
+    Repeats { start: u32, end: u32 },
+}
+
+impl Course {
+    pub fn fold(self, step: u64) -> u32 {
+        let folded = match self {
+            Self::Repeats { start, end } if step >= u64::from(end) => {
+                let len = u64::from(end - start).max(1);
+                u64::from(start) + (step - u64::from(end)) % len
+            }
+            Self::Repeats { .. } => step,
+            Self::Ends(end) => step.min(u64::from(end)),
+        };
+        folded as u32
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Song {
     pub title: String,
@@ -222,15 +242,14 @@ impl Song {
             .map(|(steps, start)| (start, steps))
     }
 
+    pub fn course(&self) -> Course {
+        match self.repeated() {
+            Some((start, end)) => Course::Repeats { start, end },
+            None => Course::Ends(self.steps()),
+        }
+    }
+
     pub fn fold(&self, step: u64) -> u32 {
-        let folded = match self.repeated() {
-            Some((start, end)) if step >= u64::from(end) => {
-                let len = u64::from(end - start).max(1);
-                u64::from(start) + (step - u64::from(end)) % len
-            }
-            Some(_) => step,
-            None => step.min(u64::from(self.steps())),
-        };
-        folded as u32
+        self.course().fold(step)
     }
 }

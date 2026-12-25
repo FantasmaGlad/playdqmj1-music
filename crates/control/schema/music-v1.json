@@ -1177,7 +1177,7 @@
     },
     {
       "name": "export.start",
-      "help": "Start to write the song to a sound file, of 1800 seconds at most. A song that repeats plays its loop the given number of times, then fades. Another song ends when its last note is silent, 10 seconds after its last step at most, with a fade of 1 second. Each export.status goes on with it.",
+      "help": "Start to write the song to a sound file, of 1800 seconds at most. A song that repeats plays its loop the given number of times, and goes on until its tracks without a loop have ended, then fades. Another song ends when its last note is silent, 10 seconds after its last step at most, with a fade of 1 second. Each export.status goes on with it. A change of the song leaves it as it is, another song drops it.",
       "params": {
         "type": "object",
         "properties": {

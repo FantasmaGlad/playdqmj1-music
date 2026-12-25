@@ -61,6 +61,19 @@ const PIECES: &[(&str, &[u8])] = &[
             0x81, 7, 72, 100, 120, 0x80, 0x81, 0, 0xFF,
         ],
     ),
+    (
+        "a tied note that slides over a time, after one that slides over its length",
+        &[
+            0xC7, 0, 0x81, 2, 0xC8, 1, 53, 100, 30, 0xCF, 20, 0xCE, 1, 67, 100, 96, 0x80, 96, 0xFF,
+        ],
+    ),
+    (
+        "tied notes that slide over a time, around one that slides over its length",
+        &[
+            0xC7, 0, 0x81, 2, 0xCF, 20, 0xCE, 1, 0xC8, 1, 40, 100, 30, 0x80, 10, 0xCF, 0, 55, 100,
+            30, 0x80, 10, 0xCF, 30, 75, 100, 90, 0x80, 90, 0xFF,
+        ],
+    ),
 ];
 
 fn close(whole: &[Heard], found: &[Heard]) -> bool {

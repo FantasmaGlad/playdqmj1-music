@@ -178,6 +178,27 @@ fn a_song_that_repeats_comes_back_to_its_loop() -> Result<(), String> {
 }
 
 #[test]
+fn a_loop_that_changes_its_tempo_does_not_grow_as_it_plays() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    let track = desk.song_with(&json!([note(0, 60, 1)]))?;
+    for (at, value) in [(0, 999), (1, 998), (2, 999), (3, 998)] {
+        let tempo = json!({"track": track, "at": at, "name": "tempo", "value": value});
+        desk.call("setting.set", &tempo)?;
+    }
+    desk.call("song.loop", &json!({"start": 0, "steps": 4}))?;
+    desk.call("transport.play", &json!({}))?;
+    let mut size = |seconds| {
+        desk.hear(seconds);
+        let playing = status(&mut desk)?;
+        assert_eq!(playing["state"], "playing");
+        Ok::<_, String>(format!("{:?}", desk.session).len())
+    };
+    let (early, late) = (size(1.0)?, size(10.0)?);
+    assert!(late < early + 1_000, "{early} {late}");
+    Ok(())
+}
+
+#[test]
 fn a_key_sounds_until_it_is_released_and_nine_keys_take_eight_places() -> Result<(), String> {
     let mut desk = Desk::new()?;
     let track = desk.song_with(&json!([]))?;

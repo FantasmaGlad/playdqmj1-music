@@ -49,7 +49,7 @@ struct Segment {
 
 impl Segment {
     const fn done_after(&self, tick: u64) -> u64 {
-        self.done + (self.counter + (tick - self.tick) * self.tempo) / COUNTS_PER_STEP
+        self.done + (self.counter + tick.saturating_sub(self.tick) * self.tempo) / COUNTS_PER_STEP
     }
 
     const fn tick_of(&self, step: u64) -> u64 {
@@ -167,10 +167,19 @@ impl Pace {
         true
     }
 
+    fn index(&self, is_past: impl Fn(&Segment) -> bool) -> usize {
+        let after = self.segments.partition_point(|segment| !is_past(segment));
+        after.max(1) - 1
+    }
+
+    pub fn forget_before(&mut self, ticks: u64) {
+        let known = self.index(|segment| segment.tick >= ticks);
+        self.segments.drain(..known);
+    }
+
     fn segment(&mut self, is_past: impl Fn(&Segment) -> bool) -> Segment {
         while !is_past(&self.last()) && self.extend() {}
-        let after = self.segments.partition_point(|segment| !is_past(segment));
-        self.segments[after.max(1) - 1]
+        self.segments[self.index(is_past)]
     }
 
     pub fn steps_after(&mut self, ticks: u64) -> u64 {

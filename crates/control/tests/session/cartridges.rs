@@ -158,13 +158,44 @@ fn a_cartridge_that_ends_too_early_is_refused_where_it_ends() -> Result<(), Stri
     Ok(())
 }
 
+fn word(bytes: &[u8], at: usize) -> usize {
+    let word = bytes[at..].first_chunk();
+    word.map_or(0, |word| u32::from_le_bytes(*word) as usize)
+}
+
+#[test]
+fn a_cartridge_cut_anywhere_is_refused() -> Result<(), String> {
+    const HEADER_LEN: usize = 0x40;
+    let (sounds, mut session) = (sounds(), Desk::new()?.session);
+    let whole = cartridge(b'P', &sounds);
+    let mut cause = |rom: Vec<u8>| {
+        let answer = session.attach_rom(&Clamped(rom));
+        let answer: Value = serde_json::from_str(&answer).unwrap_or_default();
+        let message = answer["error"]["message"].as_str()?;
+        message
+            .strip_prefix("the ROM cannot be read: ")
+            .map(str::to_owned)
+    };
+    assert_eq!(cause(whole.clone()), None);
+    for len in 0..whole.len() {
+        assert!(cause(whole[..len].to_vec()).is_some(), "{len} bytes");
+    }
+    let tables = HEADER_LEN..word(&sounds, 0x20) + word(&sounds, 0x24);
+    for len in 0..sounds.len() {
+        let followed = [&cartridge(b'P', &sounds[..len])[..], &sounds[len..]].concat();
+        let found = cause(followed);
+        assert!(found.is_some(), "a sound archive of {len} bytes");
+        if tables.contains(&len) {
+            let early = "its sound archive ends too early";
+            assert_eq!(found.as_deref(), Some(early), "{len}");
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn a_cartridge_whose_sound_files_overlap_is_refused() -> Result<(), String> {
     let mut sounds = sounds();
-    let word = |bytes: &[u8], at: usize| {
-        let word = bytes[at..].first_chunk();
-        word.map_or(0, |word| u32::from_le_bytes(*word) as usize)
-    };
     let table = word(&sounds, 0x20) + 12;
     for entry in 0..5 {
         let at = table + entry * 16;
