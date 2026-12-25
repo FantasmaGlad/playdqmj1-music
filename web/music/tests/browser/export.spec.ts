@@ -300,6 +300,47 @@ test("a song that is checked in part says so, without a loss that it does not ha
   await expect(studio.page.locator("#export-warning p")).toHaveText(["Seul le début du morceau a été vérifié : des notes pourraient rester muettes plus loin."]);
 });
 
+async function tapOn({ page }: StudioPage, id: string): Promise<() => Promise<void>> {
+  const { x, y, width, height } = (await page.locator(id).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  return () => page.touchscreen.tap(x + width / 2, y + height / 2);
+}
+
+test.describe("by touch", () => {
+  test.use({ hasTouch: true });
+
+  test("two quick taps on the export start one, a later one cancels it, and a tap after another button counts", async ({ studio }) => {
+    await studio.open();
+    await lengthen(studio, 96_000);
+    await openExport(studio);
+    await expect(studio.page.locator("#export-estimate")).not.toBeEmpty();
+    await studio.drawn();
+    const tap = await tapOn(studio, "#export");
+    await studio.page.locator("#close-export").evaluate((close) => close.addEventListener("click", (event) => event.stopPropagation()));
+    const tapAnother = await tapOn(studio, "#close-export");
+    for (const taps of [2, 3]) {
+      await tapAnother();
+      for (let turn = 0; turn < taps; turn += 1) await tap();
+      expect((await status(studio)).state).toBe("running");
+      await studio.page.waitForTimeout(600);
+      await tap();
+      expect((await status(studio)).state).toBe("idle");
+      await studio.page.waitForTimeout(600);
+    }
+  });
+
+  test("the second click, or the second tap, of another button counts", async ({ studio }) => {
+    await studio.open();
+    const button = studio.page.locator("#zoom-in");
+    const tap = await tapOn(studio, "#zoom-in");
+    const widthOf = async (): Promise<number> => (await studio.request<View>("view.get")).step_width;
+    for (const twice of [() => button.dblclick(), async () => { await tap(); await tap(); }]) {
+      await studio.request("view.set", { step_width: 1 });
+      await twice();
+      expect(await widthOf()).toBeCloseTo(1.25 ** 2, 5);
+    }
+  });
+});
+
 test("the click that refuses a value starts no export, and an emptied field is refused with its limits", async ({ studio }) => {
   await studio.open();
   await studio.request("song.loop", { start: 0 });

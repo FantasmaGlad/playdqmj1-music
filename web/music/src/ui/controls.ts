@@ -9,6 +9,8 @@ import { part, setText } from "./dom.ts";
 import type { Model } from "../view/model.ts";
 
 type Run = (work: Promise<unknown>) => void;
+const SAME_GESTURE_MS = 500;
+
 type Control = HTMLInputElement | HTMLSelectElement;
 
 const actionOf = (button: HTMLElement): Action => ACTIONS[button.dataset["action"] as ActionName];
@@ -36,13 +38,14 @@ export class Controls {
   private readonly text: Text;
   private edited: Control | null = null;
   private isGestureSpent = false;
+  private lastTouch: { readonly at: number; readonly on: Element | null } | null = null;
 
   constructor(root: HTMLElement, context: Context, run: Run, refuse: (message: string) => void) {
     this.root = root;
     this.model = context.model;
     this.text = context.text;
     for (const type of ["pointerdown", "keydown", "keyup"]) {
-      root.addEventListener(type, (event) => { this.isGestureSpent = event instanceof KeyboardEvent && event.repeat; }, { capture: true });
+      root.addEventListener(type, (event) => { this.isGestureSpent = event instanceof KeyboardEvent ? event.repeat : this.isTouchedAgain(event as PointerEvent); }, { capture: true });
     }
     root.addEventListener("click", ({ target, detail }) => {
       const isSpent = this.isGestureSpent || detail > 1;
@@ -84,6 +87,12 @@ export class Controls {
   refresh(): void {
     for (const button of this.root.querySelectorAll<HTMLElement>("button[data-action]")) this.showButton(button);
     for (const control of this.root.querySelectorAll<Control>("[data-field]")) if (control !== this.edited) this.show(control);
+  }
+
+  private isTouchedAgain({ pointerType, target, timeStamp: at }: PointerEvent): boolean {
+    const [before, on] = [this.lastTouch, target instanceof Element ? target.closest("button") : null];
+    this.lastTouch = pointerType === "touch" ? { at, on } : null;
+    return before !== null && this.lastTouch !== null && on !== null && on === before.on && at - before.at < SAME_GESTURE_MS;
   }
 
   private isField(target: EventTarget | null): target is Control {
