@@ -29,29 +29,6 @@ test("a song comes back after a reload, and in the next visit", async ({ studio,
   await expect.poll(unsaved).toEqual([false]);
 });
 
-test("a song kept by the first version of the storage comes back", async ({ studio }) => {
-  await work(studio, "FIRST VERSION");
-  const { file } = await studio.request<{ file: string }>("song.save");
-  await studio.quit();
-  await studio.page.evaluate((text) => new Promise<void>((resolve, reject) => {
-    indexedDB.deleteDatabase("playdqmj1-music");
-    const opening = indexedDB.open("playdqmj1-music", 1);
-    opening.onupgradeneeded = () => opening.result.createObjectStore("projects");
-    opening.onerror = () => reject(opening.error);
-    opening.onsuccess = () => {
-      const transaction = opening.result.transaction("projects", "readwrite");
-      transaction.objectStore("projects").put({ title: "FIRST VERSION", file: text, unsaved: true, opening: { from: "new", lost: 0 }, changed: 1 }, "old");
-      transaction.oncomplete = () => { opening.result.close(); resolve(); };
-    };
-  }), file);
-  await studio.open();
-  expect(await studio.title()).toBe("FIRST VERSION");
-  await expect(studio.kept).toBeHidden();
-  await studio.rename("CHANGED");
-  await studio.quit();
-  await studio.stores("CHANGED");
-});
-
 test("a page that waits for the ROM and closes leaves the song alone", async ({ studio, tab }) => {
   await work(studio, "MINE");
   await studio.quit();

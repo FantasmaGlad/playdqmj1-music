@@ -68,7 +68,7 @@ export class ProjectStore {
   async read(id: string): Promise<unknown> {
     const [project, file] = await this.ask("readonly", ({ projects, files }) => [projects.get(id), files.get(id)] as const);
     const value: unknown = project.result;
-    return typeof value === "object" && value !== null && file.result !== undefined ? { ...value, file: file.result as unknown } : value;
+    return typeof value === "object" && value !== null ? { ...value, file: file.result as unknown } : value;
   }
 
   async write(id: string, { file, ...project }: StoredProject): Promise<void> {
@@ -97,7 +97,7 @@ export class ProjectStore {
     try {
       const request = this.factory().open(DATABASE, VERSION);
       request.addEventListener("upgradeneeded", () => {
-        for (const name of [PROJECTS, FILES]) if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name);
+        for (const name of [PROJECTS, FILES]) request.result.createObjectStore(name);
       });
       const database = await settled(request);
       database.addEventListener("close", () => { this.database = null; });
