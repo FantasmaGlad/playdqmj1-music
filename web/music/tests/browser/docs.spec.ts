@@ -1,5 +1,6 @@
 import { apiPage, EXAMPLE } from "../../docs/api-page.ts";
 import { PATHS } from "../../docs/standards.ts";
+import type { Api } from "../../src/api.ts";
 import type { Song } from "../../src/engine/contract.ts";
 import { plainText } from "../plain-text.ts";
 import { syntheticRom } from "./rom.ts";
@@ -22,6 +23,28 @@ test("the documented script runs as it is written, before the page is ready and 
   await studio.ready();
   expect(await studio.page.evaluate(program)).toEqual(early);
 });
+
+const ENDS: readonly (readonly [name: string, turn: (music: Api) => Partial<Api>])[] = [
+  ["dropped", (music) => ({
+    request: async (call) => {
+      const answer = await music.request<never>(call);
+      if (call.method === "export.start") await music.request({ method: "export.cancel" });
+      return answer;
+    },
+  })],
+  ["failed", (music) => ({
+    on: (name, listener) => music.on(name, (params) => listener((params as { state: string }).state === "done" ? { state: "failed" } : params)),
+  })],
+];
+
+for (const [name, turn] of ENDS) {
+  test(`the documented script tells that its export is ${name}`, async ({ studio }) => {
+    await studio.open();
+    const script = `(async (window) => { ${EXAMPLE}; return "a file"; })({ playdqmj1Music: { ...playdqmj1Music, ...(${turn.toString()})(playdqmj1Music) } })`;
+    const waiting = 'new Promise((resolve) => { setTimeout(resolve, 5000, "still waiting"); })';
+    expect(await studio.page.evaluate(`Promise.race([${script}.catch(String), ${waiting}])`)).toMatch(/^Error: the export/);
+  });
+}
 
 test("the page is ready once its ROM and its song are open", async ({ studio }) => {
   says("A promise that settles once the page has opened the ROM and the song that the browser keeps.");

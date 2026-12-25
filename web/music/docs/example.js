@@ -17,11 +17,12 @@ await music.request({
   },
 });
 
-const finished = new Promise((resolve) => {
+const finished = new Promise((resolve, reject) => {
   const remove = music.on("export.changed", ({ state }) => {
-    if (state !== "done") return;
+    if (state === "running") return;
     remove();
-    resolve();
+    if (state === "done") resolve();
+    else reject(new Error(`the export ended as ${state}`));
   });
 });
 await music.request({
