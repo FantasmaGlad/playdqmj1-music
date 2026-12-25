@@ -23,7 +23,10 @@ const LAYERS: [Layer; 7] = [
             "serde_json",
         ],
     ),
-    ("crates/export", &["playdqmj1-audio", "playdqmj1-song"]),
+    (
+        "crates/export",
+        &["playdqmj1-audio", "playdqmj1-core", "playdqmj1-song"],
+    ),
     (
         "crates/music-cli",
         &["playdqmj1-music-control", "serde_json"],

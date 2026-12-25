@@ -1,24 +1,22 @@
-use std::collections::{BTreeMap, BTreeSet};
+mod plan;
+
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use playdqmj1_audio::PreparedSequence;
 use playdqmj1_audio::driver::tables::LINEAR_DB;
-use playdqmj1_audio::driver::{CHANNELS, Driver, RegisterWrite, Setup};
-use playdqmj1_audio::prepared::{LEAD, Region, SequenceParts, Summary, TAIL, Wave};
+use playdqmj1_audio::driver::{CHANNELS, Driver, RegisterWrite, Registers, Setup};
+use playdqmj1_audio::prepared::{LEAD, SequenceParts, Summary, TAIL};
 use playdqmj1_audio::sounds::Sounds;
 
-use crate::bank::Instruments;
-use crate::chase::Chase;
-use crate::compile::{CompileError, OwnPrograms, Programs, compile};
+use crate::bank::{InstrumentKind, Instruments};
+use crate::compile::{CompileError, OwnPrograms, compile};
 use crate::pace::Pace;
-use crate::repeat::{MOST_PLAYED, count_played, played};
-use crate::setting::{Name, Value};
-use crate::song::{Event, HIGHEST_KEY, Song, Track};
+use crate::repeat::{MOST_PLAYED, count_played};
+use crate::song::{Song, Track};
+use plan::{Plan, Planned, Read, Trace};
 
 const MOST_TICKS: u64 = 115_200;
-const MOST_NOTES: usize = 65_000;
-const MARKS: usize = 128;
-const PAN_TARGET: i32 = 2;
 const CONTROL_SIZE: u8 = 4;
 const GATE_OFFSET: u16 = 3;
 const CHANNEL_STRIDE: u16 = 16;
@@ -28,6 +26,7 @@ const BUSY_GATE: u32 = 0x80;
 pub struct Lost {
     pub track: u32,
     pub note: u32,
+    pub sound: InstrumentKind,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -38,136 +37,6 @@ pub struct Budget {
     pub bytecode_bytes: usize,
     pub truncated: bool,
     pub halted: bool,
-}
-
-#[derive(Debug, Clone, Copy)]
-struct Read {
-    tick: u64,
-    rank: usize,
-    order: usize,
-    note: Lost,
-}
-
-#[derive(Debug, Default)]
-struct Plan {
-    reads: Vec<Read>,
-    marks: BTreeMap<u32, u16>,
-    programs: Vec<Vec<Region>>,
-    waves: Vec<Wave>,
-    longest: usize,
-    can_be_lost: BTreeSet<u32>,
-    truncated: bool,
-}
-
-impl Programs for Plan {
-    fn program(&mut self, _: &Track, _: u16) -> u16 {
-        0
-    }
-
-    fn of_note(&mut self, _: &Track, note: &Event) -> Option<u16> {
-        Some(self.marks.get(&note.id).copied().unwrap_or(0))
-    }
-
-    fn keeps(&self, name: Name, value: Value) -> bool {
-        match name {
-            Name::Pan | Name::Program => false,
-            Name::ModulationTarget => value != Value::Fixed(PAN_TARGET),
-            _ => true,
-        }
-    }
-}
-
-impl Plan {
-    fn new(song: &Song, instruments: &Instruments, last: u64) -> Self {
-        let mut plan = Self {
-            programs: vec![Vec::new()],
-            ..Self::default()
-        };
-        let mut pace = Pace::new(song, 0);
-        for (rank, track) in song.tracks.iter().enumerate() {
-            plan.schedule(&mut pace, rank, track, song.steps(), last);
-        }
-        plan.reads
-            .sort_by_key(|read| (read.tick, read.rank, read.order));
-        for read in &plan.reads {
-            let next = plan.marks.len() as u16 + 1;
-            plan.marks.entry(read.note.note).or_insert(next);
-        }
-        plan.programs.resize(plan.marks.len() + 1, Vec::new());
-        for track in song.tracks.iter().filter(|track| song.is_heard(track)) {
-            plan.instruments_of(track, instruments);
-        }
-        plan
-    }
-
-    fn schedule(&mut self, pace: &mut Pace, rank: usize, track: &Track, steps: u32, last: u64) {
-        let end = pace.steps_after(last + 1).min(u64::from(steps) + 1);
-        let played = played(track, steps).take_while(|played| played.at < end);
-        for played in played.filter(|played| played.event.note().is_some()) {
-            if self.reads.len() >= MOST_NOTES {
-                self.truncated = true;
-                return;
-            }
-            self.reads.push(Read {
-                tick: pace.tick_of(played.at),
-                rank,
-                order: played.order,
-                note: Lost {
-                    track: track.id,
-                    note: played.event.id,
-                },
-            });
-        }
-    }
-
-    fn instruments_of(&mut self, track: &Track, instruments: &Instruments) {
-        let mut chase = Chase::default();
-        for event in &track.events {
-            if let Some(note) = event.note()
-                && let Some(&mark) = self.marks.get(&event.id)
-            {
-                let program = match chase.get(Name::Program) {
-                    Some(Value::Fixed(program)) => program as u16,
-                    _ => 0,
-                };
-                let key = chase.sounding_key(note.key);
-                let tied = chase.get(Name::Tie) == Some(Value::Fixed(1));
-                if self.give(mark, program, key, instruments) && !tied {
-                    self.can_be_lost.insert(event.id);
-                }
-            }
-            chase.apply(event);
-        }
-    }
-
-    fn give(&mut self, mark: u16, program: u16, key: u8, instruments: &Instruments) -> bool {
-        let Some(mut patch) = instruments.resolve(program, key) else {
-            return false;
-        };
-        let region = |patch| Region {
-            low_key: 0,
-            high_key: HIGHEST_KEY,
-            patch,
-        };
-        patch.pan = (usize::from(mark) % MARKS) as u8;
-        if region(patch).is_wave() {
-            let Some(wave) = instruments.wave(patch.wave) else {
-                return false;
-            };
-            self.longest = self.longest.max(wave.len());
-            let silent = Wave {
-                start: LEAD as u32,
-                ..*wave
-            };
-            let known = self.waves.iter().position(|known| *known == silent);
-            patch.wave = known.unwrap_or_else(|| {
-                self.waves.push(silent);
-                self.waves.len() - 1
-            }) as u16;
-        }
-        self.programs[usize::from(mark)] = vec![region(patch)];
-        true
-    }
 }
 
 #[derive(Debug, Default)]
@@ -187,12 +56,54 @@ impl Starts {
             _ => {}
         }
     }
+
+    fn plays(&mut self, note: &Planned, registers: &Registers) -> bool {
+        match note.trace {
+            Trace::Start(mark) => {
+                let place = self.marks.iter().position(|started| *started == mark);
+                place.map(|place| self.marks.swap_remove(place)).is_some()
+            }
+            Trace::Held(pan) => {
+                let mut channels = registers.channels().iter();
+                channels.any(|channel| channel.is_busy() && channel.pan() == pan)
+            }
+        }
+    }
 }
 
-fn last_checked(song: &Song) -> (u64, bool) {
-    let last = Pace::new(song, 0).tick_within(song.steps().into(), MOST_TICKS);
+fn common_multiple(a: u64, b: u64) -> u64 {
+    let (mut divisor, mut rest) = (a, b);
+    while rest > 0 {
+        (divisor, rest) = (rest, divisor % rest);
+    }
+    (a / divisor).saturating_mul(b)
+}
+
+fn steps_past_the_end(track: &Track) -> u64 {
+    let ends = track.notes().map(|(event, note)| event.at + note.length);
+    ends.max()
+        .unwrap_or(0)
+        .saturating_sub(track.head.steps)
+        .into()
+}
+
+fn until_the_loops_repeat(song: &Song) -> u32 {
     let tracks = song.tracks.iter();
-    let played: u64 = tracks.map(|track| count_played(track, song.steps())).sum();
+    let turns = tracks.filter_map(|track| Some(track.head.steps - track.loop_start()?));
+    let turns = turns.filter(|&turn| turn > 0).map(u64::from);
+    let Some(cycle) = turns.reduce(common_multiple) else {
+        return song.steps();
+    };
+    let held = song.tracks.iter().map(steps_past_the_end).max();
+    let cycles = 1 + held.unwrap_or(0).div_ceil(cycle);
+    let last = u64::from(song.steps()).saturating_add(cycle.saturating_mul(cycles));
+    u32::try_from(last).unwrap_or(u32::MAX)
+}
+
+fn last_checked(song: &Song, steps: u32) -> (u64, bool) {
+    let last = Pace::new(song, 0).tick_within(steps.into(), MOST_TICKS);
+    let tracks = song.tracks.iter();
+    let played: u64 = tracks.map(|track| count_played(track, steps)).sum();
     let share = last.unwrap_or(MOST_TICKS) * MOST_PLAYED / played.max(MOST_PLAYED);
     (share, last.is_none() || played > MOST_PLAYED)
 }
@@ -214,9 +125,10 @@ fn is_halted(summary: Summary, bytecode: &[u8], last: u64) -> bool {
 
 pub fn budget(song: &Song, instruments: &Instruments) -> Result<Budget, CompileError> {
     let own = compile(song, 0, &mut OwnPrograms)?;
-    let (last, is_shortened) = last_checked(song);
-    let mut plan = Plan::new(song, instruments, last);
-    let bytecode = compile(song, 0, &mut plan)?;
+    let steps = until_the_loops_repeat(song);
+    let (last, is_shortened) = last_checked(song, steps);
+    let (mut plan, laid) = Plan::new(song, instruments, steps, last);
+    let bytecode = compile(&laid, 0, &mut plan)?;
     let summary = Summary {
         volume: song.player.volume,
         voice_priority: song.player.voice_priority,
@@ -272,12 +184,16 @@ fn simulate(plan: &Plan, sequence: PreparedSequence, last: u64, found: &mut Budg
         starts.marks.clear();
         driver.tick(&sounds, &mut |write| starts.follow(write));
         for read in waiting {
-            let mark = plan.marks.get(&read.note.note).copied().unwrap_or(0);
-            let mark = (usize::from(mark) % MARKS) as u8;
-            if let Some(place) = starts.marks.iter().position(|started| *started == mark) {
-                starts.marks.swap_remove(place);
-            } else if plan.can_be_lost.contains(&read.note.note) && known.insert(read.note) {
-                found.lost.push(read.note);
+            let note = &plan.notes[read.note];
+            if !starts.plays(note, driver.registers())
+                && let Some(sound) = note.sound
+                && known.insert(note.id)
+            {
+                found.lost.push(Lost {
+                    track: note.track,
+                    note: note.id,
+                    sound,
+                });
             }
         }
         let read = left.partition_point(|read| read.tick <= tick);

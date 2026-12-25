@@ -15,6 +15,7 @@ type Method = (params: Params) => unknown;
 const STEPS_PER_SECOND = 96;
 const DEFAULT_STEPS = 768;
 const EXPORT_SLICES = 4;
+const SONG_VERSION = 2;
 export const FAILING = "Fails";
 
 class Refusal extends Error {
@@ -237,17 +238,19 @@ export class Studio {
         return this.replace(gameSong(song, this.nextId));
       },
       "song.open": ({ file }) => {
-        let song: FakeSong;
+        let parsed: { version?: number; song: FakeSong };
         try {
-          song = (JSON.parse(file) as { song: FakeSong }).song;
+          parsed = JSON.parse(file) as typeof parsed;
         } catch {
           throw new Refusal("invalid_file");
         }
+        const { version = SONG_VERSION, song } = parsed;
+        if (version !== SONG_VERSION) throw new Refusal("other_version");
         if (song.bank.source === "rom" && !this.rom) throw new Refusal("no_rom");
         this.lastId = Math.max(this.lastId, ...song.tracks.flatMap(({ id, list, settings }) => [id, ...[...list, ...settings].map((each) => each.id)]));
         return this.replace(song);
       },
-      "song.save": () => ({ file: JSON.stringify({ format: "playdqmj1-song", version: 1, song: this.song }) }),
+      "song.save": () => ({ file: JSON.stringify({ format: "playdqmj1-song", version: SONG_VERSION, song: this.song }) }),
       "song.get": () => this.current(),
       "song.rename": ({ title }) => this.edit(() => { this.song.title = title; return this.current(); }),
       "song.loop": ({ start, steps }) => this.edit(() => {
@@ -390,7 +393,7 @@ export class Studio {
       },
       "export.estimate": (): ExportEstimate => {
         if (this.steps() === 0) throw new Refusal("empty_song");
-        return { seconds: 25, bytes: 4_800_000, exact: this.song.tracks.some(({ loop_start }) => loop_start !== null) };
+        return { seconds: 25, bytes: 4_800_000, exact: this.song.tracks.some(({ loop_start }) => loop_start !== null), losses: [], truncated: false };
       },
       "export.status": () => this.exporting,
       "export.cancel": () => this.exports("idle"),

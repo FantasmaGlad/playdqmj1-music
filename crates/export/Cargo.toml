@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 playdqmj1-audio.workspace = true
+playdqmj1-core.workspace = true
 playdqmj1-song = { version = "0.1.0", path = "../song" }
 
 [lints]

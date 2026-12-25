@@ -12,7 +12,7 @@ use libfuzzer_sys::fuzz_target;
 use playdqmj1_music_control::{Session, check_export};
 use serde_json::{Value, json};
 
-const WORDS: [&str; 18] = [
+const WORDS: [&str; 22] = [
     "export",
     "--rom",
     "--song",
@@ -31,6 +31,10 @@ const WORDS: [&str; 18] = [
     "c",
     "--loops=2",
     "--version",
+    "nds",
+    "--package",
+    "zip",
+    "d.sdat",
 ];
 
 static EXPORTS: LazyLock<Value> = LazyLock::new(|| {

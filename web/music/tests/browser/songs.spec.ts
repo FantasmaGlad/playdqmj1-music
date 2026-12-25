@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { TEXTS } from "../../locales/index.ts";
 import type { StudioPage } from "./studio.ts";
 import { expect, test } from "./studio.ts";
 
@@ -184,7 +185,7 @@ test("a song that cannot be read is left whole, saved as a file, and deleted onl
   await studio.quit();
   await studio.damage();
   await studio.open();
-  await expect(studio.kept).toContainText("“LATER” is kept in this browser, but this page cannot read it.");
+  await expect(studio.kept).toContainText("“LATER” was saved by another version of this page, which cannot open it. You can still save it to a file.");
   await studio.rename("NEW");
   await studio.stores("LATER", "NEW");
   await expect(studio.kept.getByRole("button", { name: "Open it" })).toHaveAttribute("aria-disabled", "true");
@@ -201,6 +202,15 @@ test("a song that cannot be read is left whole, saved as a file, and deleted onl
   await studio.page.getByRole("button", { name: "Delete for good" }).click();
   await expect(studio.kept).toBeHidden();
   await studio.stores("NEW");
+});
+
+test("a project of another version is refused with its cause, in each language", async ({ studio }) => {
+  for (const [path, { errors }] of [["", TEXTS.en], ["fr/", TEXTS.fr], ["ja/", TEXTS.ja]] as const) {
+    await studio.open(path);
+    const project = Buffer.from('{"format":"playdqmj1-song","version":1}');
+    await studio.page.setInputFiles("#project-input", { name: "older.json", mimeType: "application/json", buffer: project });
+    await expect(studio.page.locator("#notice-text")).toHaveText(errors.other_version);
+  }
 });
 
 const REFUSALS: readonly (readonly [name: string, refuse: () => void, cause: string])[] = [

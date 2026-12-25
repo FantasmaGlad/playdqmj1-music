@@ -36,7 +36,8 @@ export async function realBench(game: boolean): Promise<Bench> {
 }
 
 const stored = (file: string) => ({ title: "Kept", file, unsaved: true, opening: { from: "new", lost: 0 }, changed: 1 });
-const fromTheRom = (id: number): string => JSON.stringify({ format: "playdqmj1-song", version: 1, title: "Kept", bank: { source: "rom", region: "EUR", id }, player: { volume: 127, voice_priority: 64, voices: 65_535 }, tracks: [] });
+const OLDER = JSON.stringify({ format: "playdqmj1-song", version: 1 });
+const fromTheRom = (id: number): string => JSON.stringify({ format: "playdqmj1-song", version: 2, title: "Kept", bank: { source: "rom", region: "EUR", id, sequence: null }, player: { volume: 127, voice_priority: 64, voices: 65_535 }, tracks: [] });
 
 export async function pageBench(): Promise<Bench> {
   const browser = new FakeBrowser();
@@ -44,6 +45,7 @@ export async function pageBench(): Promise<Bench> {
   await other.api.request({ method: "song.rename", params: { title: "Held" } });
   other.autosave.now();
   browser.records.set("damaged", { ...stored("{}"), file: 1 });
+  browser.records.set("older", stored(OLDER));
   browser.records.set("of-the-rom", stored(fromTheRom(0)));
   browser.records.set("of-no-bank", stored(fromTheRom(9)));
   const made = await bench(browser.tab(), await realEngine());
@@ -67,6 +69,7 @@ export const PAGE_REFUSALS: readonly Refusal[] = [
   refusal("project.open", REFUSED, "out_of_range", { id: "of-no-bank" }, true),
   refusal("project.open", REFUSED, "unknown_song", { id: "absent" }),
   refusal("project.open", REFUSED, "invalid_file", { id: "damaged" }),
+  refusal("project.open", REFUSED, "other_version", { id: "older" }),
   refusal("project.open", REFUSED, "no_rom", { id: "of-the-rom" }),
   refusal("project.open", REFUSED, "in_use", { id: "song-1" }),
   refusal("project.save", WRONG, "out_of_range", { id: 1 }),
@@ -81,6 +84,7 @@ export const ENGINE_REFUSALS: readonly Refusal[] = [
   refusal("song.open_game", REFUSED, "no_rom", { id: 0 }),
   refusal("song.open_game", REFUSED, "unknown_song", { id: 9 }, true),
   refusal("song.open", REFUSED, "invalid_file", { file: "{}" }),
+  refusal("song.open", REFUSED, "other_version", { file: OLDER }),
   refusal("song.rename", REFUSED, "out_of_range", { title: "\u0007" }),
   refusal("track.update", REFUSED, "unknown_track", { track: 99 }),
   refusal("transport.play", REFUSED, "out_of_range", { from: -1 }),

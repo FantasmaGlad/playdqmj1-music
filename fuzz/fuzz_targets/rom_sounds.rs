@@ -5,7 +5,7 @@ mod cartridge;
 
 use cartridge::{Sequence, archive, cartridge, sign};
 use libfuzzer_sys::fuzz_target;
-use playdqmj1_music_control::Session;
+use playdqmj1_music_control::{Piece, Session};
 
 const PIECE: &[u8] = &[0xC7, 0, 0x81, 1, 60, 100, 48, 0x80, 48, 0x94, 4, 0, 0];
 
@@ -33,6 +33,29 @@ fn ask(session: &mut Session, method: &str, params: &str) -> String {
     answer
 }
 
+fn check_console_file(session: &mut Session, package: &str) {
+    let options = format!(r#"{{"format":"nds","package":"{package}"}}"#);
+    let estimate = ask(session, "export.estimate", &options);
+    let started = ask(session, "export.start", &options);
+    let is_refused = |answer: &str| answer.contains(r#""error""#);
+    assert_eq!(is_refused(&estimate), is_refused(&started), "{estimate}");
+    if is_refused(&started) {
+        return;
+    }
+    assert!(!session.step_export());
+    let Some(Piece::Append(file)) = session.take_export_piece() else {
+        panic!("a file is not whole");
+    };
+    let magic = if package == "zip" {
+        &b"PK"[..]
+    } else {
+        b"SDAT"
+    };
+    assert!(file.starts_with(magic));
+    let told = format!(r#""bytes":{},"#, file.len());
+    assert!(estimate.contains(&told), "{estimate}");
+}
+
 fuzz_target!(|data: &[u8]| {
     let Some((kind, body)) = data.split_first() else {
         return;
@@ -56,6 +79,8 @@ fuzz_target!(|data: &[u8]| {
         let opened = ask(&mut session, "song.open_game", &format!(r#"{{"id":{id}}}"#));
         if opened.contains(r#""result""#) {
             ask(&mut session, "transport.play", r#"{"from":7}"#);
+            check_console_file(&mut session, "sdat");
+            check_console_file(&mut session, "zip");
         }
     }
 });

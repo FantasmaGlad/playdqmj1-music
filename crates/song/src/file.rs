@@ -10,7 +10,7 @@ use crate::song::{
 };
 
 pub const FORMAT: &str = "playdqmj1-song";
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 pub const MAX_FILE: usize = 16 << 20;
 const LARGEST_ID: u32 = u32::MAX / 2;
 const LARGEST_KEPT_ID: u32 = LARGEST_ID / 2;
@@ -61,7 +61,12 @@ struct FileSong {
 #[serde(tag = "source", rename_all = "snake_case", deny_unknown_fields)]
 enum FileBank {
     Console,
-    Rom { region: String, id: u16 },
+    Rom {
+        region: String,
+        id: u16,
+        #[serde(deserialize_with = "Option::deserialize")]
+        sequence: Option<u16>,
+    },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -198,9 +203,14 @@ pub fn save(song: &Song) -> Result<String, FileError> {
         title: song.title.clone(),
         bank: match song.bank {
             Bank::Console => FileBank::Console,
-            Bank::Rom { region, id } => FileBank::Rom {
+            Bank::Rom {
+                region,
+                id,
+                sequence,
+            } => FileBank::Rom {
                 region: region.code().to_owned(),
                 id,
+                sequence,
             },
         },
         player: FilePlayer {
@@ -290,8 +300,16 @@ fn bank(bank: FileBank) -> Result<Bank, FileError> {
     };
     match bank {
         FileBank::Console => Ok(Bank::Console),
-        FileBank::Rom { region, id } => region_of(&region)
-            .map(|region| Bank::Rom { region, id })
+        FileBank::Rom {
+            region,
+            id,
+            sequence,
+        } => region_of(&region)
+            .map(|region| Bank::Rom {
+                region,
+                id,
+                sequence,
+            })
             .ok_or(FileError::Invalid("a region that does not exist")),
     }
 }

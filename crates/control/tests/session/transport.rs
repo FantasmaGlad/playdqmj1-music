@@ -54,8 +54,8 @@ fn a_refused_song_leaves_the_voices_of_the_one_that_plays() -> Result<(), String
     assert_eq!(before["voices"][0]["key"], 60);
     let rom = json!({"title": "", "bank": {"source": "rom", "id": 0}});
     assert_eq!(desk.reason("song.new", &rom), "no_rom");
-    let file = r#"{"format":"playdqmj1-song","version":1,"title":"","bank":{"source":"rom",
-        "region":"EUR","id":1},"player":{"volume":1,"voice_priority":1,"voices":1},"tracks":[]}"#;
+    let file = r#"{"format":"playdqmj1-song","version":2,"title":"","bank":{"source":"rom",
+        "region":"EUR","id":1,"sequence":null},"player":{"volume":1,"voice_priority":1,"voices":1},"tracks":[]}"#;
     assert_eq!(desk.reason("song.open", &json!({"file": file})), "no_rom");
     assert_eq!(status(&mut desk)?, before);
     Ok(())

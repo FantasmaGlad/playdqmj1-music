@@ -223,12 +223,15 @@ function helpTable(caption: string, rows: readonly (readonly [string, string])[]
   return `<table>\n<caption>${escape(caption)}</caption>\n<tbody>\n${body}\n</tbody>\n</table>`;
 }
 
+const exportWarning = (text: Text): string => `<div id="export-warning" class="warning" role="status" hidden></div>
+<p data-family="console" hidden>${escape(text.export.console)}</p>`;
+
 const exportFoot = (text: Text): string => `<div class="foot">
 <p id="export-estimate" aria-live="polite"></p>
 <p><output id="export-state"></output> <output id="export-percent" aria-live="off"></output></p>
 <progress id="export-progress" max="1" value="0" aria-label="${escape(text.fields.progress)}" hidden></progress>
 </div>
-${button(text, "export", { icon: icon("export"), look: "tool main", extra: ' aria-describedby="export-estimate"' })}${closing(text, "export")}`;
+${button(text, "export", { icon: icon("export"), look: "tool main", extra: ' aria-describedby="export-estimate export-warning"' })}${closing(text, "export")}`;
 
 function dialogs(text: Text, shortcuts: readonly (readonly [string, string])[], formats: readonly ExportFormat[]): string {
   const gestures = text.help.gestures.map(({ keys, text: meaning }) => [escape(keys), meaning] as const);
@@ -236,13 +239,14 @@ function dialogs(text: Text, shortcuts: readonly (readonly [string, string])[], 
 ${helpTable(text.help.keyboard, shortcuts)}
 <p>${escape(text.help.positions)}</p>
 ${helpTable(text.help.mouse, gestures)}
+<p>${escape(fill(text.exported, { formats: formats.map(({ name }) => name).join(text.comma) }))}</p>
 <p>${escape(text.coming)}</p>
 <p><a href="/icons/LICENSE.txt">${escape(text.icons)}</a></p>
 <p><a href="/licenses/">${escape(text.licenses)}</a></p>`;
   const banks = labelled(text, "new_bank", select(text, "new_bank", [["", text.create.console]], "boxed"));
   return [
     dialog("new", text.create.title, `${banks}\n<p>${escape(text.create.text)}</p>`, `${main(text, "create_song")}${closing(text, "new")}`),
-    dialog("export", text.export.title, `${exportControls(text, formats)}\n<p>${escape(text.export.rights)}</p>`, exportFoot(text)),
+    dialog("export", text.export.title, `${exportControls(text, formats)}\n${exportWarning(text)}\n<p>${escape(text.export.rights)}</p>`, exportFoot(text)),
     dialog("replace", text.replace.title, '<p id="replace-text"></p>', `${main(text, "keep")}${button(text, "replace")}`),
     dialog("delete", text.remove.title, '<p id="delete-text"></p>', `${button(text, "keep", { id: "keep-song", look: "tool main" })}${button(text, "confirm_delete")}`),
     dialog("help", text.help.title, help, closing(text, "help")),

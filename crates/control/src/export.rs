@@ -1,8 +1,8 @@
-use playdqmj1_music_export::{ExportError, FileExport, Piece, file_name};
+use playdqmj1_music_export::{ExportError, FileExport, Package, Piece, file_name};
 use serde_json::{Value, json};
 
 use crate::fault::{Fault, Reason};
-use crate::methods::export::Order;
+use crate::methods::export::{Content, Order};
 use crate::session::Session;
 use crate::view::ExportView;
 
@@ -80,15 +80,27 @@ impl Session {
         if self.export.is_running() {
             return Err(Fault::new(Reason::Busy, "an export is already running"));
         }
-        let (song, instruments) = self.song_and_instruments()?;
-        let export = FileExport::new(song, instruments, &order.sound, &order.extension)?;
-        let (extension, mime) = if order.sound.per_track {
+        let (export, is_zip) = match &order.content {
+            Content::Sound(sound) => {
+                let (song, instruments) = self.song_and_instruments()?;
+                let export = FileExport::new(song, instruments, sound, &order.extension)?;
+                (export, sound.per_track)
+            }
+            Content::Console(package) => {
+                let file = self.console_file(*package)?;
+                (FileExport::whole(file.bytes), *package == Package::Zip)
+            }
+        };
+        let (extension, mime) = if is_zip {
             ZIP
         } else {
             (order.extension.as_str(), order.mime.as_str())
         };
         let file = ExportView {
-            name: Some(format!("{}.{extension}", file_name(&song.title))),
+            name: Some(format!(
+                "{}.{extension}",
+                file_name(&self.editor.song.title)
+            )),
             mime: Some(mime.to_owned()),
             format: Some(order.format),
             options: Some(Value::Object(order.options)),

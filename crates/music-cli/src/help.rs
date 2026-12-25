@@ -28,7 +28,7 @@ fn option_text((name, rule, formats): Told<'_>) -> String {
     };
     let default = match &rule["default"] {
         Value::Null | Value::Bool(_) => String::new(),
-        value => format!(" {value} when left out."),
+        value => format!(" {value} when left out.").replace('"', ""),
     };
     let help = rule["description"].as_str().unwrap_or_default();
     format!("  {name}{value}  ({formats})\n      {help}{default}\n")
@@ -37,9 +37,10 @@ fn option_text((name, rule, formats): Told<'_>) -> String {
 pub fn of_exports(exports: &Value) -> String {
     let entries = exports.as_array().map_or(&[][..], Vec::as_slice);
     let formats = entries.iter().map(|entry| {
-        let [format, help] = ["format", "help"].map(|field| entry[field].as_str());
-        let (format, help) = (format.unwrap_or_default(), help.unwrap_or_default());
-        format!("  {format}\n      {help}\n")
+        let fields = ["format", "extension", "help"];
+        let [format, extension, help] =
+            fields.map(|field| entry[field].as_str().unwrap_or_default());
+        format!("  {format}, a .{extension} file\n      {help}\n")
     });
     let formats: String = formats.collect();
     let options: String = options(entries).into_iter().map(option_text).collect();

@@ -29,6 +29,8 @@
 
 No game data is included: visitors open their own ROM, which stays in their browser.
 
+A song is exported as WAV or AIFF sound, whole or with one file per track in a ZIP, or for the Nintendo DS: an SDAT archive, or a ZIP of SSEQ, SBNK and SWAR files, as the game holds its own music. No exported file has been tried on a real console.
+
 Apart from the cover art and the icon of the game, no data, text, image or sound of the game is in this repository.
 
 ## Contributing

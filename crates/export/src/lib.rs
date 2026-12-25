@@ -1,3 +1,4 @@
+mod console;
 mod container;
 mod error;
 mod file;
@@ -6,9 +7,10 @@ mod name;
 mod renderer;
 mod zip;
 
+pub use console::{ConsoleFile, ConsoleSounds, Package};
 pub use container::Container;
 pub use error::ExportError;
-pub use file::{Estimate, FileExport, LARGEST_FILE, Piece, SoundOptions, estimate};
+pub use file::{Cause, Estimate, FileExport, LARGEST_FILE, Loss, Piece, SoundOptions, estimate};
 pub use length::MAX_SECONDS;
 pub use name::file_name;
 pub use renderer::Channels;

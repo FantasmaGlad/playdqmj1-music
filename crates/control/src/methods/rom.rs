@@ -55,6 +55,7 @@ impl BankChoice {
                 Ok(Bank::Rom {
                     region: rom.region,
                     id,
+                    sequence: None,
                 })
             }
         }

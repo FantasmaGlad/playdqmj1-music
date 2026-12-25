@@ -238,7 +238,7 @@ const changeOctave = (change: number) => (context: Context): Promise<unknown> =>
   setView(context, { octave: clampField("octave", context.model.view.octave + change) });
 
 const looping = (model: Model): readonly Track[] => model.song?.tracks.filter(({ steps }) => steps > 0) ?? [];
-const isLooped = (model: Model): boolean => looping(model).some(({ loop_start }) => loop_start !== null);
+export const isLooped = (model: Model): boolean => looping(model).some(({ loop_start }) => loop_start !== null);
 
 const canPlayHere = (model: Model): boolean => isLooped(model) || model.view.cursor_at < (model.song?.steps ?? 0);
 

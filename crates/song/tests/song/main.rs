@@ -2,6 +2,7 @@ mod bench;
 mod edits;
 mod files;
 mod game;
+mod losses;
 mod opening;
 mod places;
 mod random;

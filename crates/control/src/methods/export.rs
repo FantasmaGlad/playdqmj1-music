@@ -1,4 +1,4 @@
-use playdqmj1_music_export::{Channels, Container, SoundOptions, estimate as weigh};
+use playdqmj1_music_export::{Channels, Container, Package, SoundOptions, estimate as weigh};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -7,19 +7,32 @@ use super::parameters::{Nothing, Quality, read};
 use super::to_value;
 use crate::fault::{Fault, Reason};
 use crate::session::Session;
-use crate::view::EstimateView;
+use crate::view::{EstimateView, LossView};
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
+enum Packing {
+    Sdat,
+    Zip,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Console {
+    package: Packing,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "format", rename_all = "snake_case")]
 enum Format {
-    Wav,
-    Aiff,
+    Wav(Sound),
+    Aiff(Sound),
+    Nds(Console),
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Sound {
-    format: Format,
     sample_rate: u32,
     channels: u8,
     quality: Quality,
@@ -28,13 +41,47 @@ struct Sound {
     per_track: bool,
 }
 
+impl Sound {
+    fn content(self, container: Container) -> Result<Content, Fault> {
+        Ok(Content::Sound(SoundOptions {
+            container,
+            sample_rate: self.sample_rate,
+            channels: Channels::from_count(self.channels)
+                .ok_or_else(|| Fault::parameters("a sound has one or two channels"))?,
+            quality: self.quality.into(),
+            loops: self.loops,
+            fade_seconds: self.fade_seconds,
+            per_track: self.per_track,
+        }))
+    }
+}
+
+impl Format {
+    fn content(self) -> Result<Content, Fault> {
+        match self {
+            Self::Wav(sound) => sound.content(Container::Wav),
+            Self::Aiff(sound) => sound.content(Container::Aiff),
+            Self::Nds(console) => Ok(Content::Console(match console.package {
+                Packing::Sdat => Package::Sdat,
+                Packing::Zip => Package::Zip,
+            })),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub enum Content {
+    Sound(SoundOptions),
+    Console(Package),
+}
+
 #[derive(Debug)]
 pub struct Order {
     pub format: String,
     pub extension: String,
     pub mime: String,
     pub options: Map<String, Value>,
-    pub sound: SoundOptions,
+    pub content: Content,
 }
 
 pub fn admitted(rule: &Value) -> String {
@@ -110,30 +157,20 @@ pub fn check_export(options: Value, shown: impl Fn(&str) -> String) -> Result<()
 impl Order {
     fn read(session: &Session, params: Value) -> Result<Self, Fault> {
         let (entry, mut options) = resolved(params, str::to_owned)?;
-        let heard = Quality::from(session.transport.quality);
-        options
-            .entry("quality")
-            .or_insert_with(|| heard.id().into());
-        let sound: Sound = read(Value::Object(options.clone()))?;
+        if entry["options"]["properties"].get("quality").is_some() {
+            let heard = Quality::from(session.transport.quality);
+            options
+                .entry("quality")
+                .or_insert_with(|| heard.id().into());
+        }
+        let format: Format = read(Value::Object(options.clone()))?;
         let text = |name: &str| entry[name].as_str().unwrap_or_default().to_owned();
         Ok(Self {
             format: text("format"),
             extension: text("extension"),
             mime: text("mime"),
             options,
-            sound: SoundOptions {
-                container: match sound.format {
-                    Format::Wav => Container::Wav,
-                    Format::Aiff => Container::Aiff,
-                },
-                sample_rate: sound.sample_rate,
-                channels: Channels::from_count(sound.channels)
-                    .ok_or_else(|| Fault::parameters("a sound has one or two channels"))?,
-                quality: sound.quality.into(),
-                loops: sound.loops,
-                fade_seconds: sound.fade_seconds,
-                per_track: sound.per_track,
-            },
+            content: format.content()?,
         })
     }
 }
@@ -146,12 +183,20 @@ pub fn start(session: &mut Session, params: Value) -> Result<Value, Fault> {
 
 pub fn estimate(session: &mut Session, params: Value) -> Result<Value, Fault> {
     let order = Order::read(session, params)?;
-    let song = &session.editor.song;
-    let estimate = weigh(song, &order.sound, &order.extension)?;
+    let estimate = match &order.content {
+        Content::Sound(sound) => weigh(&session.editor.song, sound, &order.extension)?,
+        Content::Console(package) => session.console_file(*package)?.estimate,
+    };
+    let losses = estimate.losses.iter().map(|loss| LossView {
+        cause: loss.cause.id(),
+        count: loss.count,
+    });
     to_value(&EstimateView {
         seconds: estimate.seconds,
         bytes: estimate.bytes,
         exact: estimate.exact,
+        losses: losses.collect(),
+        truncated: estimate.truncated,
     })
 }
 

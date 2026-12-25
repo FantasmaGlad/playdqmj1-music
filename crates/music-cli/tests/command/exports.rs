@@ -67,7 +67,8 @@ fn each_option_of_the_manual_has_its_own_and_is_followed() -> Result<(), Fault> 
     let mut tried = 0;
     for entry in exports()? {
         let format = entry["format"].as_str().unwrap_or_default();
-        let plain = format!("plain.{format}");
+        let extension = entry["extension"].as_str().unwrap_or_default();
+        let plain = format!("plain.{extension}");
         let run = desk.run(&format!("export looped.json {plain}"))?;
         assert!(run.status.success(), "{run:?}");
         let rules = entry["options"]["properties"].as_object();
@@ -106,7 +107,7 @@ fn each_option_of_the_manual_has_its_own_and_is_followed() -> Result<(), Fault> 
 #[test]
 fn a_wrong_option_is_refused_before_a_file_is_read() -> Result<(), Fault> {
     let desk = Desk::new("refused")?;
-    let known = "--all, --channels, --fade-seconds, --force, --format, --help, --loops, --per-track, --quality, --rom, --sample-rate, --song";
+    let known = "--all, --channels, --fade-seconds, --force, --format, --help, --loops, --package, --per-track, --quality, --rom, --sample-rate, --song";
     for (line, cause) in [
         (
             "export absent.json a.wav --loops 0",
@@ -124,11 +125,11 @@ fn a_wrong_option_is_refused_before_a_file_is_read() -> Result<(), Fault> {
         ("export absent.json a.wav --loops", "--loops needs a value"),
         (
             "export absent.json a.mp3",
-            "--format names the format: wav, aiff",
+            "--format names the format: wav, aiff, nds",
         ),
         (
             "export absent.json a",
-            "--format names the format: wav, aiff",
+            "--format names the format: wav, aiff, nds",
         ),
         (
             "export absent.json a.wav --format mp3",
@@ -215,9 +216,9 @@ fn a_refusal_names_what_is_wrong_and_what_is_near() -> Result<(), Fault> {
         ),
         (
             "export a.json a.wav --format WAV",
-            "there is no export to WAV, only wav, aiff, did you mean wav?",
+            "there is no export to WAV, only wav, aiff, nds, did you mean wav?",
         ),
-        ("export a.json a.aif", "wav, aiff, did you mean aiff?"),
+        ("export a.json a.aif", "wav, aiff, nds, did you mean aiff?"),
         (
             "export a.json a.wav --loops 2 --loops=3",
             "--loops is given twice",
@@ -295,6 +296,41 @@ fn a_song_of_the_game_that_was_saved_needs_its_rom() -> Result<(), Fault> {
 }
 
 #[test]
+fn the_notes_that_the_console_would_not_play_are_told() -> Result<(), Fault> {
+    let desk = Desk::new("losses")?;
+    let bank = json!({"source": "console"});
+    let note = json!({"at": 0, "key": 60, "velocity": 90, "length": 9});
+    desk.call(&[
+        ("song.new", json!({"title": "Hits", "bank": bank})),
+        ("track.add", json!({"name": "", "program": 8})),
+        ("note.add", json!({"track": 1, "notes": [note, note]})),
+        ("song.store", json!({"path": "hits.json"})),
+        ("song.new", json!({"title": "Long", "bank": bank})),
+        ("track.add", json!({"name": "", "program": 1})),
+        ("track.update", json!({"track": 1, "steps": 60_000})),
+        ("song.store", json!({"path": "long.json"})),
+    ])?;
+    for (file, told) in [
+        (
+            "hits.sdat",
+            "playdqmj1-music: Hits.sdat: notes that find no voice, noise: 2\n",
+        ),
+        ("hits.wav", ""),
+        (
+            "long.sdat",
+            "playdqmj1-music: Long.sdat: only the start of the song was checked\n",
+        ),
+    ] {
+        let song = file.split_once('.').map_or(file, |(song, _)| song);
+        let output = desk.run(&format!("export {song}.json {file}"))?;
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(String::from_utf8_lossy(&output.stderr), told);
+    }
+    assert!(desk.read("hits.sdat")?.starts_with(b"SDAT"));
+    Ok(())
+}
+
+#[test]
 fn a_file_has_the_extension_of_what_it_holds() -> Result<(), Fault> {
     let desk = Desk::with_a_song("extensions")?;
     for (line, cause) in [
@@ -309,6 +345,10 @@ fn a_file_has_the_extension_of_what_it_holds() -> Result<(), Fault> {
         (
             "export notes.json a --format aiff",
             "a: this export is a .aiff file",
+        ),
+        (
+            "export notes.json a.sdat --package zip",
+            "a.sdat: this export is a .zip file",
         ),
     ] {
         let said = desk.refused(line)?;

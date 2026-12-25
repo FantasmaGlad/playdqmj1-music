@@ -1,6 +1,7 @@
 const HEADER_LEN: usize = 0x200;
 const SDAT_HEADER_LEN: usize = 0x40;
 const LISTS_LEN: usize = 40;
+const PLAYERS: u8 = 6;
 const NO_ARCHIVE: [u8; 2] = [0xFF; 2];
 const SAMPLES: [i16; 8] = [0, 9_000, 0, -9_000, 0, 9_000, 0, -9_000];
 
@@ -78,6 +79,10 @@ fn info(sequences: &[Sequence<'_>]) -> Vec<u8> {
     record.extend([NO_ARCHIVE; 3].concat());
     list(&mut info, 16, &[record]);
     list(&mut info, 20, &[vec![archive, 0, 0, 0]]);
+    let voices = |player: u8| if player < 2 { [0xFF, 0x0F] } else { [0, 0xF0] };
+    let player = |player| [&[1, 0][..], &voices(player), &[0; 4]].concat();
+    let players: Vec<Vec<u8>> = (0..PLAYERS).map(player).collect();
+    list(&mut info, 24, &players);
     let len = info.len();
     info[4..8].copy_from_slice(&word(len));
     info

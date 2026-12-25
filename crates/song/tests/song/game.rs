@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 
 use playdqmj1_audio::{PreparedSequence, extract_sequence};
 use playdqmj1_core::formats::audio::Sdat;
@@ -8,6 +9,7 @@ use playdqmj1_song::song::Bank;
 use playdqmj1_song::{Instruments, OwnPrograms, Pace, Player, Song, Track, budget, compile, open};
 
 use crate::bench::Bench;
+use crate::losses::{TURN, unrolled};
 use crate::random::edit_at_random;
 use crate::with;
 
@@ -86,49 +88,66 @@ fn every_opened_song_writes_the_registers_of_its_sequence() -> Result<(), String
     })
 }
 
+fn silent_in(
+    song: &Song,
+    instruments: &Instruments,
+    original: PreparedSequence,
+) -> Result<(BTreeSet<u32>, usize), String> {
+    let found = budget(song, instruments).map_err(|err| err.to_string())?;
+    assert!(!found.truncated);
+    let end = Pace::new(song, 0).tick_of(song.steps().into());
+    let mut bench = Bench::playing(original)?;
+    bench.advance(u32::try_from(end).map_err(|err| err.to_string())? + 1);
+    let starts = bench.writes.iter();
+    let starts = starts.filter(|w| w.offset % 16 == 3 && w.value & 0x80 != 0);
+    let without_instrument = bench.missed_notes() as usize;
+    let notes: usize = song.tracks.iter().map(|track| track.notes().count()).sum();
+    let silent = notes - starts.count() - without_instrument;
+    let lost: BTreeSet<u32> = found.lost.iter().map(|lost| lost.note).collect();
+    assert_eq!(lost.len(), found.lost.len());
+    Ok((lost, silent))
+}
+
 #[test]
 #[ignore = "requires a EUR ROM in PLAYDQMJ1_ROM_EUR"]
 fn the_notes_the_budget_loses_are_those_the_game_never_starts() -> Result<(), String> {
     let bytes = read_eur()?;
     let game = Game::of(&bytes)?;
-    let (mut compared, mut lost, mut silent) = (0, Vec::new(), Vec::new());
+    let (mut compared, mut found) = (0, Vec::new());
     for index in 0..game.sounds.sequences().len() {
         if game.sounds.sequences()[index].is_none() {
             continue;
         }
-        let original = game.sequence(index)?;
-        let summary = original.summary();
+        let summary = game.sequence(index)?.summary();
         let mut song = Song::new(String::new(), Bank::Console, Player::of(&summary));
-        open(&mut song, original.bytecode()).map_err(|err| err.to_string())?;
+        open(&mut song, game.sequence(index)?.bytecode()).map_err(|err| err.to_string())?;
         let notes: usize = song.tracks.iter().map(|track| track.notes().count()).sum();
         let repeats_early =
             |track: &Track| track.loop_start().is_some() && track.head.steps < song.steps();
         if notes == 0 || song.tracks.iter().any(repeats_early) {
             continue;
         }
-        let instruments = Instruments::of(&original, game.programs(summary.bank_id)?);
-        let found = budget(&song, &instruments).map_err(|err| err.to_string())?;
-        assert!(!found.truncated, "sequence {index}");
-        let end = Pace::new(&song, 0).tick_of(song.steps().into());
-        let mut bench = Bench::playing(original)?;
-        bench.advance(u32::try_from(end).map_err(|err| err.to_string())? + 1);
-        let starts = bench.writes.iter();
-        let starts = starts.filter(|w| w.offset % 16 == 3 && w.value & 0x80 != 0);
-        let without_instrument = bench.missed_notes() as usize;
-        let expected = notes - found.lost.len() - without_instrument;
-        assert_eq!(starts.count(), expected, "sequence {index}");
-        if without_instrument > 0 {
-            silent.push((index, without_instrument));
-        }
+        let programs = game.programs(summary.bank_id)?;
+        let instruments = Instruments::of(&game.sequence(index)?, programs);
+        let in_turns = |turns| {
+            let played = unrolled(&song, turns);
+            silent_in(&played, &instruments, game.sequence(index)?)
+        };
+        let ((once, silent), (twice, silent_twice)) = (in_turns(1)?, in_turns(2)?);
+        assert_eq!(once.len(), silent, "sequence {index}");
+        assert_eq!(twice.len(), silent_twice, "sequence {index}");
+        let twice: BTreeSet<u32> = twice.iter().map(|id| id % TURN).collect();
+        let whole = budget(&song, &instruments).map_err(|err| err.to_string())?;
+        assert!(!whole.truncated, "sequence {index}");
+        let whole: BTreeSet<u32> = whole.lost.iter().map(|lost| lost.note).collect();
+        assert_eq!(whole, twice, "sequence {index}");
         compared += 1;
-        if !found.lost.is_empty() {
-            lost.push((index, found.lost.len()));
+        if !whole.is_empty() {
+            found.push((index, once.len(), silent_twice, whole.len()));
         }
     }
     assert!(compared > 100, "{compared}");
-    println!(
-        "{compared} sequences, notes lost by the game: {lost:?}, without an instrument: {silent:?}"
-    );
+    println!("{compared} sequences, lost in one turn, in two, and named: {found:?}");
     Ok(())
 }
 

@@ -136,6 +136,8 @@ dialog h2:focus, #songs-title:focus { outline: 0; }
 .value:has(:disabled) { border-style: dashed; background: none; opacity: 0.6; cursor: default; }
 .value input { flex: none; margin: 0; accent-color: var(--choice); }
 .reason { flex-basis: 100%; color: var(--choice); }
+.warning { display: grid; gap: 0.375rem; padding: 0.625rem 0.75rem; border: 1px solid var(--choice); border-radius: 0.5rem; }
+.warning :first-child { color: var(--choice); }
 .foot { flex: 1 0 100%; }
 table { width: 100%; border-collapse: collapse; text-align: start; }
 caption { padding-block: 0.5rem 0.25rem; font-weight: 600; text-align: start; }

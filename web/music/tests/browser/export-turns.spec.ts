@@ -146,7 +146,7 @@ for (const [name, visibility] of [["hidden", "hidden"], ["covered, without an im
       const away = await passed(before.progress + 0.1);
       const [turns, images] = [pace.turns, pace.images];
       show("visible", false);
-      const back = await passed(1);
+      const back = await passed(Number.POSITIVE_INFINITY);
       return { wentOn: away.progress >= before.progress + 0.1, wasRunning: away.state, state: back.state, turns: pace.turns - turns, images: pace.images - images };
     }, visibility);
     expect(seen).toMatchObject({ wentOn: true, wasRunning: "running", state: "done" });

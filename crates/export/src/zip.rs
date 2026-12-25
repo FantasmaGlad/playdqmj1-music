@@ -117,6 +117,23 @@ impl Zip {
         bytes
     }
 
+    pub fn of(files: &[(String, &[u8])]) -> Vec<u8> {
+        let (mut zip, mut out) = (Self::default(), Vec::new());
+        for (name, bytes) in files {
+            zip.entries.push(Entry {
+                name: name.clone(),
+                crc: crc_after(0, bytes),
+                len: bytes.len() as u32,
+                at: out.len() as u32,
+            });
+            out.extend(zip.entries.last().map_or_default(Entry::local));
+            out.extend(*bytes);
+        }
+        let directory = zip.directory(out.len() as u64);
+        out.extend(directory);
+        out
+    }
+
     pub fn len_of<'a>(names: impl Iterator<Item = &'a str>, len: u64) -> u64 {
         let entries = names.map(|name| (LOCAL_LEN + CENTRAL_LEN + 2 * name.len()) as u64 + len);
         entries.sum::<u64>() + END_LEN as u64

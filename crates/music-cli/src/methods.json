@@ -20,7 +20,7 @@
       "help": "Open a song from a file that song.store or the page wrote, of 16 MiB at most. The export of the song before is dropped.",
       "params": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"], "additionalProperties": false},
       "result": {"$ref": "Song"},
-      "reasons": ["no_rom", "out_of_range", "invalid_file", "no_file"],
+      "reasons": ["no_rom", "out_of_range", "invalid_file", "other_version", "no_file"],
       "events": ["export.changed", "song.changed", "transport.changed"],
       "example": {"path": "song.json"}
     },

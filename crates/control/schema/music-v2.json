@@ -229,12 +229,12 @@
         "name": {"type": "string", "description": "Name for the file, made from the title that the song had when the export started."},
         "mime": {"type": "string"},
         "options": {"$ref": "ExportOptions"},
-        "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "empty_song", "silent", "invalid_file", "busy", "unsupported"]}
+        "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "no_room", "empty_song", "silent", "invalid_file", "other_version", "busy", "unsupported"]}
       },
       "required": ["state", "progress", "bytes"],
       "additionalProperties": false
     },
-    "ExportOptions": {"oneOf": [{"$ref": "WavOptions"}, {"$ref": "AiffOptions"}]},
+    "ExportOptions": {"oneOf": [{"$ref": "WavOptions"}, {"$ref": "AiffOptions"}, {"$ref": "NdsOptions"}]},
     "WavOptions": {
       "type": "object",
       "properties": {
@@ -263,6 +263,18 @@
       "required": ["format"],
       "additionalProperties": false
     },
+    "NdsOptions": {
+      "type": "object",
+      "properties": {"format": {"const": "nds"}, "package": {"$ref": "Package"}},
+      "required": ["format"],
+      "additionalProperties": false
+    },
+    "Package": {
+      "type": "string",
+      "enum": ["sdat", "zip"],
+      "default": "sdat",
+      "description": "sdat for one SDAT archive with the song alone, zip for its SSEQ, SBNK and SWAR files in a ZIP file, to replace one by one."
+    },
     "SampleRate": {"type": "integer", "enum": [32768, 44100, 48000], "default": 48000, "description": "Samples per second. The console makes 32768."},
     "Channels": {"type": "integer", "enum": [1, 2], "default": 2, "description": "2 for the left and the right, 1 for the mean of both."},
     "Quality": {"type": "string", "enum": ["classic", "high", "ultra"], "description": "Rendering: classic sounds as the console, high and ultra are cleaner. Left out, it is the one of the playback, ultra until transport.set changes it."},
@@ -287,7 +299,7 @@
         "type": "object",
         "properties": {
           "state": {"type": "string", "enum": ["stopped", "playing", "paused"]},
-          "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "empty_song", "silent", "invalid_file", "busy", "unsupported"]},
+          "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "no_room", "empty_song", "silent", "invalid_file", "other_version", "busy", "unsupported"]},
           "message": {"type": "string"}
         },
         "required": ["state"],
@@ -319,9 +331,11 @@
     {"reason": "unknown_event", "help": "The track has no note or setting of this identifier."},
     {"reason": "out_of_range", "help": "A value, a place, a length or a count is out of its range."},
     {"reason": "too_large", "help": "The file would hold 4 GiB or more."},
+    {"reason": "no_room", "help": "The sequence of the song, its bank and its waves take more than the 759296 bytes that the game has for a music, which would then be silent. The game rounds each file up to 32 bytes."},
     {"reason": "empty_song", "help": "The song has no step to export."},
     {"reason": "silent", "help": "A file per track is asked, and every track is muted."},
     {"reason": "invalid_file", "help": "The ROM or the song file cannot be read."},
+    {"reason": "other_version", "help": "The song file was written by another version of the workshop."},
     {"reason": "busy", "help": "An export is already running."},
     {"reason": "unsupported", "help": "The song, the sequence or the format has no equivalent here, or finds no memory."}
   ],
@@ -344,6 +358,16 @@
       "mime": "audio/aiff",
       "help": "Sound without loss, 16 bits, for the programs of a Mac.",
       "options": {"$ref": "AiffOptions"},
+      "presets": []
+    },
+    {
+      "format": "nds",
+      "family": "console",
+      "name": "Nintendo DS",
+      "extension": "sdat",
+      "mime": "application/octet-stream",
+      "help": "The song as the game holds its own, to put in the place of one of them. A song of the ROM keeps its bank and its waves byte for byte, its volume, its priorities and its player. It is not tried on a real console. The effects of the game share their banks: to replace the bank of one changes others.",
+      "options": {"$ref": "NdsOptions"},
       "presets": []
     }
   ],
@@ -502,10 +526,10 @@
       "help": "Open a song from the text that song.save returned, of 16 MiB at most. The export of the song before is dropped.",
       "params": {"type": "object", "properties": {"file": {"type": "string"}}, "required": ["file"], "additionalProperties": false},
       "result": {"$ref": "Song"},
-      "reasons": ["no_rom", "out_of_range", "invalid_file"],
+      "reasons": ["no_rom", "out_of_range", "invalid_file", "other_version"],
       "events": ["export.changed", "song.changed", "transport.changed"],
       "example": {
-        "file": "{\"format\":\"playdqmj1-song\",\"version\":1,\"title\":\"Saved\",\"bank\":{\"source\":\"console\"},\"player\":{\"volume\":127,\"voice_priority\":64,\"voices\":65535},\"tracks\":[]}"
+        "file": "{\"format\":\"playdqmj1-song\",\"version\":2,\"title\":\"Saved\",\"bank\":{\"source\":\"console\"},\"player\":{\"volume\":127,\"voice_priority\":64,\"voices\":65535},\"tracks\":[]}"
       }
     },
     {
@@ -1271,24 +1295,45 @@
     },
     {
       "name": "export.start",
-      "help": "Start to write the song to a file, of 1800 seconds and less than 4 GiB. A song that repeats plays its loop the given number of times, and goes on until its tracks without a loop have ended, then fades. Another song ends when its last note is silent, 10 seconds after its last step at most, with a fade of 1 second. The page goes on with the export by itself, the command line with export.save. A change of the song leaves it as it is, another song drops it.",
+      "help": "Start to write the song to a file of less than 4 GiB. A sound lasts at most 1800 seconds. In it, a song that repeats plays its loop the given number of times, and goes on until its tracks without a loop have ended, then fades. Another song ends when its last note is silent, 10 seconds after its last step at most, with a fade of 1 second. The page goes on with the export by itself, the command line with export.save. A change of the song leaves it as it is, another song drops it.",
       "params": {"$ref": "ExportOptions"},
       "result": {"$ref": "Export"},
-      "reasons": ["no_rom", "out_of_range", "too_large", "empty_song", "silent", "invalid_file", "busy", "unsupported"],
+      "reasons": ["no_rom", "out_of_range", "too_large", "no_room", "empty_song", "silent", "invalid_file", "busy", "unsupported"],
       "events": ["export.changed"],
       "example": {"format": "wav", "sample_rate": 48000, "loops": 2, "fade_seconds": 5}
     },
     {
       "name": "export.estimate",
-      "help": "Tell the length and the size of the file that export.start would write with these options, without writing it. When exact is false, the song ends when its last note is silent, and both are the most that it can take.",
+      "help": "Tell the length and the size of the file that export.start would write with these options, without writing it. When exact is false, the song ends when its last note is silent, and both are the most that it can take. For the console, seconds is one time through the song, which repeats as it is written. losses counts by cause the notes that no voice plays, until its loops start together again when the song repeats. A note that is cut soon after it starts is not counted. Truncated: the check stops before that.",
       "params": {"$ref": "ExportOptions"},
       "result": {
         "type": "object",
-        "properties": {"seconds": {"type": "number", "minimum": 0, "maximum": 1800}, "bytes": {"type": "integer", "minimum": 0}, "exact": {"type": "boolean"}},
-        "required": ["seconds", "bytes", "exact"],
+        "properties": {
+          "seconds": {"type": "number", "minimum": 0},
+          "bytes": {"type": "integer", "minimum": 0},
+          "exact": {"type": "boolean"},
+          "losses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cause": {
+                  "type": "string",
+                  "enum": ["noise", "square", "voice"],
+                  "description": "noise: notes of noise, for which a music of the game has no voice. square: notes of square waves, of which a music plays 4 at a time. voice: other notes that find no voice."
+                },
+                "count": {"type": "integer", "minimum": 1}
+              },
+              "required": ["cause", "count"],
+              "additionalProperties": false
+            }
+          },
+          "truncated": {"type": "boolean"}
+        },
+        "required": ["seconds", "bytes", "exact", "losses", "truncated"],
         "additionalProperties": false
       },
-      "reasons": ["out_of_range", "too_large", "empty_song", "silent", "unsupported"],
+      "reasons": ["no_rom", "out_of_range", "too_large", "no_room", "empty_song", "silent", "invalid_file", "unsupported"],
       "events": [],
       "example": {"format": "aiff", "channels": 1}
     },
@@ -1312,7 +1357,7 @@
     },
     {
       "name": "budget.get",
-      "help": "Compare the song with what the console can play: voices, notes that find no voice, size. Truncated: only the start was checked. Halted: a step holds more settings than the console reads, which stops the song.",
+      "help": "Compare the song with what the console can play: voices, notes that find no voice until its loops start together again, size. A note that is cut soon after it starts is not counted. Truncated: the check stops before that. Halted: a step holds more settings than the console reads, which stops the song.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {
         "type": "object",

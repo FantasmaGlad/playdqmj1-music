@@ -105,6 +105,16 @@ test("the page of the command announces each kind of file that it writes", () =>
   assert.ok(description.length >= 50 && description.length <= 160, String(description.length));
 });
 
+test("each README and each description of the workshop name the formats that it writes", () => {
+  const root = join(import.meta.dirname, "../../..");
+  const names = EXPORTS.map(({ name }) => name);
+  for (const path of ["README.md", "docs/README.fr.md", "docs/README.ja.md"]) {
+    const text = readFileSync(join(root, path), "utf8").replaceAll("ニンテンドー DS", "Nintendo DS");
+    for (const name of [...names, "ZIP", "SDAT", "SSEQ", "SBNK", "SWAR"]) assert.match(text, new RegExp(`\\b${name}\\b`), path);
+  }
+  for (const [code, { description }] of Object.entries(MUSIC.texts)) assert.match(description, /Nintendo DS|ニンテンドー DS/, code);
+});
+
 test("the page of the command shows the usage and the example that its own tests run", () => {
   const read = (path: string): string => readFileSync(join(import.meta.dirname, "../../../crates/music-cli", path), "utf8").trimEnd();
   for (const path of ["src/usage.txt", "example/options.txt", "example/commands.txt", "example/requests.jsonl", "example/answers.jsonl"]) assert.ok(plainText(CLI).includes(read(path)), path);

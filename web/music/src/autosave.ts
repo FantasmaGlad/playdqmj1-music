@@ -231,7 +231,7 @@ export class Autosave {
     try {
       this.parts.open(project);
     } catch (error) {
-      if (error instanceof RequestError) this.refused.set(id, error.reason === "no_rom" ? "no_rom" : "unreadable");
+      if (error instanceof RequestError) this.refused.set(id, error.reason === "no_rom" || error.reason === "other_version" ? error.reason : "unreadable");
       throw error;
     }
     this.opened = this.model.song?.revision;

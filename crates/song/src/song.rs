@@ -18,7 +18,11 @@ pub fn is_name(name: &str) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bank {
     Console,
-    Rom { region: Region, id: u16 },
+    Rom {
+        region: Region,
+        id: u16,
+        sequence: Option<u16>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

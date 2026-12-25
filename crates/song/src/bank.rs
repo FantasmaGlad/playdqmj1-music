@@ -9,7 +9,7 @@ const MIDDLE_KEY: u8 = 60;
 const CENTRE: u8 = 64;
 const FULL: u8 = 127;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum InstrumentKind {
     Wave,
     Square,
@@ -134,16 +134,19 @@ fn regions(sequence: &PreparedSequence, program: u16) -> Vec<Region> {
     regions
 }
 
-fn kind_of(regions: &[Region]) -> Option<InstrumentKind> {
-    let kind = |region: &Region| match region.patch.kind {
+pub const fn sound_of(patch: &NotePatch) -> InstrumentKind {
+    match patch.kind {
         PSG_KIND => InstrumentKind::Square,
         NOISE_KIND => InstrumentKind::Noise,
         _ => InstrumentKind::Wave,
-    };
+    }
+}
+
+fn kind_of(regions: &[Region]) -> Option<InstrumentKind> {
     let is_one_key = |region: &Region| region.low_key == region.high_key;
     match regions {
         [] => None,
-        [only] => Some(kind(only)),
+        [only] => Some(sound_of(&only.patch)),
         several if several.iter().all(is_one_key) => Some(InstrumentKind::Drums),
         _ => Some(InstrumentKind::Split),
     }

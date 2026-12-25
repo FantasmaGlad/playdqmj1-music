@@ -25,6 +25,7 @@ fn saved() -> Result<(Song, String), String> {
     song.bank = Bank::Rom {
         region: Region::Eur,
         id: 7,
+        sequence: Some(52),
     };
     let file = save(&song).map_err(|err| err.to_string())?;
     Ok((song, file))
@@ -51,7 +52,7 @@ fn a_saved_song_opens_as_it_was() -> Result<(), String> {
 fn file_of(volume: u32, tracks: &[String]) -> String {
     let tracks = tracks.join(",");
     format!(
-        r#"{{"format":"playdqmj1-song","version":1,"title":"","bank":{{"source":"console"}},
+        r#"{{"format":"playdqmj1-song","version":2,"title":"","bank":{{"source":"console"}},
         "player":{{"volume":{volume},"voice_priority":64,"voices":1}},"tracks":[{tracks}]}}"#
     )
 }
@@ -138,10 +139,19 @@ fn a_file_that_is_not_a_song_is_refused() -> Result<(), String> {
         changed("playdqmj1-song", "other"),
         Some(FileError::OtherFormat)
     );
-    assert_eq!(
-        changed("\"version\":1", "\"version\":2"),
-        Some(FileError::OtherVersion(2))
-    );
+    for version in [1, 3] {
+        let other = format!("\"version\":{version}");
+        let refused = Some(FileError::OtherVersion(version));
+        assert_eq!(changed("\"version\":2", &other), refused);
+    }
+    let without = changed(",\"sequence\":52", "").map(|err| err.to_string());
+    let missing = |why: String| why.contains("missing field `sequence`");
+    assert!(without.is_some_and(missing));
+    for (sequence, refused) in [("null", false), ("65536", true), ("-1", true)] {
+        let to = format!("\"sequence\":{sequence}");
+        let found = changed("\"sequence\":52", &to);
+        assert_eq!(found.is_some(), refused, "{found:?}");
+    }
     assert_eq!(
         changed("EUR", "XYZ"),
         invalid("a region that does not exist")

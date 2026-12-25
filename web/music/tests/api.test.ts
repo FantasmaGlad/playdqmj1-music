@@ -4,6 +4,7 @@ import { RequestError } from "../src/engine/contract.ts";
 import type { MethodHelp } from "../src/engine/contract.ts";
 import { pageMethods } from "../src/page-methods.ts";
 import { pianoKey } from "../src/shortcuts.ts";
+import { ENGINE_COMMANDS, EXPORTS, followed } from "../docs/commands.ts";
 import { TEXTS } from "../locales/index.ts";
 import { fill } from "../locales/text.ts";
 import type { View } from "../src/view/view.ts";
@@ -212,4 +213,16 @@ test("the buttons that open or save are the same ones in the three languages", (
 test("the three languages say the same things with the same values", () => {
   for (const text of [TEXTS.fr, TEXTS.ja]) assert.deepEqual(shape({ ...text, keys: {} }), shape({ ...TEXTS.en, keys: {} }));
   assert.doesNotMatch(JSON.stringify(TEXTS), /""|—|–/);
+});
+
+test("each loss of a file and each value of its package has its words", () => {
+  const losses = ENGINE_COMMANDS.find(({ name }) => name === "export.estimate")?.result.properties?.["losses"]?.items?.properties?.["cause"]?.enum;
+  const options = EXPORTS.map((each) => followed(each.options).properties ?? {});
+  const packages = options.flatMap((each) => followed(each["package"] ?? {}).enum ?? []);
+  assert.ok(losses && losses.length > 0 && packages.length > 0);
+  for (const { export: { losses: told, options: { package: named } } } of Object.values(TEXTS)) {
+    assert.deepEqual(Object.keys(told), losses);
+    assert.deepEqual(Object.keys(named?.values ?? {}), packages);
+  }
+  assert.equal(fill(TEXTS.fr.export.losses.voice, { count: 1 }), "1 note resterait muette : toutes les voix sont prises.");
 });
