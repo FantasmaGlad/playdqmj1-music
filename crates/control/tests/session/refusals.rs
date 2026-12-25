@@ -45,7 +45,7 @@ fn missing_bank(mut archive: Vec<u8>) -> Vec<u8> {
 }
 
 fn heavy_waves(mut archive: Vec<u8>) -> Vec<u8> {
-    const MORE: u32 = 759_288;
+    const MORE: u32 = 759_296;
     let fat = archive.windows(4).position(|bytes| bytes == b"FAT ");
     let info = archive.windows(4).position(|bytes| bytes == b"SWAR");
     if let (Some(fat), Some(waves)) = (fat, info) {
@@ -117,11 +117,15 @@ fn per_track() -> Value {
 }
 
 fn saved(id: i64) -> Value {
-    let bank = json!({"source": "rom", "region": "EUR", "id": id});
+    let bank = json!({"source": "rom", "region": "EUR", "id": id, "sequence": null});
     let player = json!({"volume": 127, "voice_priority": 64, "voices": 65_535});
     let song = json!({"format": "playdqmj1-song", "version": 2, "title": "", "bank": bank,
         "player": player, "tracks": []});
     json!({"file": song.to_string()})
+}
+
+fn older() -> Value {
+    json!({"file": json!({"format": "playdqmj1-song", "version": 1}).to_string()})
 }
 
 fn of_songs() -> Vec<Case> {
@@ -142,6 +146,7 @@ fn of_songs() -> Vec<Case> {
         (Before::Nothing, "song.open", saved(0)),
         (Before::European, "song.open", saved(9)),
         (Before::Nothing, "song.open", json!({"file": "{}"})),
+        (Before::Nothing, "song.open", older()),
         (Before::Track, "song.rename", json!({"title": "\u{7}"})),
         (Before::Track, "song.loop", json!({"start": -1})),
     ]
@@ -292,7 +297,7 @@ fn the_room_of_the_game_bounds_the_files_of_the_console_alone() -> Result<(), St
             let error = desk.ask(method, &format)["error"].take();
             assert_eq!(error["data"]["reason"], "no_room");
             let message = error["message"].as_str().unwrap_or_default();
-            assert!(message.contains("759288"), "{message}");
+            assert!(message.contains("759296"), "{message}");
             refused += 1;
         }
     }
@@ -300,7 +305,7 @@ fn the_room_of_the_game_bounds_the_files_of_the_console_alone() -> Result<(), St
     let reasons = list(&contract["reasons"]);
     let told = reasons.iter().find(|its| its["reason"] == "no_room");
     let help = told.and_then(|its| its["help"].as_str());
-    assert!(help.is_some_and(|help| help.contains("759288")));
+    assert!(help.is_some_and(|help| help.contains("759296")));
     Ok(())
 }
 

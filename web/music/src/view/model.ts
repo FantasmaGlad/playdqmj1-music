@@ -16,7 +16,7 @@ export type Draft = {
 export const NO_DRAFT: Draft = { added: [], hidden: new Set(), frame: null };
 
 export type Opening = { readonly from: "new" | "game" | "file"; readonly lost: number };
-export type KeptSong = { readonly id: string; readonly title: string; readonly state: "ready" | "no_rom" | "unreadable" };
+export type KeptSong = { readonly id: string; readonly title: string; readonly state: "ready" | "no_rom" | "other_version" | "unreadable" };
 type Keeping = { readonly songs: readonly KeptSong[]; readonly failure: string | null };
 const DRAWN = ["track", "grid", "beats", "left", "top", "step_width", "key_height", "setting", "cursor_at", "cursor_key", "selection", "settings"] as const;
 const NEW_SONG: Opening = { from: "new", lost: 0 };

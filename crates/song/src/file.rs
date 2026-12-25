@@ -64,6 +64,7 @@ enum FileBank {
     Rom {
         region: String,
         id: u16,
+        #[serde(deserialize_with = "Option::deserialize")]
         sequence: Option<u16>,
     },
 }

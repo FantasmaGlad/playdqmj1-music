@@ -229,7 +229,7 @@
         "name": {"type": "string", "description": "Name for the file, made from the title that the song had when the export started."},
         "mime": {"type": "string"},
         "options": {"$ref": "ExportOptions"},
-        "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "no_room", "empty_song", "silent", "invalid_file", "busy", "unsupported"]}
+        "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "no_room", "empty_song", "silent", "invalid_file", "other_version", "busy", "unsupported"]}
       },
       "required": ["state", "progress", "bytes"],
       "additionalProperties": false
@@ -299,7 +299,7 @@
         "type": "object",
         "properties": {
           "state": {"type": "string", "enum": ["stopped", "playing", "paused"]},
-          "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "no_room", "empty_song", "silent", "invalid_file", "busy", "unsupported"]},
+          "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "no_room", "empty_song", "silent", "invalid_file", "other_version", "busy", "unsupported"]},
           "message": {"type": "string"}
         },
         "required": ["state"],
@@ -331,10 +331,11 @@
     {"reason": "unknown_event", "help": "The track has no note or setting of this identifier."},
     {"reason": "out_of_range", "help": "A value, a place, a length or a count is out of its range."},
     {"reason": "too_large", "help": "The file would hold 4 GiB or more."},
-    {"reason": "no_room", "help": "The sequence of the song, its bank and its waves take more than the 759288 bytes that the game has for a music, which would then be silent."},
+    {"reason": "no_room", "help": "The sequence of the song, its bank and its waves take more than the 759296 bytes that the game has for a music, which would then be silent. The game rounds each file up to 32 bytes."},
     {"reason": "empty_song", "help": "The song has no step to export."},
     {"reason": "silent", "help": "A file per track is asked, and every track is muted."},
     {"reason": "invalid_file", "help": "The ROM or the song file cannot be read."},
+    {"reason": "other_version", "help": "The song file was written by another version of the workshop."},
     {"reason": "busy", "help": "An export is already running."},
     {"reason": "unsupported", "help": "The song, the sequence or the format has no equivalent here, or finds no memory."}
   ],
@@ -525,7 +526,7 @@
       "help": "Open a song from the text that song.save returned, of 16 MiB at most. The export of the song before is dropped.",
       "params": {"type": "object", "properties": {"file": {"type": "string"}}, "required": ["file"], "additionalProperties": false},
       "result": {"$ref": "Song"},
-      "reasons": ["no_rom", "out_of_range", "invalid_file"],
+      "reasons": ["no_rom", "out_of_range", "invalid_file", "other_version"],
       "events": ["export.changed", "song.changed", "transport.changed"],
       "example": {
         "file": "{\"format\":\"playdqmj1-song\",\"version\":2,\"title\":\"Saved\",\"bank\":{\"source\":\"console\"},\"player\":{\"volume\":127,\"voice_priority\":64,\"voices\":65535},\"tracks\":[]}"
@@ -1303,7 +1304,7 @@
     },
     {
       "name": "export.estimate",
-      "help": "Tell the length and the size of the file that export.start would write with these options, without writing it. When exact is false, the song ends when its last note is silent, and both are the most that it can take. For the console, seconds is one time through the song, which repeats as it is written. losses counts what the file would not play, by cause. Truncated: only the start of the song was checked.",
+      "help": "Tell the length and the size of the file that export.start would write with these options, without writing it. When exact is false, the song ends when its last note is silent, and both are the most that it can take. For the console, seconds is one time through the song, which repeats as it is written. losses counts by cause the notes that no voice plays, in the first two turns when the song repeats. A note that is cut soon after it starts is not counted. Truncated: the check stops before the end of these turns.",
       "params": {"$ref": "ExportOptions"},
       "result": {
         "type": "object",
@@ -1356,7 +1357,7 @@
     },
     {
       "name": "budget.get",
-      "help": "Compare the song with what the console can play: voices, notes that find no voice, size. Truncated: only the start was checked. Halted: a step holds more settings than the console reads, which stops the song.",
+      "help": "Compare the song with what the console can play: voices, notes that find no voice in the first two turns, size. A note that is cut soon after it starts is not counted. Truncated: the check stops before the end of these turns. Halted: a step holds more settings than the console reads, which stops the song.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {
         "type": "object",

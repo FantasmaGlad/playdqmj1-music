@@ -23,12 +23,13 @@ pub enum Reason {
     EmptySong,
     Silent,
     InvalidFile,
+    OtherVersion,
     Busy,
     Unsupported,
 }
 
 impl Reason {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::NoRom,
         Self::UnknownSong,
         Self::UnknownTrack,
@@ -39,6 +40,7 @@ impl Reason {
         Self::EmptySong,
         Self::Silent,
         Self::InvalidFile,
+        Self::OtherVersion,
         Self::Busy,
         Self::Unsupported,
     ];
@@ -55,6 +57,7 @@ impl Reason {
             Self::EmptySong => "empty_song",
             Self::Silent => "silent",
             Self::InvalidFile => "invalid_file",
+            Self::OtherVersion => "other_version",
             Self::Busy => "busy",
             Self::Unsupported => "unsupported",
         }
@@ -140,7 +143,11 @@ impl From<CompileError> for Fault {
 
 impl From<FileError> for Fault {
     fn from(err: FileError) -> Self {
-        Self::new(Reason::InvalidFile, err.to_string())
+        let reason = match err {
+            FileError::OtherVersion(_) => Reason::OtherVersion,
+            _ => Reason::InvalidFile,
+        };
+        Self::new(reason, err.to_string())
     }
 }
 

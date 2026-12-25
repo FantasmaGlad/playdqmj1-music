@@ -21,7 +21,7 @@ const ROM = {
 const SAVED = { type: "object", properties: { name: { type: "string" }, bytes: { type: "integer" } }, required: ["name", "bytes"] } as const;
 const KEPT = {
   type: "object",
-  properties: { id: { type: "string" }, title: { type: "string" }, state: { type: "string", enum: ["ready", "no_rom", "unreadable"] } },
+  properties: { id: { type: "string" }, title: { type: "string" }, state: { type: "string", enum: ["ready", "no_rom", "other_version", "unreadable"] } },
   required: ["id", "title", "state"],
 } as const;
 const KEPT_ID = { type: "object", properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false } as const;
@@ -70,7 +70,7 @@ export const PAGE_MANUAL = {
   },
   "project.open": {
     help: "Open a kept song in this tab. A song with changes that it replaces is kept, and its export is dropped.",
-    params: KEPT_ID, result: NOTHING, example: { id: ID }, reasons: ["no_rom", "unknown_song", "out_of_range", "invalid_file", "in_use"], events: ["export.changed", "song.changed", "transport.changed"],
+    params: KEPT_ID, result: NOTHING, example: { id: ID }, reasons: ["no_rom", "unknown_song", "out_of_range", "invalid_file", "other_version", "in_use"], events: ["export.changed", "song.changed", "transport.changed"],
   },
   "project.save": {
     help: "Download a kept song as a file, readable or not.",

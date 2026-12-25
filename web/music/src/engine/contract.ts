@@ -57,7 +57,7 @@ export type ExportEstimate = { seconds: number; bytes: number; exact: boolean; l
 export type MethodHelp = { name: string; help: string; params: unknown; result: unknown; example: unknown; reasons: readonly string[]; events: readonly string[] };
 
 export type Call = { method: string; params?: Record<string, unknown> };
-export type Reason = "no_rom" | "unknown_song" | "unknown_track" | "unknown_event" | "out_of_range" | "too_large" | "no_room" | "empty_song" | "silent" | "invalid_file" | "busy" | "unsupported";
+export type Reason = "no_rom" | "unknown_song" | "unknown_track" | "unknown_event" | "out_of_range" | "too_large" | "no_room" | "empty_song" | "silent" | "invalid_file" | "other_version" | "busy" | "unsupported";
 
 export const STEPS_PER_BEAT = 48;
 export const KEYS = 128;

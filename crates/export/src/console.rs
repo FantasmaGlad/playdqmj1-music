@@ -17,10 +17,11 @@ use crate::zip::Zip;
 
 const VERSION: u16 = 0x0100;
 const WORD: usize = 4;
+const MEMORY_BLOCK: usize = 32;
 const MUSIC_PLAYER: u8 = 0;
 const MUSIC_VOICES: u16 = 0x0FFF;
 const LOWEST_PRIORITY: u8 = 0;
-pub const LARGEST_MUSIC: usize = 759_288;
+pub const LARGEST_MUSIC: usize = 759_296;
 const NAMELESS: &str = "SONG";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,10 +91,7 @@ impl ConsoleSounds<'_> {
         Player {
             volume: self.info.volume,
             voice_priority: self.info.channel_priority,
-            voices: match self.player.voices {
-                0 => u16::MAX,
-                voices => voices,
-            },
+            voices: self.player.voices,
         }
     }
 
@@ -117,7 +115,9 @@ impl ConsoleSounds<'_> {
         let sequence = Sseq::new(VERSION, &bytecode).to_bytes();
         let sequence = sequence.map_err(CompileError::from)?;
         let archives = self.wave_archives.iter().flatten();
-        let taken = archives.fold(sequence.len() + self.bank.len(), |sum, its| sum + its.len());
+        let sizes = archives.map(|archive| archive.len());
+        let sizes = sizes.chain([sequence.len(), self.bank.len()]);
+        let taken = sizes.map(|size| size.next_multiple_of(MEMORY_BLOCK)).sum();
         if taken > LARGEST_MUSIC {
             return Err(ExportError::NoRoom(taken));
         }

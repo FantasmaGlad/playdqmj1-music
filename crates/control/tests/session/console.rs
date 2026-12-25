@@ -136,6 +136,69 @@ fn a_song_needs_the_records_of_its_sequence() -> Result<(), String> {
     Ok(())
 }
 
+fn with_its_second_song_on_another_bank(mut archive: Vec<u8>) -> Vec<u8> {
+    const INFO: usize = 0x40;
+    const BANK: usize = 4;
+    let word = |archive: &[u8], at: usize| {
+        let bytes = archive[at..].first_chunk().copied();
+        INFO + bytes.map_or(0, u32::from_le_bytes) as usize
+    };
+    let songs = word(&archive, INFO + 8);
+    let second = word(&archive, songs + 8);
+    archive[second + BANK] = 1;
+    archive
+}
+
+#[test]
+fn a_song_does_not_take_the_records_of_another_bank() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    let archive = with_its_second_song_on_another_bank(sounds());
+    let origin = Sdat::parse(&archive).map_err(told)?;
+    let banks = origin.sequences().iter().flatten().map(|info| info.bank_id);
+    assert_eq!(banks.collect::<Vec<_>>(), [0, 1, 0]);
+    attached(&mut desk, &cartridge(b'P', &archive));
+    desk.call("song.open_game", &json!({"id": 0}))?;
+    let mut saved = desk.call("song.save", &json!({}))?;
+    let file = saved["file"].as_str().unwrap_or_default();
+    assert!(file.contains(r#""sequence":0"#), "{file}");
+    saved["file"] = json!(file.replace(r#""sequence":0"#, r#""sequence":1"#));
+    let error = desk.ask("song.open", &saved)["error"].take();
+    assert_eq!(error["message"], "the game has no song 1 on the bank 0");
+    Ok(())
+}
+
+fn of_the_console(steps: u32, events: &[Value]) -> Value {
+    let track = json!({"id": 1, "name": "", "muted": false, "solo": false, "steps": steps,
+        "events": events});
+    let song = json!({"format": "playdqmj1-song", "version": 2, "title": "",
+        "bank": {"source": "console"}, "tracks": [track],
+        "player": {"volume": 127, "voice_priority": 64, "voices": 65_535}});
+    json!({"file": song.to_string()})
+}
+
+#[test]
+fn a_song_that_is_checked_in_part_or_that_the_console_stops_is_told() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    let note = json!({"at": 0, "key": 60, "velocity": 90, "length": 9});
+    for (steps, truncated) in [(960, false), (60_000, true)] {
+        desk.call(
+            "song.open",
+            &of_the_console(steps, core::slice::from_ref(&note)),
+        )?;
+        let estimate = desk.call("export.estimate", &sdat())?;
+        assert_eq!(estimate["truncated"], truncated, "{steps}");
+        let sound = desk.call("export.estimate", &json!({"format": "wav"}))?;
+        assert_eq!(sound["truncated"], false, "{steps}");
+    }
+    let pans = vec![json!({"at": 0, "name": "pan", "value": 64}); 6_000];
+    desk.call("song.open", &of_the_console(960, &pans))?;
+    assert_eq!(desk.call("budget.get", &json!({}))?["halted"], true);
+    for method in ["export.estimate", "export.start"] {
+        assert_eq!(desk.reason(method, &sdat()), "unsupported", "{method}");
+    }
+    Ok(())
+}
+
 const LONGEST_COMPARED: u32 = 200_000;
 
 fn writes(sequence: PreparedSequence, ticks: u32) -> Result<Vec<(u32, u16, u32)>, String> {

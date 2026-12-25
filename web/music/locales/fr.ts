@@ -64,7 +64,7 @@ export const fr: Text = {
     lost_new: "Vos changements font perdre {lost} {lost|note|notes} à la console.",
     lost_game: "La console laisse {lost} {lost|note muette|notes muettes}, comme dans le jeu.",
     lost_file: "La console laisse {lost} {lost|note muette|notes muettes}, comme à l’ouverture.",
-    size: "Taille : {bytes} octets", truncated: "Le morceau est trop long pour être vérifié jusqu’au bout.", halted: "La console arrête ce morceau : trop de réglages partagent le même pas.", fits: "La console joue toutes les notes." },
+    size: "Taille : {bytes} octets", truncated: "Le morceau est trop long pour être vérifié jusqu’au bout.", halted: "La console arrête ce morceau : trop de réglages partagent le même pas.", fits: "Ici, toutes les notes jouent." },
   export: {
     title: "Exporter", rights: "Un morceau fait avec les instruments du jeu contient des sons du jeu. L’usage du fichier relève de votre responsabilité.",
     running: "Création du fichier", percent: "{percent} %", done: "{name} est prêt : {size}.", failed: "L’export a échoué : {cause}",
@@ -95,6 +95,7 @@ export const fr: Text = {
   kept: {
     ready: "« {title} » est gardé dans ce navigateur, avec des changements qui ne sont pas enregistrés dans un fichier.",
     no_rom: "« {title} » emploie les instruments de la ROM. Ouvrez la ROM pour le retrouver.",
+    other_version: "« {title} » vient d’une autre version de cette page, qui ne sait pas l’ouvrir. Vous pouvez encore l’enregistrer dans un fichier.",
     unreadable: "« {title} » est gardé dans ce navigateur, mais cette page ne sait pas le lire.",
     failed: "Ce navigateur ne peut pas garder votre morceau : {cause}. Enregistrez le projet dans un fichier avant de partir.",
   },
@@ -102,7 +103,7 @@ export const fr: Text = {
   engine_failed: "La page n’a pas pu démarrer : {cause}",
   errors: {
     no_rom: "Ouvrez d’abord la ROM.", unknown_song: "Cette musique n’existe pas.", unknown_track: "Cette piste n’existe pas.", unknown_event: "Cette note ou cette valeur n’existe pas.",
-    out_of_range: "Cette valeur est hors limites.", too_large: "Le fichier atteindrait 4 Gio ou plus.", no_room: "Le morceau est trop lourd pour le jeu, qui se tairait : ses notes et ses réglages, sa banque et ses ondes dépassent la mémoire d’une musique. Retirez des notes ou des réglages, ou exportez-le en son.", empty_song: "Le morceau n’a aucune durée.", silent: "Toutes les pistes sont muettes.", invalid_file: "Ce fichier ne peut pas être lu.", busy: "Une autre tâche est en cours.", unsupported: "La console ne sait pas le faire.", in_use: "Ce morceau est ouvert dans un autre onglet.", other: "Cela n’a pas marché : {cause}",
+    out_of_range: "Cette valeur est hors limites.", too_large: "Le fichier atteindrait 4 Gio ou plus.", no_room: "Le morceau est trop lourd pour le jeu, qui se tairait : ses notes et ses réglages, sa banque et ses ondes dépassent la mémoire d’une musique. Retirez des notes ou des réglages, ou exportez-le en son.", empty_song: "Le morceau n’a aucune durée.", silent: "Toutes les pistes sont muettes.", invalid_file: "Ce fichier ne peut pas être lu.", other_version: "Ce projet vient d’une autre version de cette page, qui ne sait pas l’ouvrir.", busy: "Une autre tâche est en cours.", unsupported: "La console ne sait pas le faire.", in_use: "Ce morceau est ouvert dans un autre onglet.", other: "Cela n’a pas marché : {cause}",
   },
   cursor: { empty: "{key}, mesure {bar}, temps {beat}", note: "{key}, mesure {bar}, temps {beat} : note", selected: "Notes sélectionnées : {count}" },
   exported: "Formats d’export : {formats}.",

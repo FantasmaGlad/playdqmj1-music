@@ -63,7 +63,7 @@ export const en: Text = {
     lost_new: "Your changes make the console drop {lost} {lost|note|notes}.",
     lost_game: "The console leaves {lost} {lost|note|notes} silent, as in the game.",
     lost_file: "The console leaves {lost} {lost|note|notes} silent, as when the song was opened.",
-    size: "Size: {bytes} bytes", truncated: "The song is too long to be checked to its end.", halted: "The console stops this song: too many settings share one step.", fits: "The console plays every note." },
+    size: "Size: {bytes} bytes", truncated: "The song is too long to be checked to its end.", halted: "The console stops this song: too many settings share one step.", fits: "Every note plays here." },
   export: {
     title: "Export", rights: "A song made with the instruments of the game holds sounds of the game. How you use the file is your responsibility.",
     running: "Making the file", percent: "{percent}%", done: "{name} is ready: {size}.", failed: "The export failed: {cause}",
@@ -94,6 +94,7 @@ export const en: Text = {
   kept: {
     ready: "“{title}” is kept in this browser, with changes that are not saved in a file.",
     no_rom: "“{title}” uses the instruments of the ROM. Open the ROM to get it back.",
+    other_version: "“{title}” was saved by another version of this page, which cannot open it. You can still save it to a file.",
     unreadable: "“{title}” is kept in this browser, but this page cannot read it.",
     failed: "This browser cannot keep your song: {cause}. Save the project to a file before you leave.",
   },
@@ -101,7 +102,7 @@ export const en: Text = {
   engine_failed: "The page could not start: {cause}",
   errors: {
     no_rom: "Open the ROM first.", unknown_song: "This song does not exist.", unknown_track: "This track does not exist.", unknown_event: "This note or value does not exist.",
-    out_of_range: "This value is out of range.", too_large: "The file would hold 4 GiB or more.", no_room: "The song is too heavy for the game, which would fall silent: its notes and settings, its bank and its waves take more than the memory of a music. Remove notes or settings, or export it as sound.", empty_song: "The song has no length.", silent: "Every track is muted.", invalid_file: "This file cannot be read.", busy: "Another task is running.", unsupported: "The console cannot do this.", in_use: "This song is open in another tab.", other: "This did not work: {cause}",
+    out_of_range: "This value is out of range.", too_large: "The file would hold 4 GiB or more.", no_room: "The song is too heavy for the game, which would fall silent: its notes and settings, its bank and its waves take more than the memory of a music. Remove notes or settings, or export it as sound.", empty_song: "The song has no length.", silent: "Every track is muted.", invalid_file: "This file cannot be read.", other_version: "This project was saved by another version of this page, which cannot open it.", busy: "Another task is running.", unsupported: "The console cannot do this.", in_use: "This song is open in another tab.", other: "This did not work: {cause}",
   },
   cursor: { empty: "{key}, bar {bar}, beat {beat}", note: "{key}, bar {bar}, beat {beat}: note", selected: "Notes selected: {count}" },
   exported: "Formats of an export: {formats}.",

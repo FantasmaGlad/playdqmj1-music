@@ -195,6 +195,20 @@ test("a stored song that cannot be read is left whole, offered as a file, and do
   }
 });
 
+test("a kept song of another version says so, stays whole and is saved as a file", async (context) => {
+  quiet(context);
+  const browser = new FakeBrowser();
+  await closed(browser, "Older");
+  change(browser, "Older", ({ file, ...project }) => ({ ...project, file: file.replace('"version":2', '"version":1') }));
+  const made = await visit(browser);
+  assert.deepEqual(kept(made), ["Older other_version"]);
+  const [id = ""] = made.model.keeping.songs.map((song) => song.id);
+  await assert.rejects(open(made, id), refused("other_version"));
+  assert.deepEqual(kept(made), ["Older other_version"]);
+  await made.api.request({ method: "project.save", params: { id } });
+  assert.match((await made.downloads[0]?.blob.text()) ?? "", /"version":1/);
+});
+
 test("a reading that fails holds no song back, here or in another tab", async (context) => {
   quiet(context);
   const browser = new FakeBrowser();

@@ -139,10 +139,14 @@ fn a_file_that_is_not_a_song_is_refused() -> Result<(), String> {
         changed("playdqmj1-song", "other"),
         Some(FileError::OtherFormat)
     );
-    assert_eq!(
-        changed("\"version\":2", "\"version\":3"),
-        Some(FileError::OtherVersion(3))
-    );
+    for version in [1, 3] {
+        let other = format!("\"version\":{version}");
+        let refused = Some(FileError::OtherVersion(version));
+        assert_eq!(changed("\"version\":2", &other), refused);
+    }
+    let without = changed(",\"sequence\":52", "").map(|err| err.to_string());
+    let missing = |why: String| why.contains("missing field `sequence`");
+    assert!(without.is_some_and(missing));
     for (sequence, refused) in [("null", false), ("65536", true), ("-1", true)] {
         let to = format!("\"sequence\":{sequence}");
         let found = changed("\"sequence\":52", &to);

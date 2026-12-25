@@ -29,7 +29,7 @@ impl fmt::Display for ExportError {
             Self::Unplayable => f.write_str("the synthesizer refuses the song"),
             Self::NoRoom(taken) => write!(
                 f,
-                "the song takes {taken} bytes with its bank and its waves, more than the {LARGEST_MUSIC} that the game has room for"
+                "the song takes {taken} bytes of memory with its bank and its waves, more than the {LARGEST_MUSIC} that the game has for a music"
             ),
             Self::Halted => {
                 f.write_str("the console stops the song: a step holds more settings than it reads")

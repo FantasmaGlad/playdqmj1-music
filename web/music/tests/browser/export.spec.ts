@@ -5,7 +5,8 @@ import { writeSite } from "../../../shared/output.ts";
 import { musicContent } from "../../content.ts";
 import { formatsOf } from "../../docs/commands.ts";
 import { TEXTS } from "../../locales/index.ts";
-import type { ExportStatus, Song, Track, Transport } from "../../src/engine/contract.ts";
+import { fill } from "../../locales/text.ts";
+import type { ExportStatus, Note, Song, Track, Transport } from "../../src/engine/contract.ts";
 import type { ExportFormat } from "../../src/exports.ts";
 import type { View } from "../../src/view/view.ts";
 import { CONTRACT } from "../engine/contract.ts";
@@ -298,6 +299,25 @@ test("a song that is checked in part says so, without a loss that it does not ha
   await expect(studio.page.locator("#export-warning")).toBeHidden();
   await lengthen(studio, 96_000);
   await expect(studio.page.locator("#export-warning p")).toHaveText(["Seul le début du morceau a été vérifié : des notes pourraient rester muettes plus loin."]);
+});
+
+test("the notes that the console would lose are told anew after each change, and no more once the song is refused", async ({ studio }) => {
+  await studio.open("fr/");
+  await crowd(studio);
+  await studio.request("view.set", { dialog: "export", export_format: "nds" });
+  const warning = studio.page.locator("#export-warning");
+  const { lossy, losses: { noise, square } } = TEXTS.fr.export;
+  await expect(warning.locator("p")).toHaveText([lossy, fill(noise, { count: 3 }), fill(square, { count: 1 })]);
+  const { tracks } = await studio.request<Song>("song.get");
+  const [first] = await studio.request<Note[]>("note.list", { track: tracks[0]?.id });
+  await studio.request("note.remove", { track: tracks[0]?.id, ids: [first?.id] });
+  await expect(warning.locator("p")).toHaveText([lossy, fill(noise, { count: 2 }), fill(square, { count: 1 })]);
+  await studio.page.evaluate((ids) => {
+    for (const track of ids) void window.playdqmj1Music?.request({ method: "track.remove", params: { track } });
+  }, tracks.map(({ id }) => id));
+  await expect(studio.page.locator("#export-estimate")).toHaveText(TEXTS.fr.errors.empty_song);
+  await expect(warning).toBeHidden();
+  await expect(warning).toBeEmpty();
 });
 
 async function tapOn({ page }: StudioPage, id: string): Promise<() => Promise<void>> {

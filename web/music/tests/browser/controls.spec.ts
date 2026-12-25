@@ -114,12 +114,22 @@ test("the list shows the kind and the name that are asked", async ({ studio }) =
 test("the foot of the page says what the console plays, and what it drops", async ({ studio }) => {
   await studio.open();
   const lost = studio.page.locator("#budget-lost");
-  await expect(lost).toHaveText("The console plays every note.");
+  await expect(lost).toHaveText("Every note plays here.");
   await expect(lost).not.toHaveClass(/alert/);
   const [track] = (await studio.request<Song>("song.get")).tracks;
   await studio.request("note.add", { track: track?.id, notes: Array.from({ length: 40 }, (_, index) => ({ at: 0, key: 40 + index, velocity: 100, length: 96 })) });
   await expect(lost).toHaveText(/^Your changes make the console drop \d+ notes\.$/);
   await expect(lost).toHaveClass(/alert/);
+});
+
+test("the foot of the page does not vouch for a song that is checked in part", async ({ studio }) => {
+  await studio.open();
+  const [lost, truncated] = [studio.page.locator("#budget-lost"), studio.page.locator("#budget-truncated")];
+  await expect(lost).toHaveText(TEXTS.en.budget.fits);
+  const [track] = (await studio.request<Song>("song.get")).tracks;
+  await studio.request("track.update", { track: track?.id, steps: 96_000 });
+  await expect(truncated).toHaveText(TEXTS.en.budget.truncated);
+  await expect(lost).toBeEmpty();
 });
 
 test("the foot of the page says that the console stops a song, until its settings are fewer", async ({ studio }) => {

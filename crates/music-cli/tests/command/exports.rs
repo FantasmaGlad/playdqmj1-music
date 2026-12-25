@@ -305,6 +305,10 @@ fn the_notes_that_the_console_would_not_play_are_told() -> Result<(), Fault> {
         ("track.add", json!({"name": "", "program": 8})),
         ("note.add", json!({"track": 1, "notes": [note, note]})),
         ("song.store", json!({"path": "hits.json"})),
+        ("song.new", json!({"title": "Long", "bank": bank})),
+        ("track.add", json!({"name": "", "program": 1})),
+        ("track.update", json!({"track": 1, "steps": 60_000})),
+        ("song.store", json!({"path": "long.json"})),
     ])?;
     for (file, told) in [
         (
@@ -312,8 +316,13 @@ fn the_notes_that_the_console_would_not_play_are_told() -> Result<(), Fault> {
             "playdqmj1-music: Hits.sdat: notes that find no voice, noise: 2\n",
         ),
         ("hits.wav", ""),
+        (
+            "long.sdat",
+            "playdqmj1-music: Long.sdat: only the start of the song was checked\n",
+        ),
     ] {
-        let output = desk.run(&format!("export hits.json {file}"))?;
+        let song = file.split_once('.').map_or(file, |(song, _)| song);
+        let output = desk.run(&format!("export {song}.json {file}"))?;
         assert!(output.status.success(), "{output:?}");
         assert_eq!(String::from_utf8_lossy(&output.stderr), told);
     }

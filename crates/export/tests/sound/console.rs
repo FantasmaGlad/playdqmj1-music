@@ -180,27 +180,71 @@ fn a_song_that_the_console_cannot_play_is_refused() -> Result<(), String> {
     assert_eq!(refused(&halted), Some(ExportError::Halted));
     let played = song_of(&[&turn[..2_000], &[0x80, 48, 0xFF]].concat())?;
     assert_eq!(refused(&played), None);
-    let song = song_with(&["a"], false);
-    let mut sounds = ConsoleSounds::generators(song.player).map_err(told)?;
-    let mut write = |more| {
-        let waves = sounds.wave_archives[0].iter_mut();
-        waves.for_each(|waves| waves.to_mut().resize(60 + more, 0));
-        sounds.write(&song, &Instruments::console(), Package::Sdat)
-    };
-    let sdat = write(0).map_err(told)?.bytes;
-    let sdat = Sdat::parse(&sdat).map_err(told)?;
-    let taken = sdat
-        .fat()
-        .iter()
-        .map(|file| file.size as usize)
-        .sum::<usize>();
-    assert!(write(759_288 - taken).is_ok());
-    let refused_by_one = write(759_289 - taken).err();
-    assert_eq!(refused_by_one, Some(ExportError::NoRoom(759_289)));
     let mut crowded = song_with(&["a"], false);
     crowded.tracks = vec![crowded.tracks[0].clone(); 17];
     let message = refused(&crowded).map(|err| err.to_string());
     let expected = "a song has at most 16 tracks";
     assert_eq!(message.as_deref(), Some(expected));
+    Ok(())
+}
+
+#[test]
+fn each_file_takes_whole_blocks_of_the_memory_of_a_music() -> Result<(), String> {
+    const LARGEST: usize = 759_296;
+    let song = song_with(&["a"], false);
+    let mut sounds = ConsoleSounds::generators(song.player).map_err(told)?;
+    let archive = sounds.write(&song, &Instruments::console(), Package::Sdat);
+    let archive = archive.map_err(told)?.bytes;
+    let sdat = Sdat::parse(&archive).map_err(told)?;
+    let sequence = sdat.file_data(0).map_err(told)?.len();
+    let bank = sdat.file_data(1).map_err(told)?.len();
+    assert!(!sequence.is_multiple_of(32) && !bank.is_multiple_of(32));
+    let others = sequence.next_multiple_of(32) + bank.next_multiple_of(32);
+    let empty = sounds.wave_archives[0].take().ok_or("no archive")?;
+    assert_eq!(empty.len(), 60);
+    let mut write = |first: usize, second: usize| {
+        for (place, size) in [first, second].into_iter().enumerate() {
+            let mut waves = empty.to_vec();
+            waves.resize(size, 0);
+            sounds.wave_archives[place] = Some(waves.into());
+        }
+        let file = sounds.write(&song, &Instruments::console(), Package::Sdat);
+        file.map(|_| ())
+    };
+    let room = LARGEST - others - 64;
+    let over = Err(ExportError::NoRoom(LARGEST + 32));
+    assert_eq!(write(room, 60), Ok(()));
+    assert_eq!(write(room - 31, 64), Ok(()));
+    assert_eq!(write(room + 1, 60), over);
+    assert_eq!(write(room, 65), over);
+    Ok(())
+}
+
+#[test]
+fn a_creation_keeps_its_priority_and_a_player_without_a_mask_has_every_voice() -> Result<(), String>
+{
+    let mut song = song_with(&["a", "b", "c", "d", "e", "f"], false);
+    song.player.voice_priority = 33;
+    let file = made(&song, Package::Sdat).map_err(told)?;
+    let sdat = Sdat::parse(&file.bytes).map_err(told)?;
+    let priorities: Vec<_> = sdat
+        .sequences()
+        .iter()
+        .flatten()
+        .map(|info| info.channel_priority)
+        .collect();
+    assert_eq!(priorities, [33]);
+    let lost = |file: &ConsoleFile| {
+        file.estimate
+            .losses
+            .iter()
+            .map(|its| its.count)
+            .sum::<usize>()
+    };
+    assert_eq!(lost(&file), 2);
+    let mut sounds = ConsoleSounds::generators(song.player).map_err(told)?;
+    sounds.player.voices = 0;
+    let file = sounds.write(&song, &Instruments::console(), Package::Sdat);
+    assert_eq!(lost(&file.map_err(told)?), 0);
     Ok(())
 }
