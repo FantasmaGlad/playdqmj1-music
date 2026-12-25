@@ -39,6 +39,8 @@ export const REASONS = manual.reasons;
 export const ALL_REASONS = [...REASONS, ...PAGE_REASONS];
 export const EXPORTS: readonly { readonly name: string; readonly extension: string; readonly help: string; readonly options: Schema }[] = manual.exports;
 
+export const WRITTEN_FILES = new Intl.ListFormat("en", { type: "disjunction" }).format([...EXPORTS.map(({ name }) => name), "ZIP"]);
+
 export const followed = (schema: Schema): Schema => (schema.$ref === undefined ? schema : followed(SHAPES[schema.$ref] ?? {}));
 
 type Shapes = Readonly<Record<string, object>>;

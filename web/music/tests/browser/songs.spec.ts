@@ -305,11 +305,17 @@ test("a database of another version is made again, and keeps the songs", async (
       resolve();
     };
   }));
+  const told: string[] = [];
+  studio.page.on("console", (message) => told.push(message.text()));
+  const erased = "the browser storage of version 1 is erased, with the songs that it kept";
   await work(studio, "AFTER");
   await expect(studio.kept).toBeHidden();
+  expect(told).toContain(erased);
+  told.length = 0;
   await studio.page.reload();
   await studio.ready();
   expect(await studio.title()).toBe("AFTER");
+  expect(told).not.toContain(erased);
 });
 
 test("a message closes, and does not hide the song that is offered", async ({ studio, tab }) => {

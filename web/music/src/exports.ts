@@ -15,6 +15,8 @@ export type ExportFormat = {
 };
 export type ExportChoice = { readonly export_format: string; readonly export_options: Options };
 
+export const PLAYED = "quality";
+
 export const rulesOf = ({ options: { properties } }: ExportFormat): (readonly [name: string, rule: OptionRule])[] =>
   Object.entries(properties).flatMap(([name, rule]) => ("const" in rule ? [] : [[name, rule] as const]));
 
@@ -27,8 +29,13 @@ const admits = (format: ExportFormat) => ([name, value]: readonly [string, unkno
 
 export const admitted = (format: ExportFormat, options: object): Options => Object.fromEntries(Object.entries(options).filter(admits(format)));
 
+export const isOptional = (rule: OptionRule): boolean => rule.default === undefined && "maxLength" in rule;
+
 export function resolved(format: ExportFormat, chosen: Options, heard: OptionValue): Options {
-  return Object.fromEntries(rulesOf(format).map(([name, rule]) => [name, chosen[name] ?? rule.default ?? heard]));
+  return Object.fromEntries(rulesOf(format).flatMap(([name, rule]) => {
+    const value = chosen[name] ?? rule.default ?? (name === PLAYED ? heard : "");
+    return value === "" && isOptional(rule) ? [] : [[name, value]];
+  }));
 }
 
 export function refusedValues(format: ExportFormat, name: string, formats: readonly ExportFormat[]): readonly OptionValue[] {

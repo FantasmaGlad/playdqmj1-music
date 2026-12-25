@@ -96,8 +96,9 @@ export class ProjectStore {
   private async open(): Promise<IDBDatabase> {
     try {
       const request = this.factory().open(DATABASE, VERSION);
-      request.addEventListener("upgradeneeded", () => {
+      request.addEventListener("upgradeneeded", ({ oldVersion }) => {
         const { result: database } = request;
+        if (oldVersion !== 0) console.warn(`the browser storage of version ${oldVersion} is erased, with the songs that it kept`);
         for (const name of [...database.objectStoreNames]) database.deleteObjectStore(name);
         for (const name of [PROJECTS, FILES]) database.createObjectStore(name);
       });

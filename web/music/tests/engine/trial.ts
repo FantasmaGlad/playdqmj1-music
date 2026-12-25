@@ -17,7 +17,7 @@ const shapes = {
       bitrate: { type: "integer", minimum: 32, maximum: 320, default: 320 },
       bitrate_mode: { type: "string", enum: ["constant", "variable"], default: "constant" },
       gain: { type: "number", minimum: -12, maximum: 12, default: 0 },
-      author: { type: "string", maxLength: 64, default: "" },
+      author: { type: "string", maxLength: 64 },
       per_track: { $ref: "PerTrack" },
     },
     required: ["format"],

@@ -2,13 +2,11 @@ import type { OptionValue } from "../src/exports.ts";
 import type { Text } from "./text.ts";
 import { fill } from "./text.ts";
 
-const words = (name: string): string => name.replaceAll("_", " ").replace(/^[a-z]/, (letter) => letter.toUpperCase());
-
-export const optionName = ({ export: { options } }: Text, name: string): string => options[name]?.name ?? words(name);
+export const optionName = ({ export: { options } }: Text, name: string): string => options[name]?.name ?? name;
 
 export function valueText({ export: { options }, language }: Text, name: string, value: OptionValue): string {
   const { unit = "{value}", values = {} } = options[name] ?? {};
-  const shown = typeof value === "number" ? new Intl.NumberFormat(language).format(value) : words(String(value));
+  const shown = typeof value === "number" ? new Intl.NumberFormat(language).format(value) : String(value);
   return values[String(value)] ?? fill(unit, { value: shown });
 }
 

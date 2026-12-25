@@ -3,6 +3,7 @@ import type { Document, Site } from "../shared/site.ts";
 import { musicContent, NAME } from "./content.ts";
 import { apiPage } from "./docs/api-page.ts";
 import { cliPage } from "./docs/cli-page.ts";
+import { WRITTEN_FILES } from "./docs/commands.ts";
 import { apiCatalog, openrpc, PATHS, requestSchema } from "./docs/standards.ts";
 import { TEXTS } from "./locales/index.ts";
 import type { Text } from "./locales/text.ts";
@@ -23,7 +24,7 @@ const DOCUMENTS: readonly Document[] = [
   {
     path: PATHS.cli,
     title: `Command line | ${NAME}`,
-    description: "playdqmj1-music runs the commands of the PlayDQMJ1 music workshop in a terminal and exports a song to a WAV or AIFF file, without a browser.",
+    description: `playdqmj1-music runs the commands of the PlayDQMJ1 music workshop in a terminal and writes songs to ${WRITTEN_FILES} files, without a browser.`,
     labels: { en: "Command line", fr: "Ligne de commande", ja: "コマンドライン" },
     content: cliPage,
   },

@@ -17,6 +17,7 @@ import { CONTRACT } from "./engine/contract.ts";
 import { FAILING, Studio } from "./engine/studio.ts";
 import { TRIAL } from "./engine/trial.ts";
 import { FakeBrowser } from "./storage.ts";
+import { TRIAL_FORMATS, trialText } from "./trial.ts";
 
 const trialBench = (): Promise<Bench> => bench(new FakeBrowser().tab(), new Studio(TRIAL));
 const FORMATS = formatsOf(CONTRACT);
@@ -33,7 +34,7 @@ function otherValue(rule: OptionRule): OptionValue {
 test("each option of each format has its field in the page, and its value leaves in the request", async () => {
   for (const contract of [CONTRACT, TRIAL]) {
     const formats = formatsOf(contract);
-    const page = musicContent(TEXTS.en, [], formats);
+    const page = musicContent(trialText(TEXTS.en), [], formats);
     for (const format of formats) {
       const block = new RegExp(`data-format="${format.format}"[^]*?\\n</div>\\n(?=<div class="settings"|<p>)`).exec(page)?.[0] ?? assert.fail(format.format);
       const fields = [...block.matchAll(/data-field="(option\.[^"]+)"/g)].map(([, name]) => name);
@@ -69,10 +70,10 @@ test("each option of the engine, and each of its values, is named in the three l
 });
 
 test("a value that a format does not take is shown off, with its reason, in the three languages", () => {
-  assert.deepEqual(refusedValues(formatOf(TRIAL, "trial"), "sample_rate", formatsOf(TRIAL)), [32_768, 44_100]);
-  assert.deepEqual(refusedValues(formatOf(TRIAL, "trial"), "bitrate", formatsOf(TRIAL)), []);
+  assert.deepEqual(refusedValues(formatOf(TRIAL, "trial"), "sample_rate", TRIAL_FORMATS), [32_768, 44_100]);
+  assert.deepEqual(refusedValues(formatOf(TRIAL, "trial"), "bitrate", TRIAL_FORMATS), []);
   for (const [code, reason] of [["en", "Trial does not take 44,100 Hz, 32,768 Hz."], ["fr", "Trial n’accepte pas 44\u202f100 Hz, 32\u202f768 Hz."], ["ja", "Trial は 44,100 Hz、32,768 Hz に対応していません。"]] as const) {
-    const page = musicContent(TEXTS[code], [], formatsOf(TRIAL));
+    const page = musicContent(trialText(TEXTS[code]), [], TRIAL_FORMATS);
     assert.ok(page.includes(`<p id="export-trial-sample_rate-refused" class="reason">${reason}</p>`), code);
     assert.equal(page.match(/ disabled aria-describedby="export-trial-sample_rate-refused"/g)?.length, 2);
     assert.doesNotMatch(musicContent(TEXTS[code], []), /export-family|-refused| disabled/);
@@ -90,6 +91,34 @@ test("another format keeps the choices that it takes, and tells the one that it 
   assert.deepEqual([made.model.view.export_format, made.model.view.export_options], ["trial", { per_track: true }]);
   assert.deepEqual(made.said, ["Trial does not take 44,100 Hz. Sample rate: 48,000 Hz."]);
   assert.equal(made.model.exportOptions["sample_rate"], 48_000);
+});
+
+test("only the rendering comes from the playback, and an option left empty is not sent", async () => {
+  const made = await trialBench();
+  await write(made, "export_format", "trial");
+  const { author, quality } = made.model.exportParams;
+  assert.deepEqual([author, quality, read(made, "option.author")], [undefined, made.model.transport?.quality, ""]);
+  await write(made, "option.author", "Someone");
+  assert.equal(made.model.exportParams["author"], "Someone");
+  await write(made, "option.author", "");
+  assert.equal(Object.hasOwn(made.model.exportParams, "author"), false);
+});
+
+test("an entry of the registry that the page cannot show stops the making of the page, and is named", () => {
+  const [wav = assert.fail("no format")] = FORMATS;
+  const made = (change: object, options: object = {}): string => musicContent(TEXTS.fr, [], [...FORMATS, { ...wav, format: "x", ...change, options: { properties: { ...wav.options.properties, ...options } } }]);
+  assert.match(made({}), /data-format="x"/);
+  for (const [change, options, named] of [
+    [{ family: "video" }, {}, /family video of the format x/],
+    [{ presets: [{ id: "tiny", options: {} }] }, {}, /preset tiny of the format x/],
+    [{ presets: [{ id: "best", options: { bitrate: 320 } }] }, {}, /option bitrate of the preset best of the format x/],
+    [{ presets: [{ id: "best", options: { loops: 101 } }] }, {}, /option loops of the preset best of the format x/],
+    [{}, { bit_depth: { type: "integer", enum: [16, 24], default: 16 } }, /option bit_depth of the format x/],
+    [{}, { quality: { type: "string", enum: ["classic", "extreme"] } }, /value extreme of the option quality of the format x/],
+    [{}, { loops: { type: "integer", minimum: 1, maximum: 9 } }, /option loops of the format x has no default/],
+    [{}, { per_track: { type: "boolean" } }, /option per_track of the format x has no default/],
+    [{}, { channels: { type: "integer", enum: [1, 2] } }, /option channels of the format x has no default/],
+  ] as const) assert.throws(() => made(change, options), named);
 });
 
 test("a preset sets its options and leaves the others, and is the one shown while they stay", async () => {

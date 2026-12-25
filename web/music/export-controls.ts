@@ -4,7 +4,7 @@ import type { Text } from "./locales/text.ts";
 import { fill } from "./locales/text.ts";
 import { optionField } from "./src/export-fields.ts";
 import type { ExportFormat, OptionRule, OptionValue } from "./src/exports.ts";
-import { refusedValues, rulesOf } from "./src/exports.ts";
+import { admitted, isOptional, PLAYED, refusedValues, rulesOf } from "./src/exports.ts";
 
 type Value = { readonly value: OptionValue; readonly label: string; readonly isRefused?: boolean };
 type Choice = { readonly id: string; readonly field: string; readonly label: string; readonly values: readonly Value[]; readonly reason?: string };
@@ -35,6 +35,25 @@ function option(text: Text, format: ExportFormat, name: string, rule: OptionRule
   return `<label class="labelled" for="${id}"><span>${escape(label)}</span><input ${named} class="boxed" autocomplete="off" ${bounds}></label>`;
 }
 
+function checkOption({ export: { options } }: Text, name: string, rule: OptionRule, at: string): void {
+  if (!Object.hasOwn(options, name)) throw new Error(`the ${at} has no words`);
+  if (rule.default === undefined && name !== PLAYED && !isOptional(rule)) throw new Error(`the ${at} has no default`);
+  const { unit, values = {} } = options[name] ?? {};
+  const unnamed = "enum" in rule && unit === undefined ? rule.enum.find((value) => !Object.hasOwn(values, String(value))) : undefined;
+  if (unnamed !== undefined) throw new Error(`the value ${unnamed} of the ${at} has no words`);
+}
+
+function checkFormat(text: Text, format: ExportFormat): void {
+  const at = `of the format ${format.format}`;
+  if (!Object.hasOwn(text.export.families, format.family)) throw new Error(`the family ${format.family} ${at} has no words`);
+  for (const [name, rule] of rulesOf(format)) checkOption(text, name, rule, `option ${name} ${at}`);
+  for (const { id, options } of format.presets) {
+    if (!Object.hasOwn(text.export.presets, id)) throw new Error(`the preset ${id} ${at} has no words`);
+    const taken = admitted(format, options);
+    for (const name of Object.keys(options)) if (!Object.hasOwn(taken, name)) throw new Error(`the option ${name} of the preset ${id} ${at} is not one that it takes`);
+  }
+}
+
 function settings(text: Text, format: ExportFormat, formats: readonly ExportFormat[]): string {
   const presets = format.presets.map(({ id }) => ({ value: id, label: text.export.presets[id] }));
   const preset = presets.length === 0 ? "" : choice({ id: `export-${format.format}-preset`, field: "export_preset", label: text.export.preset, values: presets });
@@ -44,6 +63,7 @@ ${[preset, ...rulesOf(format).map(([name, rule]) => option(text, format, name, r
 }
 
 export function exportControls(text: Text, formats: readonly ExportFormat[]): string {
+  for (const format of formats) checkFormat(text, format);
   const families = [...Map.groupBy(formats, ({ family }) => family)];
   const family = choice({ id: "export-family", field: "export_family", label: text.export.family, values: families.map(([value]) => ({ value, label: text.export.families[value] })) });
   const formatsOf = families.map(([name, each]) =>

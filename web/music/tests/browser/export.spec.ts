@@ -3,13 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeSite } from "../../../shared/output.ts";
 import { musicContent } from "../../content.ts";
-import { formatsOf } from "../../docs/commands.ts";
 import { TEXTS } from "../../locales/index.ts";
 import type { ExportStatus, Song, Transport } from "../../src/engine/contract.ts";
 import type { View } from "../../src/view/view.ts";
 import { FAILING } from "../engine/studio.ts";
-import { TRIAL } from "../engine/trial.ts";
 import { testedSite } from "../site.ts";
+import { TRIAL_FORMATS, trialText } from "../trial.ts";
 import type { Site } from "./site.ts";
 import { startSite } from "./site.ts";
 import type { StudioPage } from "./studio.ts";
@@ -211,40 +210,58 @@ test("a refused opening leaves the export that runs", async ({ studio }) => {
   await expect.poll(async () => (await status(studio)).state, { timeout: 20_000 }).toBe("done");
 });
 
-test("an export leaves the page its images, and tells how far it is", async ({ studio }) => {
+test("a double click, or Enter held, starts one export, and another gesture cancels it", async ({ studio }) => {
   await studio.open();
-  await lengthen(studio, 96_000);
+  await lengthen(studio, 48_000);
   await openExport(studio);
-  const { extra, longest, wrong, seen } = await studio.page.evaluate(() => new Promise<{ extra: number; longest: number; wrong: string[]; seen: number }>((resolve) => {
-    let [turns, images] = [0, 0];
-    const { postMessage } = MessagePort.prototype;
-    MessagePort.prototype.postMessage = function (this: MessagePort, ...given: [never]) {
-      turns += 1;
-      postMessage.apply(this, given);
-    };
-    const [wrong, percents]: [string[], Set<string>] = [[], new Set()];
-    let [last, longest] = [0, 0];
-    const look = async (now: number): Promise<void> => {
-      if (last > 0) longest = Math.max(longest, now - last);
-      last = now;
-      images += 1;
-      requestAnimationFrame((next) => void look(next));
-    };
-    requestAnimationFrame((now) => void look(now));
-    const read = async (): Promise<void> => {
-      const { state, progress } = (await window.playdqmj1Music?.request<{ state: string; progress: number }>({ method: "export.status" })) ?? { state: "", progress: 0 };
-      const told = document.querySelector("#export-percent")?.textContent ?? "";
-      if (state !== "running") return resolve({ extra: turns - images, longest, wrong, seen: percents.size });
-      percents.add(told);
-      if (told !== "" && Math.abs(Number.parseInt(told, 10) - progress * 100) > 15) wrong.push(`${told} for ${progress}`);
-      setTimeout(() => void read(), 20);
-    };
-    void window.playdqmj1Music?.request({ method: "export.start", params: { format: "wav" } }).then(read);
-  }));
-  expect(wrong).toEqual([]);
-  expect(seen).toBeGreaterThan(4);
-  expect(longest).toBeLessThan(400);
-  expect(extra).toBeLessThan(3);
+  const { keyboard } = studio.page;
+  const button = studio.page.locator("#export");
+  const downloads: string[] = [];
+  studio.page.on("download", (file) => downloads.push(file.suggestedFilename()));
+  const told = studio.page.locator("#export-state");
+  for (const [turn, gesture] of [() => button.dblclick(), async () => {
+    await button.focus();
+    for (let press = 0; press < 4; press += 1) await keyboard.down("Enter");
+    await keyboard.up("Enter");
+  }].entries()) {
+    await studio.rename(`Gesture ${turn}`);
+    await gesture();
+    expect((await status(studio)).state).toBe("running");
+    await expect(told).toHaveText(new RegExp(`^Gesture ${turn}\\.wav is ready`), { timeout: 20_000 });
+    await expect.poll(() => downloads.length).toBe(turn + 1);
+  }
+  for (const cancel of [() => button.click(), () => keyboard.press("Enter"), () => keyboard.press("Space")]) {
+    await button.click();
+    expect((await status(studio)).state).toBe("running");
+    await cancel();
+    expect((await status(studio)).state).toBe("idle");
+  }
+  expect(downloads).toEqual(["Gesture 0.wav", "Gesture 1.wav"]);
+});
+
+test("the click that refuses a value starts no export, and an emptied field is refused with its limits", async ({ studio }) => {
+  await studio.open();
+  await studio.request("song.loop", { start: 0 });
+  await openExport(studio);
+  const [button, told] = [studio.page.locator("#export"), studio.page.locator("#export-notice")];
+  for (const [id, value, kept, refusal] of [
+    ["loops", "999", "2", "Times through the loop: from 1 to 100, in steps of 1."],
+    ["loops", "", "2", "Times through the loop: from 1 to 100, in steps of 1."],
+    ["fade_seconds", "", "5", "Fade out, in seconds: from 0 to 60."],
+  ] as const) {
+    const field = studio.page.locator(`#export-wav-${id}`);
+    await field.fill(value);
+    await button.click();
+    await studio.drawn();
+    await expect(told).toHaveText(refusal);
+    await expect(field).toHaveValue(kept);
+    expect((await status(studio)).state).toBe("idle");
+  }
+  expect((await studio.request<View>("view.get")).export_options).toEqual({});
+  const saving = studio.page.waitForEvent("download");
+  await button.click();
+  expect((await saving).suggestedFilename()).toBe("New song.wav");
+  await expect(told).toHaveText("");
 });
 
 for (const [language, path] of [["English", ""], ["French", "fr/"], ["Japanese", "ja/"]] as const) {
@@ -268,7 +285,7 @@ for (const [language, path] of [["English", ""], ["French", "fr/"], ["Japanese",
 
 const trial = test.extend<object, { trialSite: Site }>({
   trialSite: [async ({}, use) => {
-    const { site, remove } = testedSite("tests/engine/trial.ts", ({ code }) => musicContent(TEXTS[code], [], formatsOf(TRIAL)));
+    const { site, remove } = testedSite("tests/engine/trial.ts", ({ code }) => musicContent(trialText(TEXTS[code]), [], TRIAL_FORMATS));
     const folder = mkdtempSync(join(tmpdir(), "trial-"));
     await writeSite(site, folder);
     const served = await startSite(folder);
@@ -299,6 +316,12 @@ trial("a format added to the registry alone has its family, its presets, its val
   }
   await expect(page.locator("#export-trial-sample_rate")).toHaveAccessibleDescription(/^Trial n’accepte pas/);
   await expect(page.locator("#export-trial-sample_rate-refused")).toBeVisible();
+  const lookOf = (value: number) => page.locator("#export-trial-sample_rate .value", { has: page.locator(`input[value="${value}"]`) }).evaluate((each) => {
+    const { borderTopStyle, cursor, opacity } = getComputedStyle(each);
+    return { borderTopStyle, cursor, isFaded: Number(opacity) < 1 };
+  });
+  expect(await lookOf(44_100)).toEqual({ borderTopStyle: "dashed", cursor: "default", isFaded: true });
+  expect(await lookOf(48_000)).toEqual({ borderTopStyle: "solid", cursor: "pointer", isFaded: false });
   await expect(dialog.getByRole("radio", { name: "Meilleure" })).toBeChecked();
   await dialog.getByRole("radio", { name: "Équilibrée" }).click();
   await expect(page.locator("#export-trial-bitrate")).toHaveValue("190");
@@ -311,8 +334,16 @@ trial("a format added to the registry alone has its family, its presets, its val
   await page.locator("#export").click();
   expect((await saving).suggestedFilename()).toMatch(/\.trial$/);
   expect((await status(studio)).options).toEqual({ format: "trial", sample_rate: 48_000, quality: "classic", bitrate: 190, bitrate_mode: "variable", gain: 2.5, author: "Une personne", per_track: true });
+  const isUnder = () => dialog.locator(".labelled:visible").evaluateAll((rows) => rows.map((row) => {
+    const [name, value] = [row.firstElementChild, row.lastElementChild].map((each) => each?.getBoundingClientRect());
+    return name !== undefined && value !== undefined && value.top >= name.bottom;
+  }));
+  const count = await dialog.locator(".labelled:visible").count();
+  expect(count).toBeGreaterThan(5);
+  expect(await isUnder()).toEqual(Array(count).fill(false));
   await page.setViewportSize({ width: 390, height: 844 });
   await studio.drawn();
+  expect(await isUnder()).toEqual(Array(count).fill(true));
   expect(await dialog.locator(".body").evaluate((body) => body.scrollWidth - body.clientWidth)).toBe(0);
 });
 

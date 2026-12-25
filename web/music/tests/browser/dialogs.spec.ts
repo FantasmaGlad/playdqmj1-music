@@ -33,6 +33,10 @@ test("a message told while a dialog is open is read in it, and leaves with it", 
   }
   await studio.page.setInputFiles("#project-input", UNREADABLE);
   await expect(studio.notice).toContainText("This file cannot be read.");
+  await studio.page.locator("#editor-title").click();
+  await studio.page.keyboard.press("Tab");
+  await studio.drawn();
+  await expect(studio.notice).toContainText("This file cannot be read.");
 });
 
 test("a refusal of the export is read in its dialog until the next gesture", async ({ studio }) => {

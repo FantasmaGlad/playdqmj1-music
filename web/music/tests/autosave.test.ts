@@ -259,14 +259,16 @@ test("a song that needs the ROM waits for it", async (context) => {
   game.autosave.leaving();
   await settle();
   tab.close();
-  for (const busy of [false, true]) {
+  for (const [title, takes] of [["SHORT_TUNE", false], ["New song", true], ["Meanwhile", false]] as const) {
     const other = browser.tab();
-    const made = await visit(browser, other);
+    let isInHand = false;
+    const made = await visit(browser, { ...other, isInHand: () => isInHand });
     assert.deepEqual(kept(made), ["SHORT_TUNE no_rom"]);
-    if (busy) await rename(made, "Meanwhile");
+    if (title === "Meanwhile") await rename(made, title);
+    isInHand = takes;
     await made.api.loadRom(ROM.buffer);
     await made.autosave.romOpened();
-    assert.equal(made.model.song?.title, busy ? "Meanwhile" : "SHORT_TUNE");
+    assert.equal(made.model.song?.title, title);
     other.close();
   }
 });

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { escape } from "../../shared/escape.ts";
 import { SOURCE } from "../../shared/links.ts";
 import type { Command, REASONS } from "./commands.ts";
-import { ENGINE_COMMANDS, ERRORS } from "./commands.ts";
+import { ENGINE_COMMANDS, ERRORS, WRITTEN_FILES } from "./commands.ts";
 import { code, lines, parametersOf, table } from "./schema-view.ts";
 import { PATHS } from "./standards.ts";
 
@@ -28,7 +28,7 @@ ${parametersOf(params)}
 export function cliPage(): string {
   return `<article class="document">
 <h1>playdqmj1-music</h1>
-<p>The engine of the <a href="/">music workshop</a>, as a command for a terminal or a script. It writes a song to a sound file, needs no browser and plays no sound.</p>
+<p>The engine of the <a href="/">music workshop</a>, as a command for a terminal or a script. It writes songs to ${WRITTEN_FILES} files, needs no browser and plays no sound.</p>
 <h2 id="build">Build</h2>
 <p>There is no download: the command is built from the <a href="${SOURCE}">source code</a>, with <a href="https://rustup.rs">rustup</a>.</p>
 ${lines(BUILD)}

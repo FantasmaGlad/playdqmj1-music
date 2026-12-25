@@ -35,19 +35,27 @@ export class Controls {
   private readonly model: Model;
   private readonly text: Text;
   private edited: Control | null = null;
+  private isGestureSpent = false;
 
   constructor(root: HTMLElement, context: Context, run: Run, refuse: (message: string) => void) {
     this.root = root;
     this.model = context.model;
     this.text = context.text;
-    root.addEventListener("click", ({ target }) => {
+    for (const type of ["pointerdown", "keydown", "keyup"]) {
+      root.addEventListener(type, (event) => { this.isGestureSpent = event instanceof KeyboardEvent && event.repeat; }, { capture: true });
+    }
+    root.addEventListener("click", ({ target, detail }) => {
+      const isSpent = this.isGestureSpent || detail > 1;
+      this.isGestureSpent = false;
       const button = target instanceof Element ? target.closest<HTMLElement>("button[data-action]") : null;
       if (!button || button.getAttribute("aria-disabled") === "true") return;
-      run(actionOf(button).run(context, targetOf(button)));
+      const action = actionOf(button);
+      if (!(isSpent && action.needsOwnGesture)) run(action.run(context, targetOf(button)));
     });
     const write = (control: Control): void => {
       const field = fieldOf(control);
-      if (!control.checkValidity()) {
+      if (!control.checkValidity() || (control.type === "number" && control.value === "")) {
+        this.isGestureSpent = true;
         refuse(refusalOf(this.text, control));
         this.show(control);
         return;

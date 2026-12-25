@@ -19,6 +19,7 @@ export type Context = {
 };
 export type Action = {
   readonly run: (context: Context, target: number) => Promise<unknown>;
+  readonly needsOwnGesture?: boolean;
   readonly enabled?: (model: Model, target: number) => boolean;
   readonly checked?: (model: Model, target: number) => boolean;
   readonly expanded?: (model: Model, target: number) => boolean;
@@ -329,6 +330,7 @@ export const ACTIONS = {
   show_export: { run: call("view.set", { dialog: "export" }) },
   export: {
     run: (context) => (exporting(context.model) ? call("export.cancel") : exportSong)(context),
+    needsOwnGesture: true,
     enabled: (model) => exporting(model) || !(model.estimate instanceof RequestError),
     label: (model) => (exporting(model) ? "export_cancel" : "export"),
   },
