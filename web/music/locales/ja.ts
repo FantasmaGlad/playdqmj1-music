@@ -53,7 +53,7 @@ export const ja: Text = {
     forgotten: "このブラウザに保存した ROM を削除しました。ページを閉じるまでは開いたままです。",
   },
   song_stopped: "曲が止まりました：{cause}",
-  song: { untitled: "新しい曲", track: "トラック {number}", details: "{tracks} トラック、音符 {notes} 個", loops: "ループ", none: "該当する曲がありません。" },
+  song: { untitled: "新しい曲", track: "トラック {number}", details: "{tracks} トラック、音符 {notes} 個", loops: "ループ", none: "該当する曲がありません。", past_end: "カーソルの位置から再生できる部分がありません。" },
   budget: { voices: "同時に鳴る音：{limit} のうち {peak}",
     lost_new: "変更により、本体では {lost} 個の音符が鳴りません。",
     lost_game: "ゲームと同じく、本体では {lost} 個の音符が鳴りません。",

@@ -56,7 +56,7 @@ export const en: Text = {
     forgotten: "This browser no longer keeps the ROM. It stays open until you close the page.",
   },
   song_stopped: "The song stopped: {cause}",
-  song: { untitled: "New song", track: "Track {number}", details: "{tracks} {tracks|track|tracks}, {notes} {notes|note|notes}", loops: "loops", none: "No song matches." },
+  song: { untitled: "New song", track: "Track {number}", details: "{tracks} {tracks|track|tracks}, {notes} {notes|note|notes}", loops: "loops", none: "No song matches.", past_end: "The song has nothing to play from the cursor." },
   budget: { voices: "Voices at once: {peak} of {limit}",
     lost_new: "Your changes make the console drop {lost} {lost|note|notes}.",
     lost_game: "The console leaves {lost} {lost|note|notes} silent, as in the game.",

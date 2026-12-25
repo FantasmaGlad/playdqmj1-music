@@ -28,7 +28,7 @@ export type Text = {
   canvas: { overview: string; keys: string; ruler: string; grid: string; velocity: string; setting: string };
   rom: { invite: string; none: string; loaded: string; reading: string; not_kept: string; stored_failed: string; forgotten: string };
   song_stopped: string;
-  song: { untitled: string; track: string; details: string; loops: string; none: string };
+  song: { untitled: string; track: string; details: string; loops: string; none: string; past_end: string };
   budget: { voices: string; lost_new: string; lost_game: string; lost_file: string; size: string; truncated: string; halted: string; fits: string };
   export: { title: string; rights: string; running: string; done: string; failed: string };
   replace: { title: string; text: string };

@@ -57,7 +57,7 @@ export const fr: Text = {
     forgotten: "Ce navigateur ne garde plus la ROM. Elle reste ouverte jusqu’à la fermeture de la page.",
   },
   song_stopped: "Le morceau s’est arrêté : {cause}",
-  song: { untitled: "Nouveau morceau", track: "Piste {number}", details: "{tracks} {tracks|piste|pistes}, {notes} {notes|note|notes}", loops: "en boucle", none: "Aucune musique ne correspond." },
+  song: { untitled: "Nouveau morceau", track: "Piste {number}", details: "{tracks} {tracks|piste|pistes}, {notes} {notes|note|notes}", loops: "en boucle", none: "Aucune musique ne correspond.", past_end: "Le morceau n’a rien à jouer à partir du curseur." },
   budget: { voices: "Voix en même temps : {peak} sur {limit}",
     lost_new: "Vos changements font perdre {lost} {lost|note|notes} à la console.",
     lost_game: "La console laisse {lost} {lost|note muette|notes muettes}, comme dans le jeu.",

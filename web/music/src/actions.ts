@@ -13,6 +13,7 @@ export type Context = {
   readonly api: Pick<Api, "request">;
   readonly model: Model;
   readonly text: Text;
+  readonly say: (text: string) => void;
   readonly gridSize: () => { width: number; height: number };
 };
 export type Action = {
@@ -245,7 +246,10 @@ export const ACTIONS = {
     label: (model) => (playing(model) ? "pause" : "play"),
   },
   play_here: {
-    run: (context) => (canPlayHere(context.model) ? call("transport.play", { from: context.model.view.cursor_at })(context) : nothing()),
+    run: async (context) => {
+      if (!canPlayHere(context.model)) return context.say(context.text.song.past_end);
+      return call("transport.play", { from: context.model.view.cursor_at })(context);
+    },
     enabled: canPlayHere,
   },
   to_start: { run: call("transport.seek", { at: 0 }) },

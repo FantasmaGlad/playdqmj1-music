@@ -352,3 +352,12 @@ test("the arrows follow the first of the moved notes when it leaves the view", a
   assert.equal(leading?.at, 840);
   assert.ok(model.view.left + context.gridSize().width / model.view.step_width > 840, String(model.view.left));
 });
+
+test("playing from a cursor that the song does not reach says why nothing is heard", async () => {
+  const made = await gameBench();
+  await made.api.request({ method: "song.loop", params: { start: null } });
+  await made.api.request({ method: "view.set", params: { cursor_at: 5_000 } });
+  const shortcut = SHORTCUTS.find(({ help }) => help === "play_here");
+  await shortcut?.run(made.context, press(" ", "Space", shift));
+  assert.deepEqual([made.model.transport?.state, made.said], ["stopped", [made.context.text.song.past_end]]);
+});

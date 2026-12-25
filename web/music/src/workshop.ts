@@ -128,7 +128,7 @@ export class Workshop {
       },
     }, opened);
     this.stage = new Stage(root, this.model, readPalette(getComputedStyle(document.documentElement)), this.text);
-    this.context = { api: this.api, model: this.model, text: this.text, gridSize: () => this.stage.gridSize() };
+    this.context = { api: this.api, model: this.model, text: this.text, say: (words) => this.say(words), gridSize: () => this.stage.gridSize() };
     this.watch(root, language);
     this.follow();
     const drags = this.listen(inputs);
