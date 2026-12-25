@@ -11,7 +11,7 @@ use playdqmj1_song::{
 };
 
 use crate::error::ExportError;
-use crate::file::{Cause, Estimate, Loss};
+use crate::estimate::{Cause, Estimate, Loss};
 use crate::name::file_name;
 use crate::zip::Zip;
 
@@ -130,6 +130,7 @@ impl ConsoleSounds<'_> {
             seconds: seconds_of(once),
             bytes: bytes.len() as u64,
             exact: true,
+            approximate: false,
             losses: losses_of(&budget),
             truncated: budget.truncated,
         };

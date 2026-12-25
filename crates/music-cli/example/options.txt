@@ -4,22 +4,34 @@ Formats, named by the extension of the file or by --format:
       Sound without loss, 16 bits, that nearly every program reads.
   aiff, a .aiff file
       Sound without loss, 16 bits, for the programs of a Mac.
+  flac, a .flac file
+      Sound without loss, 16 bits, in a smaller file than WAV, with its title and its artist.
+  mp3, a .mp3 file
+      Small sound that every player reads, with its title and its artist. A part of the sound that is hard to hear is lost.
   nds, a .sdat file
       The song as the game holds its own, to put in the place of one of them. A song of the ROM keeps its bank and its waves byte for byte, its volume, its priorities and its player. It is not tried on a real console. The effects of the game share their banks: to replace the bank of one changes others.
 
 Options:
 
-  --channels <one of 1, 2>  (wav, aiff)
+  --channels <one of 1, 2>  (wav, aiff, flac, mp3)
       2 for the left and the right, 1 for the mean of both. 2 when left out.
-  --fade-seconds <between 0 and 60>  (wav, aiff)
+  --fade-seconds <between 0 and 60>  (wav, aiff, flac, mp3)
       Seconds of the fade after the last loop. 5 when left out.
-  --loops <between 1 and 100>  (wav, aiff)
+  --loops <between 1 and 100>  (wav, aiff, flac, mp3)
       Times through the loop of a song that repeats. 2 when left out.
-  --per-track  (wav, aiff)
+  --per-track  (wav, aiff, flac, mp3)
       One file for each track that is heard, in a ZIP file, all as long as the song. A track alone keeps the notes that the song drops for lack of a voice.
-  --quality <one of classic, high, ultra>  (wav, aiff)
+  --quality <one of classic, high, ultra>  (wav, aiff, flac, mp3)
       Rendering: classic sounds as the console, high and ultra are cleaner. Left out, it is the one of the playback, ultra until transport.set changes it.
-  --sample-rate <one of 32768, 44100, 48000>  (wav, aiff)
+  --sample-rate <one of 32768, 44100, 48000>  (wav, aiff, flac)
       Samples per second. The console makes 32768. 48000 when left out.
+  --artist <a line of at most 64 characters>  (flac, mp3)
+      Name that music players show under the title of the song, or of the track in a file per track. Left out, the file names nobody.
+  --bitrate <one of 128, 160, 192, 224, 256, 320>  (mp3)
+      Kilobits per second: more sounds better and takes more room. 320 when left out.
+  --bitrate-mode <one of constant, variable>  (mp3)
+      constant spends the bitrate on each moment. variable spends more where the sound needs it and less elsewhere: its mean comes near the bitrate, up to about 280 for the music of the game, and well under it for a simple sound or for one channel. constant when left out.
+  --sample-rate <one of 44100, 48000>  (mp3)
+      Samples per second. The format does not take the 32768 of the console. 48000 when left out.
   --package <one of sdat, zip>  (nds)
       sdat for one SDAT archive with the song alone, zip for its SSEQ, SBNK and SWAR files in a ZIP file, to replace one by one. sdat when left out.

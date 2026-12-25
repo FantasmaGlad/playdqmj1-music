@@ -1,4 +1,4 @@
-use playdqmj1_music_export::{ExportError, FileExport, Package, Piece, file_name};
+use playdqmj1_music_export::{Block, ExportError, FileExport, Package, Part, Piece, file_name};
 use serde_json::{Value, json};
 
 use crate::fault::{Fault, Reason};
@@ -52,6 +52,15 @@ impl Export {
                 }
             }
             Err(err) => self.fail(err),
+        }
+    }
+
+    fn receive(&mut self, part: Part) {
+        if let State::Running(export) = &mut self.state
+            && let Some(piece) = export.receive(part)
+        {
+            self.file.bytes = export.bytes();
+            self.piece = Some(piece);
         }
     }
 
@@ -127,8 +136,30 @@ impl Session {
         is_running
     }
 
+    pub const fn is_exporting(&self) -> bool {
+        self.export.is_running()
+    }
+
     pub const fn take_export_piece(&mut self) -> Option<Piece> {
         self.export.piece.take()
+    }
+
+    pub fn take_export_block(&mut self) -> Option<Block> {
+        match &mut self.export.state {
+            State::Running(export) => export.take_block(),
+            _ => None,
+        }
+    }
+
+    pub fn give_export_part(&mut self, part: Option<Part>) {
+        match part {
+            Some(part) => self.export.receive(part),
+            None if self.export.is_running() => {
+                self.export.state = State::Failed(Reason::NoEncoder.id());
+                self.export_changed();
+            }
+            None => {}
+        }
     }
 
     pub(crate) fn cancel_export(&mut self) {

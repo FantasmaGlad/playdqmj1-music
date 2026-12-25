@@ -25,11 +25,12 @@ pub enum Reason {
     InvalidFile,
     OtherVersion,
     Busy,
+    NoEncoder,
     Unsupported,
 }
 
 impl Reason {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::NoRom,
         Self::UnknownSong,
         Self::UnknownTrack,
@@ -42,6 +43,7 @@ impl Reason {
         Self::InvalidFile,
         Self::OtherVersion,
         Self::Busy,
+        Self::NoEncoder,
         Self::Unsupported,
     ];
 
@@ -59,6 +61,7 @@ impl Reason {
             Self::InvalidFile => "invalid_file",
             Self::OtherVersion => "other_version",
             Self::Busy => "busy",
+            Self::NoEncoder => "no_encoder",
             Self::Unsupported => "unsupported",
         }
     }
@@ -165,9 +168,10 @@ impl From<ExportError> for Fault {
             ExportError::TooLong => Reason::OutOfRange,
             ExportError::TooLarge(_) => Reason::TooLarge,
             ExportError::NoRoom(_) => Reason::NoRoom,
-            ExportError::Unplayable | ExportError::Halted | ExportError::Compile(_) => {
-                Reason::Unsupported
-            }
+            ExportError::Unplayable
+            | ExportError::Unencodable
+            | ExportError::Halted
+            | ExportError::Compile(_) => Reason::Unsupported,
         };
         Self::new(reason, err.to_string())
     }

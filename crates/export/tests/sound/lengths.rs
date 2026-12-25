@@ -1,6 +1,8 @@
 use crate::files::{self, File, export, finished, options, samples};
 use playdqmj1_audio::AudioQuality;
-use playdqmj1_music_export::{Channels, Container, ExportError, MAX_SECONDS, SoundOptions};
+use playdqmj1_music_export::{
+    Channels, Container, ExportError, MAX_SECONDS, SoundFormat, SoundOptions,
+};
 use playdqmj1_song::Pace;
 use playdqmj1_song::pace::{seconds_of, ticks_within};
 
@@ -229,7 +231,7 @@ fn a_song_without_a_length_or_too_long_is_refused() -> Result<(), String> {
 fn a_song_that_ends_alone_has_the_header_of_what_was_written() -> Result<(), String> {
     for container in [Container::Wav, Container::Aiff] {
         let mut options = options(CONSOLE, 1, 0.0);
-        options.container = container;
+        options.format = SoundFormat::Pcm(container);
         let told = files::estimated(ONCE, &options)?.map_err(|err| err.to_string())?;
         let file = finished(ONCE, &options)?;
         assert!(!told.exact && (file.len() as u64) < told.bytes);
@@ -249,7 +251,7 @@ fn both_containers_hold_the_same_sound_at_each_rate() -> Result<(), String> {
             let mut options = options(rate, 1, 0.5);
             options.channels = channels;
             let wav = files::read(&finished(REPEATED, &options)?)?;
-            options.container = Container::Aiff;
+            options.format = SoundFormat::Pcm(Container::Aiff);
             let aiff = files::read(&finished(REPEATED, &options)?)?;
             assert!(wav == aiff, "{rate} {channels:?}");
             assert_eq!((wav.rate, wav.channels), (rate, channels.count()));

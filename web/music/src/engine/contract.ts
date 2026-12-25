@@ -53,11 +53,11 @@ export type Budget = {
 };
 export type ExportStatus = { state: "idle" | "running" | "done" | "failed"; progress: number; bytes: number; name?: string; mime?: string; options?: Readonly<Record<string, unknown>>; reason?: string };
 export type LossCause = "noise" | "square" | "voice";
-export type ExportEstimate = { seconds: number; bytes: number; exact: boolean; losses: readonly { cause: LossCause; count: number }[]; truncated: boolean };
+export type ExportEstimate = { seconds: number; bytes: number; exact: boolean; approximate: boolean; losses: readonly { cause: LossCause; count: number }[]; truncated: boolean };
 export type MethodHelp = { name: string; help: string; params: unknown; result: unknown; example: unknown; reasons: readonly string[]; events: readonly string[] };
 
 export type Call = { method: string; params?: Record<string, unknown> };
-export type Reason = "no_rom" | "unknown_song" | "unknown_track" | "unknown_event" | "out_of_range" | "too_large" | "no_room" | "empty_song" | "silent" | "invalid_file" | "other_version" | "busy" | "unsupported";
+export type Reason = "no_rom" | "unknown_song" | "unknown_track" | "unknown_event" | "out_of_range" | "too_large" | "no_room" | "empty_song" | "silent" | "invalid_file" | "other_version" | "busy" | "no_encoder" | "unsupported";
 
 export const STEPS_PER_BEAT = 48;
 export const KEYS = 128;

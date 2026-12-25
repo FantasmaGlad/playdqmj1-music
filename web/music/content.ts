@@ -242,7 +242,8 @@ ${helpTable(text.help.mouse, gestures)}
 <p>${escape(fill(text.exported, { formats: formats.map(({ name }) => name).join(text.comma) }))}</p>
 <p>${escape(text.coming)}</p>
 <p><a href="/icons/LICENSE.txt">${escape(text.icons)}</a></p>
-<p><a href="/licenses/">${escape(text.licenses)}</a></p>`;
+<p><a href="/licenses/">${escape(text.licenses)}</a></p>
+<p><a href="/licenses/#lame">${escape(text.lame)}</a></p>`;
   const banks = labelled(text, "new_bank", select(text, "new_bank", [["", text.create.console]], "boxed"));
   return [
     dialog("new", text.create.title, `${banks}\n<p>${escape(text.create.text)}</p>`, `${main(text, "create_song")}${closing(text, "new")}`),

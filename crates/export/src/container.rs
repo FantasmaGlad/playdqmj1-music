@@ -20,12 +20,9 @@ impl Container {
     }
 
     pub fn encode(self, samples: &[f32]) -> Vec<u8> {
-        let bytes = samples.iter().flat_map(|sample| {
-            let level = (sample * FULL_SCALE).round() as i16;
-            match self {
-                Self::Wav => level.to_le_bytes(),
-                Self::Aiff => level.to_be_bytes(),
-            }
+        let bytes = samples.iter().flat_map(|sample| match self {
+            Self::Wav => level(*sample).to_le_bytes(),
+            Self::Aiff => level(*sample).to_be_bytes(),
         });
         bytes.collect()
     }
@@ -34,6 +31,10 @@ impl Container {
         let header = self.header(1, channels, 0).len();
         (header + frames * channels * usize::from(SAMPLE_BYTES)) as u64
     }
+}
+
+pub fn level(sample: f32) -> i16 {
+    (sample * FULL_SCALE).round() as i16
 }
 
 fn wav(sample_rate: u32, channels: u16, sound: u32) -> Vec<u8> {

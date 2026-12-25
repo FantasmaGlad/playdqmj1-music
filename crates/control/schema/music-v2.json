@@ -229,12 +229,11 @@
         "name": {"type": "string", "description": "Name for the file, made from the title that the song had when the export started."},
         "mime": {"type": "string"},
         "options": {"$ref": "ExportOptions"},
-        "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "no_room", "empty_song", "silent", "invalid_file", "other_version", "busy", "unsupported"]}
-      },
+        "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "no_room", "empty_song", "silent", "invalid_file", "other_version", "busy", "no_encoder", "unsupported"]}      },
       "required": ["state", "progress", "bytes"],
       "additionalProperties": false
     },
-    "ExportOptions": {"oneOf": [{"$ref": "WavOptions"}, {"$ref": "AiffOptions"}, {"$ref": "NdsOptions"}]},
+    "ExportOptions": {"oneOf": [{"$ref": "WavOptions"}, {"$ref": "AiffOptions"}, {"$ref": "FlacOptions"}, {"$ref": "Mp3Options"}, {"$ref": "NdsOptions"}]},
     "WavOptions": {
       "type": "object",
       "properties": {
@@ -263,6 +262,38 @@
       "required": ["format"],
       "additionalProperties": false
     },
+    "FlacOptions": {
+      "type": "object",
+      "properties": {
+        "format": {"const": "flac"},
+        "sample_rate": {"$ref": "SampleRate"},
+        "channels": {"$ref": "Channels"},
+        "quality": {"$ref": "Quality"},
+        "loops": {"$ref": "Loops"},
+        "fade_seconds": {"$ref": "FadeSeconds"},
+        "per_track": {"$ref": "PerTrack"},
+        "artist": {"$ref": "Artist"}
+      },
+      "required": ["format"],
+      "additionalProperties": false
+    },
+    "Mp3Options": {
+      "type": "object",
+      "properties": {
+        "format": {"const": "mp3"},
+        "bitrate": {"$ref": "Bitrate"},
+        "bitrate_mode": {"$ref": "BitrateMode"},
+        "sample_rate": {"$ref": "Mp3SampleRate"},
+        "channels": {"$ref": "Channels"},
+        "quality": {"$ref": "Quality"},
+        "loops": {"$ref": "Loops"},
+        "fade_seconds": {"$ref": "FadeSeconds"},
+        "per_track": {"$ref": "PerTrack"},
+        "artist": {"$ref": "Artist"}
+      },
+      "required": ["format"],
+      "additionalProperties": false
+    },
     "NdsOptions": {
       "type": "object",
       "properties": {"format": {"const": "nds"}, "package": {"$ref": "Package"}},
@@ -276,10 +307,24 @@
       "description": "sdat for one SDAT archive with the song alone, zip for its SSEQ, SBNK and SWAR files in a ZIP file, to replace one by one."
     },
     "SampleRate": {"type": "integer", "enum": [32768, 44100, 48000], "default": 48000, "description": "Samples per second. The console makes 32768."},
+    "Mp3SampleRate": {"type": "integer", "enum": [44100, 48000], "default": 48000, "description": "Samples per second. The format does not take the 32768 of the console."},
+    "Bitrate": {"type": "integer", "enum": [128, 160, 192, 224, 256, 320], "default": 320, "description": "Kilobits per second: more sounds better and takes more room."},
+    "BitrateMode": {
+      "type": "string",
+      "enum": ["constant", "variable"],
+      "default": "constant",
+      "description": "constant spends the bitrate on each moment. variable spends more where the sound needs it and less elsewhere: its mean comes near the bitrate, up to about 280 for the music of the game, and well under it for a simple sound or for one channel."
+    },
     "Channels": {"type": "integer", "enum": [1, 2], "default": 2, "description": "2 for the left and the right, 1 for the mean of both."},
     "Quality": {"type": "string", "enum": ["classic", "high", "ultra"], "description": "Rendering: classic sounds as the console, high and ultra are cleaner. Left out, it is the one of the playback, ultra until transport.set changes it."},
     "Loops": {"type": "integer", "minimum": 1, "maximum": 100, "default": 2, "description": "Times through the loop of a song that repeats."},
     "FadeSeconds": {"type": "number", "minimum": 0, "maximum": 60, "default": 5, "description": "Seconds of the fade after the last loop."},
+    "Artist": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+      "description": "Name that music players show under the title of the song, or of the track in a file per track. Left out, the file names nobody."
+    },
     "PerTrack": {
       "type": "boolean",
       "default": false,
@@ -299,8 +344,7 @@
         "type": "object",
         "properties": {
           "state": {"type": "string", "enum": ["stopped", "playing", "paused"]},
-          "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "no_room", "empty_song", "silent", "invalid_file", "other_version", "busy", "unsupported"]},
-          "message": {"type": "string"}
+          "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "no_room", "empty_song", "silent", "invalid_file", "other_version", "busy", "no_encoder", "unsupported"]},          "message": {"type": "string"}
         },
         "required": ["state"],
         "additionalProperties": false
@@ -330,13 +374,13 @@
     {"reason": "unknown_track", "help": "The song has no track of this identifier."},
     {"reason": "unknown_event", "help": "The track has no note or setting of this identifier."},
     {"reason": "out_of_range", "help": "A value, a place, a length or a count is out of its range."},
-    {"reason": "too_large", "help": "The file would hold 4 GiB or more."},
-    {"reason": "no_room", "help": "The sequence of the song, its bank and its waves take more than the 759296 bytes that the game has for a music, which would then be silent. The game rounds each file up to 32 bytes."},
-    {"reason": "empty_song", "help": "The song has no step to export."},
+    {"reason": "too_large", "help": "The file could hold 4 GiB or more."},
+    {"reason": "no_room", "help": "The sequence of the song, its bank and its waves take more than the 759296 bytes that the game has for a music, which would then be silent. The game rounds each file up to 32 bytes."},    {"reason": "empty_song", "help": "The song has no step to export."},
     {"reason": "silent", "help": "A file per track is asked, and every track is muted."},
     {"reason": "invalid_file", "help": "The ROM or the song file cannot be read."},
     {"reason": "other_version", "help": "The song file was written by another version of the workshop."},
     {"reason": "busy", "help": "An export is already running."},
+    {"reason": "no_encoder", "help": "The encoder of the format cannot be loaded, or it refused the sound. Only an export that is under way fails for it."},
     {"reason": "unsupported", "help": "The song, the sequence or the format has no equivalent here, or finds no memory."}
   ],
   "exports": [
@@ -359,6 +403,30 @@
       "help": "Sound without loss, 16 bits, for the programs of a Mac.",
       "options": {"$ref": "AiffOptions"},
       "presets": []
+    },
+    {
+      "format": "flac",
+      "family": "sound",
+      "name": "FLAC",
+      "extension": "flac",
+      "mime": "audio/flac",
+      "help": "Sound without loss, 16 bits, in a smaller file than WAV, with its title and its artist.",
+      "options": {"$ref": "FlacOptions"},
+      "presets": []
+    },
+    {
+      "format": "mp3",
+      "family": "sound",
+      "name": "MP3",
+      "extension": "mp3",
+      "mime": "audio/mpeg",
+      "help": "Small sound that every player reads, with its title and its artist. A part of the sound that is hard to hear is lost.",
+      "options": {"$ref": "Mp3Options"},
+      "presets": [
+        {"id": "best", "options": {"bitrate": 320, "bitrate_mode": "constant"}},
+        {"id": "balanced", "options": {"bitrate": 192, "bitrate_mode": "variable"}},
+        {"id": "light", "options": {"bitrate": 128, "bitrate_mode": "constant"}}
+      ]
     },
     {
       "format": "nds",
@@ -1304,14 +1372,13 @@
     },
     {
       "name": "export.estimate",
-      "help": "Tell the length and the size of the file that export.start would write with these options, without writing it. When exact is false, the song ends when its last note is silent, and both are the most that it can take. For the console, seconds is one time through the song, which repeats as it is written. losses counts by cause the notes that no voice plays, until its loops start together again when the song repeats. A note that is cut soon after it starts is not counted. Truncated: the check stops before that.",
-      "params": {"$ref": "ExportOptions"},
-      "result": {
+      "help": "Tell the length and the size of the file that export.start would write with these options, without writing it. When exact is false, the song ends when its last note is silent, and both are the most that it can take. When approximate is true, the size depends on how well the sound is compressed: bytes is what such a file usually takes for this length, and the file can be larger or smaller. For the console, seconds is one time through the song, which repeats as it is written. losses counts by cause the notes that no voice plays, until its loops start together again when the song repeats. A note that is cut soon after it starts is not counted. Truncated: the check stops before that.",      "params": {"$ref": "ExportOptions"},      "result": {
         "type": "object",
         "properties": {
           "seconds": {"type": "number", "minimum": 0},
           "bytes": {"type": "integer", "minimum": 0},
           "exact": {"type": "boolean"},
+          "approximate": {"type": "boolean"},
           "losses": {
             "type": "array",
             "items": {
@@ -1330,7 +1397,7 @@
           },
           "truncated": {"type": "boolean"}
         },
-        "required": ["seconds", "bytes", "exact", "losses", "truncated"],
+        "required": ["seconds", "bytes", "exact", "approximate", "losses", "truncated"],
         "additionalProperties": false
       },
       "reasons": ["no_rom", "out_of_range", "too_large", "no_room", "empty_song", "silent", "invalid_file", "unsupported"],

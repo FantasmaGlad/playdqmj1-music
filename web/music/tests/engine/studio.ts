@@ -139,6 +139,12 @@ export class Studio {
     return piece;
   }
 
+  take_export_block(): undefined {}
+
+  give_export_part(): void {}
+
+  refuse_export_block(): void {}
+
   file_name(title: string): string {
     return title.replace(/[:/ ]+/g, " ") || "song";
   }
@@ -393,7 +399,7 @@ export class Studio {
       },
       "export.estimate": (): ExportEstimate => {
         if (this.steps() === 0) throw new Refusal("empty_song");
-        return { seconds: 25, bytes: 4_800_000, exact: this.song.tracks.some(({ loop_start }) => loop_start !== null), losses: [], truncated: false };
+        return { seconds: 25, bytes: 4_800_000, exact: this.song.tracks.some(({ loop_start }) => loop_start !== null), approximate: false, losses: [], truncated: false };
       },
       "export.status": () => this.exporting,
       "export.cancel": () => this.exports("idle"),

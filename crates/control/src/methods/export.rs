@@ -1,4 +1,6 @@
-use playdqmj1_music_export::{Channels, Container, Package, SoundOptions, estimate as weigh};
+use playdqmj1_music_export::{
+    Bitrate, Channels, Container, Package, SoundFormat, SoundOptions, estimate as weigh,
+};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -27,11 +29,12 @@ struct Console {
 enum Format {
     Wav(Sound),
     Aiff(Sound),
+    Flac(Sound),
+    Mp3(Mp3),
     Nds(Console),
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Sound {
     sample_rate: u32,
     channels: u8,
@@ -39,12 +42,29 @@ struct Sound {
     loops: u32,
     fade_seconds: f64,
     per_track: bool,
+    #[serde(default)]
+    artist: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum BitrateMode {
+    Constant,
+    Variable,
+}
+
+#[derive(Debug, Deserialize)]
+struct Mp3 {
+    bitrate: u16,
+    bitrate_mode: BitrateMode,
+    #[serde(flatten)]
+    sound: Sound,
 }
 
 impl Sound {
-    fn content(self, container: Container) -> Result<Content, Fault> {
+    fn content(self, format: SoundFormat) -> Result<Content, Fault> {
         Ok(Content::Sound(SoundOptions {
-            container,
+            format,
             sample_rate: self.sample_rate,
             channels: Channels::from_count(self.channels)
                 .ok_or_else(|| Fault::parameters("a sound has one or two channels"))?,
@@ -52,6 +72,7 @@ impl Sound {
             loops: self.loops,
             fade_seconds: self.fade_seconds,
             per_track: self.per_track,
+            artist: self.artist,
         }))
     }
 }
@@ -59,8 +80,13 @@ impl Sound {
 impl Format {
     fn content(self) -> Result<Content, Fault> {
         match self {
-            Self::Wav(sound) => sound.content(Container::Wav),
-            Self::Aiff(sound) => sound.content(Container::Aiff),
+            Self::Wav(sound) => sound.content(SoundFormat::Pcm(Container::Wav)),
+            Self::Aiff(sound) => sound.content(SoundFormat::Pcm(Container::Aiff)),
+            Self::Flac(sound) => sound.content(SoundFormat::Flac),
+            Self::Mp3(mp3) => mp3.sound.content(SoundFormat::Mp3(Bitrate {
+                kilobits: mp3.bitrate,
+                is_variable: mp3.bitrate_mode == BitrateMode::Variable,
+            })),
             Self::Nds(console) => Ok(Content::Console(match console.package {
                 Packing::Sdat => Package::Sdat,
                 Packing::Zip => Package::Zip,
@@ -89,6 +115,9 @@ pub fn admitted(rule: &Value) -> String {
         let values: Vec<String> = values.iter().map(Value::to_string).collect();
         return format!("one of {}", values.join(", "));
     }
+    if let Some(most) = rule["maxLength"].as_u64() {
+        return format!("a line of at most {most} characters");
+    }
     match (&rule["minimum"], &rule["maximum"]) {
         (Value::Number(low), Value::Number(high)) => format!("between {low} and {high}"),
         _ => format!("a {}", rule["type"].as_str().unwrap_or("value")),
@@ -103,10 +132,15 @@ fn check(name: &str, rule: &Value, value: &Value) -> Result<(), Fault> {
         Some("string") => value.is_string(),
         _ => true,
     };
+    let is_line = |most: u64| {
+        let text = value.as_str().unwrap_or_default();
+        text.chars().count() as u64 <= most && !text.chars().any(char::is_control)
+    };
     let number = value.as_f64().unwrap_or_default();
     let is_within = rule["enum"].as_array().is_none_or(|v| v.contains(value))
         && rule["minimum"].as_f64().is_none_or(|low| number >= low)
-        && rule["maximum"].as_f64().is_none_or(|high| number <= high);
+        && rule["maximum"].as_f64().is_none_or(|high| number <= high)
+        && rule["maxLength"].as_u64().is_none_or(is_line);
     let message = || format!("{name} is {value}, not {}", admitted(rule));
     match (is_typed, is_within) {
         (false, _) => Err(Fault::parameters(message())),
@@ -195,6 +229,7 @@ pub fn estimate(session: &mut Session, params: Value) -> Result<Value, Fault> {
         seconds: estimate.seconds,
         bytes: estimate.bytes,
         exact: estimate.exact,
+        approximate: estimate.approximate,
         losses: losses.collect(),
         truncated: estimate.truncated,
     })

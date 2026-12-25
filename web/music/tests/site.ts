@@ -16,6 +16,8 @@ export function testedSite(engine = "tests/engine/studio.ts", content = MUSIC.co
   const modules = {
     "playdqmj1-music-wasm": engine,
     "playdqmj1-music-wasm-binary": binary,
+    "playdqmj1-music-mp3": "tests/engine/encoder.ts",
+    "playdqmj1-music-mp3-binary": binary,
     "playdqmj1-music-worklet": "tests/engine/worklet.ts",
     "playdqmj1-music-worklet-binary": binary,
   };

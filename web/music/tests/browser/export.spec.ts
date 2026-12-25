@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeSite } from "../../../shared/output.ts";
@@ -114,6 +114,34 @@ test("the choices are kept for the next visit, and one that is unknown gives the
   await openExport(next);
   await expect(next.page.locator("#export-aiff-loops")).toHaveValue("7");
   await expect(next.page.locator("#export-aiff-sample_rate input:checked")).toHaveValue("48000");
+});
+
+test("a FLAC file has a size that is told as a guess, and the artist is kept through the other formats and the next visit", async ({ studio, tab }) => {
+  await studio.open("fr/");
+  await studio.request("song.loop", { start: 0 });
+  await openExport(studio);
+  const { page } = studio;
+  await page.locator("#export-format-sound").getByText("FLAC").click();
+  await expect(page.locator("#export-estimate")).toHaveText(/^Taille : environ .+\. Durée : [^ ]+\.$/);
+  await expect(page.locator("#export-flac-artist")).toHaveAccessibleName("Auteur (facultatif)");
+  await page.locator("#export-flac-artist").fill("Zoé 作者");
+  const saving = page.waitForEvent("download");
+  await page.locator("#export").click();
+  const file = await saving;
+  expect(file.suggestedFilename()).toMatch(/\.flac$/);
+  const bytes = readFileSync(await file.path());
+  expect([bytes.subarray(0, 4).toString("latin1"), bytes.includes("ARTIST=Zoé 作者"), bytes.length]).toEqual(["fLaC", true, (await status(studio)).bytes]);
+  await studio.request("song.loop", { start: null });
+  await expect(page.locator("#export-estimate")).toHaveText(/^Taille : environ .+\. Durée : .+ au plus\.$/);
+  await page.locator("#export-format-sound").getByText("WAV").click();
+  await expect(page.locator("#export-flac-artist")).toBeHidden();
+  await studio.drawn();
+  await page.close();
+  const next = await tab();
+  await next.open("fr/");
+  await openExport(next);
+  await next.page.locator("#export-format-sound").getByText("FLAC").click();
+  await expect(next.page.locator("#export-flac-artist")).toHaveValue("Zoé 作者");
 });
 
 test("three exports started inside the event of the one before are three whole files, each under its name", async ({ studio }) => {
@@ -474,7 +502,7 @@ trial("an export that fails is told with its cause, in its dialog or on the page
   await studio.open("fr/");
   await studio.rename(FAILING);
   await openExport(studio);
-  const cause = "L’export a échoué : Le fichier atteindrait 4 Gio ou plus.";
+  const cause = "L’export a échoué : Le fichier pourrait atteindre 4 Gio ou plus.";
   await page.locator("#export").click();
   await expect(page.locator("#export-state")).toHaveText(cause);
   await expect(page.locator("#export")).toHaveText("Exporter");

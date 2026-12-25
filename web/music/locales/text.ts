@@ -34,7 +34,7 @@ export type Text = {
   song: { untitled: string; track: string; details: string; loops: string; none: string; past_end: string };
   budget: { voices: string; lost_new: string; lost_game: string; lost_file: string; size: string; truncated: string; halted: string; fits: string };
   export: {
-    title: string; rights: string; running: string; percent: string; done: string; failed: string; estimate: string; most: string; turn: string; lossy: string; truncated: string; refused: string; changed: string;
+    title: string; rights: string; running: string; percent: string; done: string; failed: string; estimate: string; most: string; about: string; about_most: string; turn: string; lossy: string; truncated: string; refused: string; changed: string;
     family: string; format: string; preset: string;
     families: Record<Family, string>;
     presets: Record<Preset["id"], string>;
@@ -56,6 +56,7 @@ export type Text = {
   coming: string;
   icons: string;
   licenses: string;
+  lame: string;
   keys: Readonly<Record<string, string>>;
   help: { title: string; mouse: string; keyboard: string; kept: string; positions: string; gestures: Shortcut[]; keys: Record<HelpKey, string> };
 };

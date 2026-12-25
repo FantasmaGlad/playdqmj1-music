@@ -65,6 +65,7 @@ export const ja: Text = {
     title: "書き出し", rights: "ゲームの楽器で作った曲には、ゲームの音が含まれます。ファイルの利用はご自身の責任で行ってください。",
     running: "ファイルを作成しています", percent: "{percent}%", done: "{name} ができました：{size}", failed: "書き出しに失敗しました：{cause}",
     estimate: "推定サイズ：{size}、長さ：{time}", most: "サイズ：最大 {size}、長さ：最大 {time}",
+    about: "サイズ：約 {size}、長さ：{time}", about_most: "サイズ：約 {size}、長さ：最大 {time}",
     turn: "推定サイズ：{size}、1 周の長さ：{time}（以降はループ）",
     lossy: "書き出しはできますが、ファイルでは鳴らない音符があります。", truncated: "曲の最初の部分だけを確認しました。その先にも鳴らない音符があるかもしれません。",
     refused: "{format} は {values} に対応していません。", changed: "{format} は {value} に対応していません。{name}：{chosen}",
@@ -74,6 +75,8 @@ export const ja: Text = {
     options: {
       sample_rate: { name: "サンプリング周波数", unit: "{value} Hz" }, channels: { name: "チャンネル", values: { "1": "モノラル", "2": "ステレオ" } }, quality: { name: "音質", values: QUALITY },
       loops: { name: "ループの回数" }, fade_seconds: { name: "フェードアウト（秒）" }, per_track: { name: "トラックごとに 1 ファイル（ZIP）" },
+      bitrate: { name: "ビットレート", unit: "{value} kb/s" }, bitrate_mode: { name: "ビットレートの種類", values: { constant: "固定", variable: "可変" } },
+      artist: { name: "作者（任意）" },
       package: { name: "ファイル", values: { sdat: "SDAT アーカイブ", zip: "SSEQ、SBNK、SWAR の ZIP" } },
     },
     losses: {
@@ -99,13 +102,14 @@ export const ja: Text = {
   engine_failed: "ページを開始できませんでした：{cause}",
   errors: {
     no_rom: "先に ROM を開いてください。", unknown_song: "この曲はありません。", unknown_track: "このトラックはありません。", unknown_event: "この音符または値はありません。",
-    out_of_range: "値が範囲外です。", too_large: "ファイルが 4 GiB 以上になります。", no_room: "曲が大きすぎて、ゲームでは音が鳴らなくなります。音符と設定、バンク、波形の合計が、音楽用のメモリを超えています。音符や設定を減らすか、音声として書き出してください。", empty_song: "曲に長さがありません。", silent: "すべてのトラックがミュートされています。", invalid_file: "このファイルは読み込めません。", other_version: "このプロジェクトは別のバージョンのページで保存されたため、開けません。", busy: "ほかの処理を実行中です。", unsupported: "本体ではできません。", in_use: "この曲は別のタブで開いています。", other: "実行できませんでした：{cause}",
+    out_of_range: "値が範囲外です。", too_large: "ファイルが 4 GiB 以上になる可能性があります。", no_room: "曲が大きすぎて、ゲームでは音が鳴らなくなります。音符と設定、バンク、波形の合計が、音楽用のメモリを超えています。音符や設定を減らすか、音声として書き出してください。", empty_song: "曲に長さがありません。", silent: "すべてのトラックがミュートされています。", invalid_file: "このファイルは読み込めません。", other_version: "このプロジェクトは別のバージョンのページで保存されたため、開けません。", no_encoder: "この形式のエンコーダーを読み込めないか、音声を処理できませんでした。接続を確認して、もう一度お試しください。", busy: "ほかの処理を実行中です。", unsupported: "本体ではできません。", in_use: "この曲は別のタブで開いています。", other: "実行できませんでした：{cause}",
   },
   cursor: { empty: "{key}、{bar} 小節目、{beat} 拍目", note: "{key}、{bar} 小節目、{beat} 拍目：音符", selected: "選択中の音符：{count}" },
   exported: "書き出し形式：{formats}",
-  coming: "未対応：MIDI ファイルと MIDI キーボード、タッチ操作、FLAC、Opus、MP3。",
+  coming: "未対応：MIDI ファイルと MIDI キーボード、タッチ操作、Opus。",
   icons: "アイコン：Phosphor 2.1.1、MIT ライセンス",
   licenses: "音源エンジンとライブラリのライセンス",
+  lame: "MP3 エンコーダー：LAME 4.1、LGPL ライセンス、ソースコード付き",
   keys: { Space: "スペース", Up: "上", Down: "下", Left: "左", Right: "右" },
   help: {
     title: "ヘルプ", mouse: "マウス", keyboard: "キーボード",

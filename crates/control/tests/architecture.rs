@@ -10,7 +10,7 @@ const TABLES: [(&str, &str); 3] = [
     ("build-dependencies", "build:"),
 ];
 
-const LAYERS: [Layer; 7] = [
+const LAYERS: [Layer; 8] = [
     (
         "crates/control",
         &[
@@ -25,11 +25,24 @@ const LAYERS: [Layer; 7] = [
     ),
     (
         "crates/export",
-        &["playdqmj1-audio", "playdqmj1-core", "playdqmj1-song"],
+        &[
+            "flac-codec",
+            "playdqmj1-audio",
+            "playdqmj1-core",
+            "playdqmj1-song",
+        ],
+    ),
+    (
+        "crates/mp3",
+        &["build:cc", "mp3lame-encoder", "wasm-bindgen"],
     ),
     (
         "crates/music-cli",
-        &["playdqmj1-music-control", "serde_json"],
+        &[
+            "playdqmj1-music-control",
+            "playdqmj1-music-mp3",
+            "serde_json",
+        ],
     ),
     (
         "crates/music-wasm",

@@ -1,4 +1,5 @@
 mod arguments;
+mod encoder;
 mod export;
 mod help;
 mod host;

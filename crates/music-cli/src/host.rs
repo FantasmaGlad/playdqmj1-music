@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use playdqmj1_music_control::{Fault, MAX_SONG_FILE, Piece, Reason, Session, expanded};
 use serde_json::{Value, json};
 
+use crate::encoder::Encoder;
 use crate::output::{Output, is_one_file, no_file};
 
 const MANUAL: &str = include_str!("methods.json");
@@ -90,12 +91,14 @@ fn check_done(status: &Value) -> Result<(), Fault> {
 }
 
 fn finish(session: &mut Session, mut output: Output) -> Result<(), Fault> {
+    let mut encoder = Encoder::default();
     loop {
-        let is_running = session.step_export();
+        session.step_export();
+        encoder.answer(session);
         while let Some(piece) = session.take_export_piece() {
             output.put(piece)?;
         }
-        if !is_running {
+        if !session.is_exporting() {
             break;
         }
     }

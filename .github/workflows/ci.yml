@@ -110,7 +110,9 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo clippy --workspace --exclude playdqmj1-music-wasm --all-targets --locked -- -D warnings
       - run: cargo clippy --manifest-path fuzz/Cargo.toml --all-targets --locked -- -D warnings
-      - run: cargo clippy -p playdqmj1-music-wasm -p playdqmj1-music-worklet --target wasm32-unknown-unknown --locked -- -D warnings
+      - run: cargo clippy -p playdqmj1-music-wasm -p playdqmj1-music-worklet -p playdqmj1-music-mp3 --target wasm32-unknown-unknown --locked -- -D warnings
+        env:
+          CFLAGS_wasm32_unknown_unknown: -I${{ github.workspace }}/crates/mp3/libc/include
 
   test:
     name: test (${{ matrix.os }})

@@ -26,6 +26,10 @@ that the console would not play are counted on the standard error.
 
 A value follows its option after a space or an equals sign.
 
+MP3 files are made by LAME, https://lame.sourceforge.io, under the GNU LGPL. Its
+source, and how to put another one in its place, are at
+https://music.dqmj1.wiki/licenses/#lame.
+
 A file appears under its name once it is whole. Until then it is
 .<file>.playdqmj1-part, in the same folder. An interrupted command leaves it
 there: the next export of the same name replaces it, and it can be deleted.

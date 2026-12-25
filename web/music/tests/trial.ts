@@ -3,8 +3,6 @@ import type { Text } from "../locales/text.ts";
 import { TRIAL } from "./engine/trial.ts";
 
 const NAMES: Text["export"]["options"] = {
-  bitrate: { name: "Bitrate" },
-  bitrate_mode: { name: "Mode", values: { constant: "Constant", variable: "Variable" } },
   gain: { name: "Gain" },
   author: { name: "Author" },
 };
