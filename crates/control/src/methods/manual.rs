@@ -26,6 +26,10 @@ fn manual() -> Result<Value, Fault> {
     manual.map_err(|err| Fault::new(Reason::Unsupported, err.to_string()))
 }
 
+pub fn expanded(value: Value) -> Result<Value, Fault> {
+    Ok(expand(value, &manual()?["shapes"]))
+}
+
 pub fn contract(_: &mut Session, params: Value) -> Result<Value, Fault> {
     let Nothing {} = read(params)?;
     let manual = manual()?;

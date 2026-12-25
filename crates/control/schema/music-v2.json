@@ -229,7 +229,7 @@
         "name": {"type": "string", "description": "Name for the file, made from the title that the song had when the export started."},
         "mime": {"type": "string"},
         "options": {"$ref": "ExportOptions"},
-        "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "empty_song", "invalid_file", "busy", "unsupported"]}
+        "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "empty_song", "silent", "invalid_file", "busy", "unsupported"]}
       },
       "required": ["state", "progress", "bytes"],
       "additionalProperties": false
@@ -287,7 +287,7 @@
         "type": "object",
         "properties": {
           "state": {"type": "string", "enum": ["stopped", "playing", "paused"]},
-          "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "empty_song", "invalid_file", "busy", "unsupported"]},
+          "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "empty_song", "silent", "invalid_file", "busy", "unsupported"]},
           "message": {"type": "string"}
         },
         "required": ["state"],
@@ -319,7 +319,8 @@
     {"reason": "unknown_event", "help": "The track has no note or setting of this identifier."},
     {"reason": "out_of_range", "help": "A value, a place, a length or a count is out of its range."},
     {"reason": "too_large", "help": "The file would hold 4 GiB or more."},
-    {"reason": "empty_song", "help": "The song has no step to export, or no track that is heard."},
+    {"reason": "empty_song", "help": "The song has no step to export."},
+    {"reason": "silent", "help": "A file per track is asked, and every track is muted."},
     {"reason": "invalid_file", "help": "The ROM or the song file cannot be read."},
     {"reason": "busy", "help": "An export is already running."},
     {"reason": "unsupported", "help": "The song, the sequence or the format has no equivalent here, or finds no memory."}
@@ -1270,10 +1271,10 @@
     },
     {
       "name": "export.start",
-      "help": "Start to write the song to a file, of 1800 seconds and less than 4 GiB. A song that repeats plays its loop the given number of times, and goes on until its tracks without a loop have ended, then fades. Another song ends when its last note is silent, 10 seconds after its last step at most, with a fade of 1 second. The page and the command line go on with it by themselves. A change of the song leaves it as it is, another song drops it.",
+      "help": "Start to write the song to a file, of 1800 seconds and less than 4 GiB. A song that repeats plays its loop the given number of times, and goes on until its tracks without a loop have ended, then fades. Another song ends when its last note is silent, 10 seconds after its last step at most, with a fade of 1 second. The page goes on with the export by itself, the command line with export.save. A change of the song leaves it as it is, another song drops it.",
       "params": {"$ref": "ExportOptions"},
       "result": {"$ref": "Export"},
-      "reasons": ["no_rom", "out_of_range", "too_large", "empty_song", "invalid_file", "busy", "unsupported"],
+      "reasons": ["no_rom", "out_of_range", "too_large", "empty_song", "silent", "invalid_file", "busy", "unsupported"],
       "events": ["export.changed"],
       "example": {"format": "wav", "sample_rate": 48000, "loops": 2, "fade_seconds": 5}
     },
@@ -1287,7 +1288,7 @@
         "required": ["seconds", "bytes", "exact"],
         "additionalProperties": false
       },
-      "reasons": ["out_of_range", "too_large", "empty_song", "unsupported"],
+      "reasons": ["out_of_range", "too_large", "empty_song", "silent", "unsupported"],
       "events": [],
       "example": {"format": "aiff", "channels": 1}
     },

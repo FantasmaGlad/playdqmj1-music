@@ -64,7 +64,7 @@ pub fn file_name(title: &str) -> String {
         return NAMELESS.to_owned();
     }
     if is_device(&name) {
-        return format!("_{name}");
+        return cleaned(&format!("_{name}"));
     }
     name
 }

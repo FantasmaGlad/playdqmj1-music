@@ -73,7 +73,7 @@ test("the members do what the reference tells", async () => {
 
 test("a step lasts what the reference tells, and the commands are as many", async () => {
   says(API, "A step is a 48th of a quarter note.", `${COMMANDS.length} commands: the page and the command line take those of the engine, the page alone takes its own.`);
-  says(CLI, `It takes the ${ENGINE_COMMANDS.length} commands of the engine`);
+  says(CLI, `it takes the ${ENGINE_COMMANDS.length} commands of the engine and 4 of its own, for the files.`);
   const { api } = await pageBench();
   await api.request({ method: "track.update", params: { track: 1, steps: 4_800 } });
   await api.request({ method: "setting.set", params: { track: 1, at: 0, name: "tempo", value: 60 } });

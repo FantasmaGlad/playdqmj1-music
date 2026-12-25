@@ -99,5 +99,8 @@ test("the documented members are those of the page, and no other", async () => {
 
 test("the page of the command shows the usage and the example that its own tests run", () => {
   const read = (path: string): string => readFileSync(join(import.meta.dirname, "../../../crates/music-cli", path), "utf8").trimEnd();
-  for (const path of ["src/usage.txt", "example/requests.jsonl", "example/answers.jsonl"]) assert.ok(plainText(CLI).includes(read(path)), path);
+  for (const path of ["src/usage.txt", "example/options.txt", "example/commands.txt", "example/requests.jsonl", "example/answers.jsonl"]) assert.ok(plainText(CLI).includes(read(path)), path);
+  const { methods, reasons } = JSON.parse(read("src/methods.json")) as { methods: { name: string; help: string }[]; reasons: { reason: string; help: string }[] };
+  for (const { name, help } of methods) assert.ok(plainText(between(CLI, name)).includes(help), name);
+  for (const { reason, help } of reasons) assert.ok(plainText(CLI).includes(`${reason}${help}`), reason);
 });

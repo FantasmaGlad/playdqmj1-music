@@ -77,7 +77,7 @@ export const ja: Text = {
   engine_failed: "ページを開始できませんでした：{cause}",
   errors: {
     no_rom: "先に ROM を開いてください。", unknown_song: "この曲はありません。", unknown_track: "このトラックはありません。", unknown_event: "この音符または値はありません。",
-    out_of_range: "値が範囲外です。", too_large: "ファイルが 4 GiB 以上になります。", empty_song: "曲に長さがありません。", invalid_file: "このファイルは読み込めません。", busy: "ほかの処理を実行中です。", unsupported: "本体ではできません。", in_use: "この曲は別のタブで開いています。", other: "実行できませんでした：{cause}",
+    out_of_range: "値が範囲外です。", too_large: "ファイルが 4 GiB 以上になります。", empty_song: "曲に長さがありません。", silent: "すべてのトラックがミュートされています。", invalid_file: "このファイルは読み込めません。", busy: "ほかの処理を実行中です。", unsupported: "本体ではできません。", in_use: "この曲は別のタブで開いています。", other: "実行できませんでした：{cause}",
   },
   cursor: { empty: "{key}、{bar} 小節目、{beat} 拍目", note: "{key}、{bar} 小節目、{beat} 拍目：音符", selected: "選択中の音符：{count}" },
   coming: "未対応：MIDI ファイルと MIDI キーボード、タッチ操作、本体のファイル形式、FLAC、Opus、MP3。",

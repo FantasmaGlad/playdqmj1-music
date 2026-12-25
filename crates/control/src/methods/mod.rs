@@ -6,6 +6,8 @@ mod song;
 mod sound;
 mod track;
 
+pub use export::{admitted, check_export};
+pub use manual::expanded;
 pub(crate) use parameters::{Quality, present};
 use playdqmj1_song::Song;
 use serde::Serialize;

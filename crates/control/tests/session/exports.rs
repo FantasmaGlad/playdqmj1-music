@@ -201,7 +201,7 @@ fn each_state_of_an_export_follows_from_the_one_before() -> Result<(), String> {
     assert_eq!(desk.call("export.cancel", &json!({}))?, idle());
     desk.call("track.update", &json!({"track": track, "muted": true}))?;
     let per_track = json!({"format": "wav", "per_track": true});
-    assert_eq!(desk.reason("export.start", &per_track), "empty_song");
+    assert_eq!(desk.reason("export.start", &per_track), "silent");
     Ok(())
 }
 

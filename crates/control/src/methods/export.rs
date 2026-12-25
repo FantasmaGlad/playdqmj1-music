@@ -37,7 +37,7 @@ pub struct Order {
     pub sound: SoundOptions,
 }
 
-fn admitted(rule: &Value) -> String {
+pub fn admitted(rule: &Value) -> String {
     if let Some(values) = rule["enum"].as_array() {
         let values: Vec<String> = values.iter().map(Value::to_string).collect();
         return format!("one of {}", values.join(", "));
@@ -68,10 +68,16 @@ fn check(name: &str, rule: &Value, value: &Value) -> Result<(), Fault> {
     }
 }
 
-fn resolved(params: Value) -> Result<(Value, Map<String, Value>), Fault> {
+fn resolved(
+    params: Value,
+    shown: impl Fn(&str) -> String,
+) -> Result<(Value, Map<String, Value>), Fault> {
     let mut options: Map<String, Value> = read(params)?;
     let format = options.get("format").and_then(Value::as_str);
-    let format = format.ok_or_else(|| Fault::parameters("format is not given as text"))?;
+    let format = format.ok_or_else(|| {
+        let name = shown("format");
+        Fault::parameters(format!("{name} is not given as text"))
+    })?;
     let entry = export_format(format)?.ok_or_else(|| {
         let message = format!("there is no export to {format}");
         Fault::new(Reason::Unsupported, message)
@@ -79,13 +85,17 @@ fn resolved(params: Value) -> Result<(Value, Map<String, Value>), Fault> {
     let rules = entry["options"]["properties"].as_object();
     let rules = rules.ok_or_else(|| Fault::parameters("the format has no options"))?;
     if let Some(name) = options.keys().find(|name| !rules.contains_key(*name)) {
-        let known: Vec<&str> = rules.keys().map(String::as_str).collect();
-        let message = format!("{format} takes no {name}, only {}", known.join(", "));
+        let known: Vec<String> = rules.keys().map(|name| shown(name)).collect();
+        let message = format!(
+            "{format} takes no {}, only {}",
+            shown(name),
+            known.join(", ")
+        );
         return Err(Fault::parameters(message));
     }
     for (name, rule) in rules {
         match (options.get(name), rule.get("default")) {
-            (Some(value), _) => check(name, rule, value)?,
+            (Some(value), _) => check(&shown(name), rule, value)?,
             (None, Some(default)) => drop(options.insert(name.clone(), default.clone())),
             (None, None) => {}
         }
@@ -93,9 +103,13 @@ fn resolved(params: Value) -> Result<(Value, Map<String, Value>), Fault> {
     Ok((entry, options))
 }
 
+pub fn check_export(options: Value, shown: impl Fn(&str) -> String) -> Result<(), Fault> {
+    resolved(options, shown).map(drop)
+}
+
 impl Order {
     fn read(session: &Session, params: Value) -> Result<Self, Fault> {
-        let (entry, mut options) = resolved(params)?;
+        let (entry, mut options) = resolved(params, str::to_owned)?;
         let heard = Quality::from(session.transport.quality);
         options
             .entry("quality")
