@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use playdqmj1_music_control::{Piece, Session};
+use playdqmj1_music_control::{Block, Part, Piece, Session};
 use playdqmj1_music_worklet::WorkletPlayer;
 use playdqmj1_song::wire::StudioReport;
 use serde_json::{Value, json};
@@ -62,6 +62,23 @@ pub fn put(file: &mut Vec<u8>, piece: Piece) {
             let at = at as usize;
             file[at..at + bytes.len()].copy_from_slice(&bytes);
         }
+    }
+}
+
+pub fn false_part(block: &Block) -> Part {
+    let head = match (block.is_first, block.is_last) {
+        (_, true) => b"LAST".to_vec(),
+        (true, false) => vec![0; 4],
+        _ => Vec::new(),
+    };
+    let levels = block
+        .samples
+        .iter()
+        .map(|sample| (sample * 32_768.0).round());
+    let sound = levels.flat_map(|level| (level as i16).to_le_bytes());
+    Part {
+        head,
+        sound: sound.collect(),
     }
 }
 
@@ -129,7 +146,11 @@ impl Desk {
     pub fn finish_export(&mut self) -> Vec<u8> {
         let mut file = Vec::new();
         loop {
-            let is_running = self.session.step_export();
+            self.session.step_export();
+            if let Some(block) = self.session.take_export_block() {
+                self.session.give_export_part(Some(false_part(&block)));
+            }
+            let is_running = self.session.is_exporting();
             while let Some(piece) = self.session.take_export_piece() {
                 put(&mut file, piece);
             }

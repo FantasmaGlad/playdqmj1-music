@@ -11,6 +11,7 @@ import { readPalette } from "./draw/palette.ts";
 import type { AudioAssets } from "./engine/audio.ts";
 import { AudioOutput } from "./engine/audio.ts";
 import { RequestError } from "./engine/contract.ts";
+import { WorkerEncoder } from "./engine/encoder.ts";
 import type { Engine } from "./engine/session.ts";
 import { Session } from "./engine/session.ts";
 import { ExportTurns } from "./export-turns.ts";
@@ -49,7 +50,7 @@ const EXPORT_TURN_MS = 8;
 const EXPORT_CHOICE = "playdqmj1-music.export";
 const MAX_PROJECT_BYTES = 16 << 20;
 
-type WorkshopAssets = { readonly audio: AudioAssets; readonly romWorkerUrl: string };
+type WorkshopAssets = { readonly audio: AudioAssets; readonly romWorkerUrl: string; readonly encoderWorkerUrl: string };
 
 export class Notice {
   private readonly places: ReadonlyMap<Dialog, HTMLElement>;
@@ -117,7 +118,7 @@ export class Workshop {
     this.session = new Session(engine, (message) => audio.send(message));
     this.model = new Model(this.session, this.frame);
     const inputs = { rom: find(root, "rom-input", HTMLInputElement), project: find(root, "project-input", HTMLInputElement) };
-    this.files = new Files(this.session, this.model, browserFiles(document, inputs));
+    this.files = new Files(this.session, this.model, browserFiles(document, inputs), { encoder: new WorkerEncoder(assets.encoderWorkerUrl), answered: () => this.advanceExport() });
     this.roms = new RomLoader(this.session, new RomClient(assets.romWorkerUrl), this.romEvents());
     this.autosave = new Autosave(this.session, this.model, {
       store: new ProjectStore(() => indexedDB),
@@ -310,11 +311,12 @@ export class Workshop {
   }
 
   private advanceExport(): void {
+    this.exporting = true;
     const end = performance.now() + EXPORT_TURN_MS;
     do this.files.advanceExport();
-    while (this.model.exported.state === "running" && performance.now() < end);
+    while (this.model.exported.state === "running" && !this.files.waits && performance.now() < end);
     this.model.refreshExport();
-    this.exporting = this.model.exported.state === "running";
+    this.exporting = this.model.exported.state === "running" && !this.files.waits;
     if (this.exporting) this.turns.next();
   }
 

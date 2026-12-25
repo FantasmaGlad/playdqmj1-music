@@ -139,6 +139,12 @@ export class Studio {
     return piece;
   }
 
+  take_export_block(): undefined {}
+
+  give_export_part(): void {}
+
+  refuse_export_block(): void {}
+
   file_name(title: string): string {
     return title.replace(/[:/ ]+/g, " ") || "song";
   }

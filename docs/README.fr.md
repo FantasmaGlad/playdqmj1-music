@@ -29,7 +29,7 @@
 
 Aucune donnée du jeu n'est incluse : chacun ouvre sa propre ROM, qui reste dans son navigateur.
 
-Un morceau s'exporte en WAV, en AIFF ou en FLAC, entier ou avec un fichier par piste dans un ZIP, ou pour la Nintendo DS : une archive SDAT, ou un ZIP de fichiers SSEQ, SBNK et SWAR, comme le jeu garde ses propres musiques. Aucun fichier exporté n'a été essayé sur une vraie console.
+Un morceau s'exporte en WAV, en AIFF, en FLAC ou en MP3, entier ou avec un fichier par piste dans un ZIP, ou pour la Nintendo DS : une archive SDAT, ou un ZIP de fichiers SSEQ, SBNK et SWAR, comme le jeu garde ses propres musiques. Aucun fichier exporté n'a été essayé sur une vraie console.
 
 En dehors de la jaquette et de l'icône du jeu, ce dépôt ne contient ni donnée, ni texte, ni image, ni son du jeu.
 

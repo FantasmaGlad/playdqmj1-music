@@ -79,6 +79,7 @@ export const fr: Text = {
     options: {
       sample_rate: { name: "Fréquence", unit: "{value} Hz" }, channels: { name: "Canaux", values: { "1": "Mono", "2": "Stéréo" } }, quality: { name: "Rendu", values: QUALITY },
       loops: { name: "Tours de la boucle" }, fade_seconds: { name: "Fondu final, en secondes" }, per_track: { name: "Un fichier par piste, dans un ZIP" },
+      bitrate: { name: "Débit", unit: "{value} kb/s" }, bitrate_mode: { name: "Type de débit", values: { constant: "Fixe", variable: "Variable" } },
       artist: { name: "Auteur (facultatif)" },
       package: { name: "Fichier", values: { sdat: "Archive SDAT", zip: "ZIP de SSEQ, SBNK et SWAR" } },
     },
@@ -105,12 +106,14 @@ export const fr: Text = {
   engine_failed: "La page n’a pas pu démarrer : {cause}",
   errors: {
     no_rom: "Ouvrez d’abord la ROM.", unknown_song: "Cette musique n’existe pas.", unknown_track: "Cette piste n’existe pas.", unknown_event: "Cette note ou cette valeur n’existe pas.",
-    out_of_range: "Cette valeur est hors limites.", too_large: "Le fichier pourrait atteindre 4 Gio ou plus.", no_room: "Le morceau est trop lourd pour le jeu, qui se tairait : ses notes et ses réglages, sa banque et ses ondes dépassent la mémoire d’une musique. Retirez des notes ou des réglages, ou exportez-le en son.", empty_song: "Le morceau n’a aucune durée.", silent: "Toutes les pistes sont muettes.", invalid_file: "Ce fichier ne peut pas être lu.", other_version: "Ce projet vient d’une autre version de cette page, qui ne sait pas l’ouvrir.", busy: "Une autre tâche est en cours.", unsupported: "La console ne sait pas le faire.", in_use: "Ce morceau est ouvert dans un autre onglet.", other: "Cela n’a pas marché : {cause}",  },
+    out_of_range: "Cette valeur est hors limites.", too_large: "Le fichier pourrait atteindre 4 Gio ou plus.", no_room: "Le morceau est trop lourd pour le jeu, qui se tairait : ses notes et ses réglages, sa banque et ses ondes dépassent la mémoire d’une musique. Retirez des notes ou des réglages, ou exportez-le en son.", empty_song: "Le morceau n’a aucune durée.", silent: "Toutes les pistes sont muettes.", invalid_file: "Ce fichier ne peut pas être lu.", other_version: "Ce projet vient d’une autre version de cette page, qui ne sait pas l’ouvrir.", no_encoder: "L’encodeur de ce format ne se charge pas, ou a refusé le son. Vérifiez votre connexion, puis réessayez.", busy: "Une autre tâche est en cours.", unsupported: "La console ne sait pas le faire.", in_use: "Ce morceau est ouvert dans un autre onglet.", other: "Cela n’a pas marché : {cause}",
+  },
   cursor: { empty: "{key}, mesure {bar}, temps {beat}", note: "{key}, mesure {bar}, temps {beat} : note", selected: "Notes sélectionnées : {count}" },
   exported: "Formats d’export : {formats}.",
-  coming: "Non pris en charge : fichiers et claviers MIDI, écrans tactiles, Opus et MP3.",
+  coming: "Non pris en charge : fichiers et claviers MIDI, écrans tactiles et Opus.",
   icons: "Icônes : Phosphor 2.1.1, licence MIT",
   licenses: "Licences du moteur sonore et de ses bibliothèques",
+  lame: "Encodeur MP3 : LAME 4.1, licence LGPL, avec ses sources",
   keys: { Space: "Espace", Enter: "Entrée", Escape: "Échap", Shift: "Maj", Delete: "Suppr", Backspace: "Retour arrière", Up: "Haut", Down: "Bas", Left: "Gauche", Right: "Droite", PageUp: "Page haut", PageDown: "Page bas", Home: "Début", End: "Fin" },
   help: {
     title: "Aide", mouse: "Souris", keyboard: "Clavier",

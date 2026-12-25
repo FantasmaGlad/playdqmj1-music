@@ -86,6 +86,10 @@ impl Workshop {
             ),
             ("export.start", json!({"format": "aiff"})),
             ("export.start", json!({"format": "flac", "artist": "a"})),
+            (
+                "export.start",
+                json!({"format": "mp3", "bitrate": 128, "bitrate_mode": "variable"}),
+            ),
             ("export.estimate", json!({"format": "wav", "loops": 3})),
             (
                 "export.estimate",

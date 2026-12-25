@@ -1,9 +1,21 @@
 import type { Call, ExportStatus, RomStatus } from "./contract.ts";
 import { RequestError } from "./contract.ts";
+import type { SoundBlock, SoundPart } from "./encoder-protocol.ts";
 
 export type AudioMessage = { tag(): number; take_payload(): Uint8Array; free(): void };
 
 export type ExportPiece = { at(): number | undefined; take_bytes(): Uint8Array; free(): void };
+
+export type ExportBlock = {
+  sample_rate(): number;
+  channels(): number;
+  bitrate(): number;
+  is_variable(): boolean;
+  is_first(): boolean;
+  is_last(): boolean;
+  take_samples(): Float32Array;
+  free(): void;
+};
 
 export type Engine = {
   request(json: string): string;
@@ -12,6 +24,9 @@ export type Engine = {
   report_audio(words: Uint32Array): void;
   step_export(): boolean;
   take_export_piece(): ExportPiece | undefined;
+  take_export_block(): ExportBlock | undefined;
+  give_export_part(head: Uint8Array, sound: Uint8Array): void;
+  refuse_export_block(): void;
   file_name(title: string): string;
   take_event(): string | undefined;
 };
@@ -19,6 +34,13 @@ export type Engine = {
 type Notification = { method: string; params: unknown };
 type Response = { result?: unknown; error?: { code: number; message: string; data?: { reason?: string } } };
 type Listener = (params: unknown) => void;
+
+function soundOf(block: ExportBlock): SoundBlock {
+  const settings = block.is_first() ? { sampleRate: block.sample_rate(), channels: block.channels(), bitrate: block.bitrate(), isVariable: block.is_variable() } : null;
+  const sound = { settings, samples: block.take_samples() as SoundBlock["samples"], isLast: block.is_last() };
+  block.free();
+  return sound;
+}
 
 function resultOf(json: string): unknown {
   const { result, error } = JSON.parse(json) as Response;
@@ -55,12 +77,20 @@ export class Session {
     this.drain();
   }
 
-  stepExport(add: (bytes: Uint8Array, at: number | undefined) => void): void {
+  stepExport(add: (bytes: Uint8Array, at: number | undefined) => void): SoundBlock | null {
     this.engine.step_export();
     for (let piece = this.engine.take_export_piece(); piece; piece = this.engine.take_export_piece()) {
       add(piece.take_bytes(), piece.at());
       piece.free();
     }
+    const block = this.engine.take_export_block();
+    this.drain();
+    return block ? soundOf(block) : null;
+  }
+
+  answerExport(part: SoundPart | null): void {
+    if (part) this.engine.give_export_part(part.head, part.sound);
+    else this.engine.refuse_export_block();
     this.drain();
   }
 

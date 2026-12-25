@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use playdqmj1_music_control::{Piece, RomSource, Session, file_name};
+use playdqmj1_music_control::{Block, Part, Piece, RomSource, Session, file_name};
 use playdqmj1_song::wire::Message;
 use wasm_bindgen::prelude::*;
 
@@ -84,6 +84,41 @@ impl From<Piece> for ExportPiece {
 }
 
 #[wasm_bindgen]
+#[derive(Debug)]
+pub struct ExportBlock(Block);
+
+#[wasm_bindgen]
+impl ExportBlock {
+    pub fn sample_rate(&self) -> u32 {
+        self.0.settings.sample_rate
+    }
+
+    pub fn channels(&self) -> u8 {
+        self.0.settings.channels
+    }
+
+    pub fn bitrate(&self) -> u16 {
+        self.0.settings.bitrate.kilobits
+    }
+
+    pub fn is_variable(&self) -> bool {
+        self.0.settings.bitrate.is_variable
+    }
+
+    pub fn is_first(&self) -> bool {
+        self.0.is_first
+    }
+
+    pub fn is_last(&self) -> bool {
+        self.0.is_last
+    }
+
+    pub fn take_samples(&mut self) -> Vec<f32> {
+        core::mem::take(&mut self.0.samples)
+    }
+}
+
+#[wasm_bindgen]
 #[derive(Debug, Default)]
 pub struct Studio {
     session: Session,
@@ -118,6 +153,18 @@ impl Studio {
 
     pub fn take_export_piece(&mut self) -> Option<ExportPiece> {
         self.session.take_export_piece().map(ExportPiece::from)
+    }
+
+    pub fn take_export_block(&mut self) -> Option<ExportBlock> {
+        self.session.take_export_block().map(ExportBlock)
+    }
+
+    pub fn give_export_part(&mut self, head: Vec<u8>, sound: Vec<u8>) {
+        self.session.give_export_part(Some(Part { head, sound }));
+    }
+
+    pub fn refuse_export_block(&mut self) {
+        self.session.give_export_part(None);
     }
 
     pub fn file_name(&self, title: &str) -> String {

@@ -1,14 +1,17 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { escape } from "./escape.ts";
 
 type Crate = { name: string; version: string; license: string | null; source: string | null; manifest_path: string };
 
-const ROOT_CRATES = ["-p", "playdqmj1-music-wasm", "-p", "playdqmj1-music-worklet"];
+const ROOT_CRATES = ["-p", "playdqmj1-music-wasm", "-p", "playdqmj1-music-worklet", "-p", "playdqmj1-music-mp3"];
 const TARGET = "wasm32-unknown-unknown";
 const MAX_METADATA_BYTES = 64 * 1024 * 1024;
 const LICENSE_FILE = /^(licen[sc]e|copying|copyright|notice|unlicense)/i;
+const COPYLEFT = /GPL/;
+const GPL_TEXT = "GPL-3.0-or-later.txt";
+const LAME = "mp3lame-sys";
 
 const run = (root: string, command: string, args: readonly string[]): string =>
   execFileSync(command, args, { cwd: root, encoding: "utf8", maxBuffer: MAX_METADATA_BYTES });
@@ -25,30 +28,54 @@ function linkedCrates(root: string): Crate[] {
   return crates.sort((a, b) => (`${a.name} ${a.version}` < `${b.name} ${b.version}` ? -1 : 1));
 }
 
-const licenseFiles = (folder: string): string[] =>
-  readdirSync(folder, { withFileTypes: true })
+const isRegistered = ({ source }: Crate): boolean => source?.startsWith("registry+") ?? false;
+
+const licenseFiles = (folder: string, recursive = false): string[] =>
+  readdirSync(folder, { withFileTypes: true, recursive })
     .filter((entry) => entry.isFile() && LICENSE_FILE.test(entry.name))
-    .map((entry) => entry.name)
+    .map((entry) => relative(folder, join(entry.parentPath, entry.name)))
     .sort();
 
-function licenseFolder({ manifest_path, source }: Crate): string {
-  let folder = dirname(manifest_path);
-  if (source?.startsWith("registry+")) return folder;
+function licenseFolder(crate: Crate): string {
+  let folder = dirname(crate.manifest_path);
+  if (isRegistered(crate)) return folder;
   while (licenseFiles(folder).length === 0 && !existsSync(join(folder, "Cargo.lock")) && dirname(folder) !== folder) folder = dirname(folder);
   return folder;
 }
 
-function copyLicense(crate: Crate, output: string, apacheText: string): void {
+function copySource({ manifest_path }: Crate, target: string): void {
+  const folder = dirname(manifest_path);
+  const [index, registry] = [dirname(folder), dirname(dirname(dirname(folder)))];
+  copyFileSync(join(registry, "cache", basename(index), `${basename(folder)}.crate`), join(target, `${basename(folder)}.tar.gz`));
+}
+
+function copyLicense(crate: Crate, output: string, texts: string): void {
   const target = join(output, FOLDER_OF(crate));
   const source = licenseFolder(crate);
-  const files = licenseFiles(source);
+  const files = licenseFiles(source, isRegistered(crate));
   mkdirSync(target, { recursive: true });
-  for (const file of files) copyFileSync(join(source, file), join(target, file));
+  for (const file of files) copyFileSync(join(source, file), join(target, file.replaceAll(sep, "-")));
+  if (COPYLEFT.test(crate.license ?? "")) {
+    copyFileSync(join(texts, GPL_TEXT), join(target, GPL_TEXT));
+    if (isRegistered(crate)) copySource(crate, target);
+  }
   if (files.length > 0) return;
   if (!crate.license?.split(/\s+OR\s+|\//).includes("Apache-2.0")) {
     throw new Error(`${crate.name} ${crate.version} ships no license text and is not offered under Apache-2.0`);
   }
-  copyFileSync(apacheText, join(target, "LICENSE-APACHE"));
+  copyFileSync(join(texts, "Apache-2.0.txt"), join(target, "LICENSE-APACHE"));
+}
+
+function replacingLame(crates: readonly Crate[]): string {
+  const sources = crates.filter((crate) => isRegistered(crate) && COPYLEFT.test(crate.license ?? "")).map((crate) => {
+    const file = `${FOLDER_OF(crate)}/${FOLDER_OF(crate)}.tar.gz`;
+    return `<a href="${escape(file)}">${escape(basename(file))}</a>`;
+  });
+  if (!crates.some(({ name }) => name === LAME)) throw new Error(`${LAME} is not among the linked crates`);
+  return `<h2 id="lame">LAME, the MP3 encoder</h2>
+<p>MP3 files are made by <a href="https://lame.sourceforge.io/">LAME</a> 4.1, under the GNU Lesser General Public License, whose text is with it in the list. LAME is not changed, and its decoder is left out. It is a WebAssembly module of its own, that the page loads at the first export to MP3 and not before.</p>
+<p>Complete source of LAME and of its Rust interface: ${sources.join(", ")}.</p>
+<p>To use another LAME, take the <a href="https://github.com/FantasmaGlad/playdqmj1-music">source of the workshop</a> and extract this one beside it. Change it, then name its folder at the end of <code>Cargo.toml</code>, under <code>[patch.crates-io]</code>: <code>${LAME} = { path = "../its-folder" }</code>. Run <code>cargo update -p ${LAME}</code>, <code>scripts/build-wasm.sh</code>, then <code>pnpm run dev</code>.</p>`;
 }
 
 const FOLDER_OF = ({ name, version }: Crate): string => `${name}-${version}`;
@@ -72,6 +99,7 @@ function licensePage(output: string, crates: readonly Crate[]): string {
 <ul>
 ${[...rows, row("Rust standard library", "rust-standard-library")].join("\n")}
 </ul>
+${replacingLame(crates)}
 </body>
 </html>
 `;
@@ -81,7 +109,7 @@ function collect(root: string, output: string, list: string): void {
   const notices = join(run(root, "rustc", ["--print", "sysroot"]).trim(), "share/doc/rust");
   const crates = linkedCrates(root);
   rmSync(output, { recursive: true, force: true });
-  for (const crate of crates) copyLicense(crate, output, join(notices, "licenses/Apache-2.0.txt"));
+  for (const crate of crates) copyLicense(crate, output, join(notices, "licenses"));
   mkdirSync(join(output, "rust-standard-library"));
   copyFileSync(join(notices, "COPYRIGHT-library.html"), join(output, "rust-standard-library/COPYRIGHT-library.html"));
   writeFileSync(join(output, "index.html"), licensePage(output, crates));

@@ -6,7 +6,7 @@ use std::rc::Rc;
 use flac_codec::encode::{FlacSampleWriter, Options};
 
 use crate::container::level;
-use crate::encoder::End;
+use crate::encoder::Part;
 use crate::error::ExportError;
 
 const BITS: u32 = 16;
@@ -93,19 +93,16 @@ impl Flac {
         Ok((Self { writer, sink }, head))
     }
 
-    pub fn encode(&mut self, samples: &[f32]) -> Result<Vec<u8>, ExportError> {
+    pub fn encode(&mut self, samples: &[f32], is_last: bool) -> Result<Part, ExportError> {
         let levels: Vec<i32> = samples.iter().map(|each| level(*each).into()).collect();
         let writer = self.writer.as_mut().ok_or(ExportError::Unencodable)?;
         writer.write(&levels).map_err(refused)?;
-        Ok(self.sink.0.take().bytes)
-    }
-
-    pub fn finish(&mut self) -> Result<End, ExportError> {
-        let writer = self.writer.take().ok_or(ExportError::Unencodable)?;
-        writer.finalize().map_err(refused)?;
+        if let Some(writer) = self.writer.take_if(|_| is_last) {
+            writer.finalize().map_err(refused)?;
+        }
         let Written { mut bytes, head_at } = self.sink.0.take();
-        let head = bytes.split_off(head_at.ok_or(ExportError::Unencodable)?);
-        Ok(End { sound: bytes, head })
+        let head = head_at.map_or_default(|at| bytes.split_off(at));
+        Ok(Part { head, sound: bytes })
     }
 }
 
@@ -131,9 +128,9 @@ mod tests {
                 let (mut flac, opened) = Flac::new(48_000, channels, &tags)?;
                 let mut len = opened.len();
                 for block in noise(frames * channels).chunks(3_000) {
-                    len += flac.encode(block)?.len();
+                    len += flac.encode(block, false)?.sound.len();
                 }
-                let End { sound, head } = flac.finish()?;
+                let Part { head, sound } = flac.encode(&[], true)?;
                 assert_eq!(head.len(), opened.len());
                 len += sound.len();
                 let (usual, most) = lens(channels, frames);
@@ -146,8 +143,10 @@ mod tests {
     #[test]
     fn a_sound_without_a_sample_is_refused() -> Result<(), ExportError> {
         let (mut flac, _) = Flac::new(48_000, 2, &[])?;
-        assert_eq!(flac.finish().err(), Some(ExportError::Unencodable));
-        assert_eq!(flac.encode(&[0.0; 2]), Err(ExportError::Unencodable));
+        for samples in [&[][..], &[0.0; 2]] {
+            let refused = flac.encode(samples, true);
+            assert_eq!(refused, Err(ExportError::Unencodable));
+        }
         Ok(())
     }
 }

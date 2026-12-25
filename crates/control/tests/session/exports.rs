@@ -1,6 +1,6 @@
 use serde_json::{Map, Value, json};
 
-use crate::desk::{Desk, put};
+use crate::desk::{Desk, false_part, put};
 use crate::manual::list;
 
 fn note(at: u32, key: u8) -> Value {
@@ -363,5 +363,95 @@ fn a_file_per_track_stays_under_4_gib() -> Result<(), String> {
         assert_eq!(desk.reason("export.start", &per_track), "too_large");
         assert_eq!(status(&mut desk)?, idle());
     }
+    Ok(())
+}
+
+fn mp3(per_track: bool) -> Value {
+    json!({"format": "mp3", "loops": 1, "fade_seconds": 0, "per_track": per_track, "artist": "a"})
+}
+
+#[test]
+fn the_sound_of_an_mp3_waits_for_its_encoder_one_block_at_a_time() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    short_song(&mut desk)?;
+    let plain = finished(&mut desk, &wav(48_000))?;
+    let expected = finished(&mut desk, &mp3(false))?;
+    let (tag, sound) = expected.split_at(expected.len() + 44 - plain.len());
+    assert!(tag.starts_with(b"ID3") && tag.ends_with(b"LAST"));
+    assert!(sound == &plain[44..]);
+    desk.call("export.start", &mp3(false))?;
+    let (mut file, mut asked) = (Vec::new(), 0);
+    while desk.session.is_exporting() {
+        desk.session.step_export();
+        while let Some(piece) = desk.session.take_export_piece() {
+            put(&mut file, piece);
+        }
+        let Some(block) = desk.session.take_export_block() else {
+            continue;
+        };
+        assert_eq!(block.is_first, asked == 0);
+        let settings = (block.settings.sample_rate, block.settings.channels);
+        assert_eq!(
+            (settings, block.settings.bitrate.kilobits),
+            ((48_000, 2), 320)
+        );
+        for _ in 0..3 {
+            assert!(desk.session.step_export());
+            assert_eq!(desk.session.take_export_piece(), None);
+            assert_eq!(desk.session.take_export_block(), None);
+        }
+        desk.session.give_export_part(Some(false_part(&block)));
+        let known = status(&mut desk)?;
+        desk.session.give_export_part(Some(false_part(&block)));
+        assert_eq!(status(&mut desk)?, known);
+        asked += 1;
+    }
+    assert!(asked > 3 && file == expected, "{asked}");
+    Ok(())
+}
+
+#[test]
+fn an_mp3_per_track_is_a_zip_of_the_files_of_its_tracks() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    short_song(&mut desk)?;
+    let one = finished(&mut desk, &mp3(false))?;
+    let zip = finished(&mut desk, &mp3(true))?;
+    let name = b"01 Lead.mp3";
+    let frames = one.len() - 2 * "Test".len();
+    let entry = &zip[30 + name.len()..][..frames + 2 * "Lead".len()];
+    assert_eq!(&zip[30..30 + name.len()], name);
+    assert_eq!(zip[22..26], (entry.len() as u32).to_le_bytes());
+    let at = entry.windows(4).position(|each| each == b"LAST");
+    let at = at.ok_or("no last head")?;
+    assert!(one.ends_with(&entry[at..]));
+    Ok(())
+}
+
+#[test]
+fn an_encoder_that_fails_ends_its_export_and_no_other() -> Result<(), String> {
+    let mut desk = Desk::new()?;
+    short_song(&mut desk)?;
+    let expected = finished(&mut desk, &mp3(false))?;
+    desk.session.give_export_part(None);
+    assert_eq!(status(&mut desk)?["state"], "done");
+    desk.call("export.start", &mp3(false))?;
+    let block = loop {
+        assert!(desk.session.step_export());
+        drop(desk.session.take_export_piece());
+        if let Some(block) = desk.session.take_export_block() {
+            break block;
+        }
+    };
+    desk.events();
+    desk.session.give_export_part(None);
+    let failed = status(&mut desk)?;
+    assert_eq!(
+        (&failed["state"], &failed["reason"]),
+        (&json!("failed"), &json!("no_encoder"))
+    );
+    assert_eq!(desk.events(), ["export.changed"]);
+    desk.session.give_export_part(Some(false_part(&block)));
+    assert_eq!(status(&mut desk)?, failed);
+    assert_eq!(finished(&mut desk, &mp3(false))?, expected);
     Ok(())
 }

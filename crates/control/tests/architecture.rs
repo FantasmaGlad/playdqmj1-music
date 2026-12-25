@@ -38,7 +38,11 @@ const LAYERS: [Layer; 8] = [
     ),
     (
         "crates/music-cli",
-        &["playdqmj1-music-control", "serde_json"],
+        &[
+            "playdqmj1-music-control",
+            "playdqmj1-music-mp3",
+            "serde_json",
+        ],
     ),
     (
         "crates/music-wasm",

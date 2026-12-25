@@ -99,7 +99,7 @@ fn a_refusal_names_its_reason_and_changes_nothing() -> Result<(), String> {
         ),
         (
             "export.start",
-            json!({"format": "mp3", "sample_rate": 48_000, "loops": 1, "fade_seconds": 0}),
+            json!({"format": "midi", "sample_rate": 48_000, "loops": 1, "fade_seconds": 0}),
             Reason::Unsupported,
         ),
         (

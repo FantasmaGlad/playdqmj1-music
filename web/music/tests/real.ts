@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { MUSIC } from "../site.ts";
+import type { SoundEncoder } from "../src/engine/encoder.ts";
+import type { SoundPart } from "../src/engine/encoder-protocol.ts";
 import type { Engine } from "../src/engine/session.ts";
 import { MAX_STEP } from "../src/view/view.ts";
 import type { Bench } from "./bench.ts";
@@ -10,7 +12,7 @@ import { bench } from "./bench.ts";
 import { syntheticRom } from "./browser/rom.ts";
 import { FakeBrowser } from "./storage.ts";
 
-export type ModuleName = "playdqmj1-music-wasm" | "playdqmj1-music-worklet";
+export type ModuleName = "playdqmj1-music-wasm" | "playdqmj1-music-worklet" | "playdqmj1-music-mp3";
 
 export function built(name: ModuleName | `${ModuleName}-binary`): string {
   const path = join(MUSIC.folder, MUSIC.modules?.[name] ?? "");
@@ -25,6 +27,25 @@ export async function realEngine(): Promise<Engine> {
   const { default: init, Studio } = (await load("playdqmj1-music-wasm")) as { default: (options: { module_or_path: Buffer }) => Promise<unknown>; Studio: new () => Engine };
   await init({ module_or_path: binary("playdqmj1-music-wasm") });
   return new Studio();
+}
+
+export async function realEncoder(): Promise<SoundEncoder> {
+  type Encoder = { free(): void; encode(samples: Float32Array, isLast: boolean): { take_head(): SoundPart["head"]; take_sound(): SoundPart["sound"] } };
+  type Module = { default: (options: { module_or_path: Buffer }) => Promise<unknown>; Mp3Encoder: { open(...settings: readonly [number, number, number, boolean]): Encoder } };
+  const { default: init, Mp3Encoder } = (await load("playdqmj1-music-mp3")) as Module;
+  await init({ module_or_path: binary("playdqmj1-music-mp3") });
+  let encoder: Encoder | null = null;
+  return {
+    encode: async ({ settings, samples, isLast }) => {
+      if (settings) {
+        encoder?.free();
+        encoder = Mp3Encoder.open(settings.sampleRate, settings.channels, settings.bitrate, settings.isVariable);
+      }
+      const part = encoder?.encode(samples, isLast) ?? assert.fail("no settings");
+      return { head: part.take_head(), sound: part.take_sound() };
+    },
+    close: () => undefined,
+  };
 }
 
 export async function realBench(game: boolean): Promise<Bench> {

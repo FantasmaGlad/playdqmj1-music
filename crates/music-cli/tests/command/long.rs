@@ -24,6 +24,7 @@ fn half_an_hour_of_sound_is_written_within_64_mib() -> Result<(), Fault> {
     for (file, least) in [
         ("long.wav", 1_780 * 48_000 * 4),
         ("long.flac", 1_780 * 48_000 / 4_096 * 10),
+        ("long.mp3", 1_780 * 40_000),
     ] {
         let mut limited = std::process::Command::new("sh");
         limited.args(["-c", LIMITED, env!("CARGO_BIN_EXE_playdqmj1-music"), file]);

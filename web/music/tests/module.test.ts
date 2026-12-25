@@ -4,6 +4,7 @@ import { registerHooks } from "node:module";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { gunzipSync } from "node:zlib";
 import { LANGUAGES } from "../../shared/languages.ts";
 import { ENGINE_COMMANDS, ERRORS, EVENTS, EXPORTS, PAGE_COMMANDS, REASONS, SHAPES, VERSION } from "../docs/commands.ts";
 import { openrpc } from "../docs/standards.ts";
@@ -22,7 +23,7 @@ import { bench } from "./bench.ts";
 import { syntheticRom } from "./browser/rom.ts";
 import { faultOfResult, METHOD_NAMES } from "./engine/contract.ts";
 import type { ModuleName } from "./real.ts";
-import { binary, built, ENGINE_REFUSALS, load, PAGE_REFUSALS, pageBench, realBench, realEngine, refusingBench } from "./real.ts";
+import { binary, built, ENGINE_REFUSALS, load, PAGE_REFUSALS, pageBench, realBench, realEncoder, realEngine, refusingBench } from "./real.ts";
 
 function writtenMethods(name: ModuleName): Map<string, string[]> {
   const types = readFileSync(join(MUSIC.folder, "types/engine-modules.d.ts"), "utf8");
@@ -31,7 +32,7 @@ function writtenMethods(name: ModuleName): Map<string, string[]> {
 }
 
 test("the modules that the site publishes have the methods that the page is written for", async () => {
-  for (const name of ["playdqmj1-music-wasm", "playdqmj1-music-worklet"] as const) {
+  for (const name of ["playdqmj1-music-wasm", "playdqmj1-music-worklet", "playdqmj1-music-mp3"] as const) {
     const module = await load(name);
     const exported = new Set(WebAssembly.Module.exports(new WebAssembly.Module(binary(name) as Uint8Array<ArrayBuffer>)).map((each) => each.name));
     const written = writtenMethods(name);
@@ -120,12 +121,18 @@ test("the licenses of what the modules link are listed, and each one is there", 
   const folder = join(MUSIC.folder, "public/licenses");
   assert.ok(existsSync(join(folder, "index.html")), "the licenses are absent: build the engine modules first, with scripts/build-wasm.sh");
   const page = readFileSync(join(folder, "index.html"), "utf8");
-  const linked = [...page.matchAll(/href="([^"]+)"/g)].map(([, path = ""]) => path);
+  const linked = [...new Set([...page.matchAll(/href="(?!https:)([^"]+)"/g)].map(([, path = ""]) => path))];
   const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && entry.parentPath !== folder);
   assert.deepEqual(linked.sort(), files.map(({ name, parentPath }) => `${basename(parentPath)}/${name}`).sort());
   assert.ok(linked.some((path) => path.startsWith("wasm-bindgen-")));
+  const [, lame = ""] = page.split('<h2 id="lame">');
+  const [lameFolder = ""] = /mp3lame-sys-[\d.]+/.exec(lame) ?? [];
+  const source = gunzipSync(readFileSync(join(folder, lameFolder, `${lameFolder}.tar.gz`)));
+  assert.ok(lame.includes(`${lameFolder}/${lameFolder}.tar.gz`) && source.includes("libmp3lame/psymodel.c"));
+  assert.match(readFileSync(join(folder, lameFolder, "lame-COPYING"), "utf8"), /GNU LIBRARY GENERAL PUBLIC LICENSE/);
+  assert.ok(!binary("playdqmj1-music-wasm").includes("LAME") && binary("playdqmj1-music-mp3").includes("LAME"));
   assert.match(page, /<meta name="robots" content="noindex">/);
-  for (const language of LANGUAGES) assert.ok(MUSIC.content(language).includes('<a href="/licenses/">'));
+  for (const language of LANGUAGES) for (const link of ["/licenses/", "/licenses/#lame"]) assert.ok(MUSIC.content(language).includes(`<a href="${link}">`));
 });
 
 const NOT_SHAPED = (error: unknown): boolean => error instanceof RequestError && error.code === -32602;
@@ -198,6 +205,24 @@ test("a sound file is put together from its pieces, and named by the engine as a
     await api.request({ method: "song.undo" });
   }
   assert.deepEqual(downloads.map(({ name }) => name), ["音 A b.dqmj1-song.json", "音 A b.wav", "音 A b.zip"]);
+});
+
+test("an MP3 file is made of the parts that its encoder answers, and an encoder that fails is told", async () => {
+  const { api, model, finishEncoding } = await bench(undefined, await realEngine(), await realEncoder());
+  await api.request({ method: "song.loop", params: { start: 0, steps: 192 } });
+  for (const [params, name] of [[{ format: "mp3", artist: "Zoé" }, "mp3"], [{ format: "mp3", per_track: true, bitrate_mode: "variable" }, "zip"]] as const) {
+    await api.request({ method: "export.start", params });
+    await finishEncoding();
+    assert.deepEqual([model.exported.state, model.exported.name?.split(".").at(-1)], ["done", name]);
+    const bytes = Buffer.from(await ((await api.takeExport()) ?? assert.fail("no file")).arrayBuffer());
+    assert.equal(bytes.length, model.exported.bytes);
+    assert.equal(bytes.subarray(0, 3).toString("latin1") === "ID3", name === "mp3");
+    assert.ok(bytes.includes(Buffer.from("LAME4.")) && bytes.includes(Buffer.from("Zoé", "utf16le")) === (name === "mp3"));
+  }
+  const failing = await bench(undefined, await realEngine());
+  await failing.api.request({ method: "export.start", params: { format: "mp3" } });
+  await failing.finishEncoding();
+  assert.deepEqual([failing.model.exported.state, failing.model.exported.reason, await failing.api.takeExport()], ["failed", "no_encoder", null]);
 });
 
 test("each piece of a file leaves the memory of the module once it is taken", async () => {

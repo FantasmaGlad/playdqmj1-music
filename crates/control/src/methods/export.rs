@@ -1,5 +1,5 @@
 use playdqmj1_music_export::{
-    Channels, Container, Package, SoundFormat, SoundOptions, estimate as weigh,
+    Bitrate, Channels, Container, Package, SoundFormat, SoundOptions, estimate as weigh,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -30,11 +30,11 @@ enum Format {
     Wav(Sound),
     Aiff(Sound),
     Flac(Sound),
+    Mp3(Mp3),
     Nds(Console),
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Sound {
     sample_rate: u32,
     channels: u8,
@@ -44,6 +44,21 @@ struct Sound {
     per_track: bool,
     #[serde(default)]
     artist: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum BitrateMode {
+    Constant,
+    Variable,
+}
+
+#[derive(Debug, Deserialize)]
+struct Mp3 {
+    bitrate: u16,
+    bitrate_mode: BitrateMode,
+    #[serde(flatten)]
+    sound: Sound,
 }
 
 impl Sound {
@@ -68,6 +83,10 @@ impl Format {
             Self::Wav(sound) => sound.content(SoundFormat::Pcm(Container::Wav)),
             Self::Aiff(sound) => sound.content(SoundFormat::Pcm(Container::Aiff)),
             Self::Flac(sound) => sound.content(SoundFormat::Flac),
+            Self::Mp3(mp3) => mp3.sound.content(SoundFormat::Mp3(Bitrate {
+                kilobits: mp3.bitrate,
+                is_variable: mp3.bitrate_mode == BitrateMode::Variable,
+            })),
             Self::Nds(console) => Ok(Content::Console(match console.package {
                 Packing::Sdat => Package::Sdat,
                 Packing::Zip => Package::Zip,

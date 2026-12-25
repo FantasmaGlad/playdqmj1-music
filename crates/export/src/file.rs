@@ -2,9 +2,11 @@ use playdqmj1_audio::AudioQuality;
 use playdqmj1_song::live::{VoiceNames, prepare};
 use playdqmj1_song::{Instruments, Song};
 
-use crate::encoder::{Encoder, SoundFormat};
+use crate::encoder::{Encoded, Encoder, Part, SoundFormat};
 use crate::error::ExportError;
+use crate::estimate::Estimate;
 use crate::length::Length;
+use crate::mp3::Block;
 use crate::name::track_name;
 use crate::renderer::{Channels, Renderer};
 use crate::zip::Zip;
@@ -28,39 +30,6 @@ pub struct SoundOptions {
     pub fade_seconds: f64,
     pub per_track: bool,
     pub artist: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Cause {
-    Noise,
-    Square,
-    Voice,
-}
-
-impl Cause {
-    pub const fn id(self) -> &'static str {
-        match self {
-            Self::Noise => "noise",
-            Self::Square => "square",
-            Self::Voice => "voice",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Loss {
-    pub cause: Cause,
-    pub count: usize,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Estimate {
-    pub seconds: f64,
-    pub bytes: u64,
-    pub exact: bool,
-    pub approximate: bool,
-    pub losses: Vec<Loss>,
-    pub truncated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,7 +61,7 @@ impl Plan {
         let rate = options.sample_rate;
         let length = Length::of(song, options.loops, options.fade_seconds, rate)?;
         let channels = options.channels.count();
-        let (mut bytes, mut most) = options.format.lens(channels, length.frames);
+        let (mut bytes, mut most) = options.format.lens(rate, channels, length.frames);
         let mut stems = Vec::new();
         if options.per_track {
             stems = stems_of(song, extension);
@@ -134,6 +103,7 @@ enum Stage {
     Measure,
     Open,
     Sound,
+    Answer { is_first: bool, is_last: bool },
     Close,
     Directory,
     Done,
@@ -203,6 +173,20 @@ impl FileExport {
             }
         }
     }
+
+    pub fn take_block(&mut self) -> Option<Block> {
+        match &mut self.0 {
+            Work::Sound(sound) => sound.asked.take(),
+            Work::Whole(_) => None,
+        }
+    }
+
+    pub fn receive(&mut self, part: Part) -> Option<Piece> {
+        match &mut self.0 {
+            Work::Sound(sound) => sound.receive(part),
+            Work::Whole(_) => None,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -216,6 +200,7 @@ struct SoundExport {
     renderer: Renderer,
     encoder: Encoder,
     head: Vec<u8>,
+    asked: Option<Block>,
     stage: Stage,
     part: usize,
     turns: usize,
@@ -274,6 +259,7 @@ impl SoundExport {
             renderer,
             encoder,
             head,
+            asked: None,
             stage: if is_measured {
                 Stage::Measure
             } else {
@@ -290,7 +276,7 @@ impl SoundExport {
         let measured = self.turns - self.part + usize::from(self.stage == Stage::Measure);
         let turns = self.stems.len().max(1) + measured;
         let current = match self.stage {
-            Stage::Measure | Stage::Sound => self.renderer.progress(),
+            Stage::Measure | Stage::Sound | Stage::Answer { .. } => self.renderer.progress(),
             Stage::Close => 1.0,
             Stage::Open | Stage::Directory | Stage::Done => 0.0,
         };
@@ -312,11 +298,7 @@ impl SoundExport {
                 self.stage = Stage::Sound;
                 Some(self.open())
             }
-            Stage::Sound => {
-                let bytes = self.sound()?;
-                self.zip.add(&bytes);
-                Some(Piece::Append(bytes))
-            }
+            Stage::Sound => self.sound()?,
             Stage::Close => {
                 self.part += 1;
                 self.turns += 1;
@@ -326,12 +308,16 @@ impl SoundExport {
                 self.stage = Stage::Done;
                 Some(Piece::Append(self.zip.directory(self.bytes)))
             }
-            Stage::Done => None,
+            Stage::Answer { .. } | Stage::Done => None,
         };
+        Ok(self.counted(piece))
+    }
+
+    fn counted(&mut self, piece: Option<Piece>) -> Option<Piece> {
         if let Some(Piece::Append(bytes)) = &piece {
             self.bytes += bytes.len() as u64;
         }
-        Ok(piece)
+        piece
     }
 
     fn open(&mut self) -> Piece {
@@ -341,17 +327,43 @@ impl SoundExport {
         Piece::Append(bytes)
     }
 
-    fn sound(&mut self) -> Result<Vec<u8>, ExportError> {
+    fn sound(&mut self) -> Result<Option<Piece>, ExportError> {
         let frames = self.renderer.fill(&mut self.block);
         let samples = &self.block[..frames * self.options.channels.count()];
-        let mut bytes = self.encoder.encode(samples)?;
-        if self.renderer.is_over() {
-            self.stage = Stage::Close;
-            let end = self.encoder.finish(self.renderer.frames())?;
-            bytes.extend(end.sound);
-            self.head = end.head;
+        let end = self.renderer.is_over().then(|| self.renderer.frames());
+        match self.encoder.encode(samples, end)? {
+            Encoded::Part(part) => {
+                self.zip.add(&part.sound);
+                if end.is_some() {
+                    self.head = part.head;
+                    self.stage = Stage::Close;
+                }
+                Ok(Some(Piece::Append(part.sound)))
+            }
+            Encoded::Asked(block) => {
+                self.stage = Stage::Answer {
+                    is_first: block.is_first,
+                    is_last: block.is_last,
+                };
+                self.asked = Some(block);
+                Ok(None)
+            }
         }
-        Ok(bytes)
+    }
+
+    fn receive(&mut self, part: Part) -> Option<Piece> {
+        let Stage::Answer { is_first, is_last } = self.stage else {
+            return None;
+        };
+        let Part { head, sound } = part;
+        self.zip.add(&sound);
+        self.stage = if is_last { Stage::Close } else { Stage::Sound };
+        let opening = if is_first { &head[..] } else { &[] };
+        let piece = Piece::Append([opening, &sound].concat());
+        if is_last {
+            self.head.extend(head);
+        }
+        self.counted(Some(piece))
     }
 
     fn close(&mut self) -> Result<Option<Piece>, ExportError> {

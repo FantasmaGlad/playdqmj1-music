@@ -46,6 +46,8 @@ A page says the same thing in English, French and Japanese: a change of one carr
 
 ## Build
 
+`scripts/build-wasm.sh` compiles LAME, the MP3 encoder, to a module of its own, with a `clang` that it downloads and checks. `crates/mp3/libc/` gives LAME the few functions of a C library that it calls there.
+
 `pnpm run package` writes the archive of the site and its bill of materials to `dist/release/`. It needs the exact Node.js that `package.json` pins and a tree without uncommitted files.
 
 `pnpm run share` draws the images of `web/music/public/share/`, which a link to a page shows, from the texts of `site.ts`. The files of `scripts/share/` are the same in each repository that has a site. Its font, under its own [license](../scripts/share/OFL.txt), holds the letters in use: `subset.py` adds one.

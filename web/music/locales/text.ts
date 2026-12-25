@@ -56,6 +56,7 @@ export type Text = {
   coming: string;
   icons: string;
   licenses: string;
+  lame: string;
   keys: Readonly<Record<string, string>>;
   help: { title: string; mouse: string; keyboard: string; kept: string; positions: string; gestures: Shortcut[]; keys: Record<HelpKey, string> };
 };

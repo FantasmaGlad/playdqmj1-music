@@ -35,10 +35,12 @@ export const MUSIC: Site = {
   host: "music.dqmj1.wiki",
   name: NAME,
   entries: ["style.css", "src/main.ts"],
-  workers: { AUDIO_WORKLET_URL: "src/engine/worklet.ts", ROM_WORKER_URL: "src/rom/worker.ts" },
+  workers: { AUDIO_WORKLET_URL: "src/engine/worklet.ts", ROM_WORKER_URL: "src/rom/worker.ts", ENCODER_WORKER_URL: "src/engine/encoder-worker.ts" },
   modules: {
     "playdqmj1-music-wasm": "engine/playdqmj1_music_wasm.js",
     "playdqmj1-music-wasm-binary": "engine/playdqmj1_music_wasm_bg.wasm",
+    "playdqmj1-music-mp3": "engine/playdqmj1_music_mp3.js",
+    "playdqmj1-music-mp3-binary": "engine/playdqmj1_music_mp3_bg.wasm",
     "playdqmj1-music-worklet": "engine/playdqmj1_music_worklet.js",
     "playdqmj1-music-worklet-binary": "engine/playdqmj1_music_worklet_bg.wasm",
   },
