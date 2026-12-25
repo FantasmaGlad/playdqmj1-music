@@ -11,6 +11,7 @@ use crate::song::{Event, HIGHEST_KEY, Kind, MAX_TRACKS, Song, Track};
 const MOST_NOTES: usize = 65_000;
 const MARKS: usize = 128 - MAX_TRACKS;
 const CENTRE: u8 = 64;
+const PITCH_TARGET: i32 = 0;
 const PAN_TARGET: i32 = 2;
 const TIED: Value = Value::Fixed(1);
 
@@ -58,12 +59,8 @@ impl Programs for Plan {
         Some(self.notes.get(note.id as usize).map_or(0, |its| its.mark))
     }
 
-    fn keeps(&self, name: Name, value: Value) -> bool {
-        match name {
-            Name::Program => false,
-            Name::ModulationTarget => value != Value::Fixed(PAN_TARGET),
-            _ => true,
-        }
+    fn keeps(&self, name: Name, _: Value) -> bool {
+        name != Name::Program
     }
 }
 
@@ -76,6 +73,19 @@ fn starts_otherwise_again(track: &Track, start: usize) -> bool {
         [Name::Program, Name::Transpose, Name::Tie].map(|name| chase.get(name))
     };
     after(&track.events[..start]) != after(&track.events[start..])
+}
+
+fn without_pan(kind: Kind) -> Kind {
+    match kind {
+        Kind::Setting {
+            name: name @ Name::ModulationTarget,
+            value: Value::Fixed(PAN_TARGET),
+        } => Kind::Setting {
+            name,
+            value: Value::Fixed(PITCH_TARGET),
+        },
+        kind => kind,
+    }
 }
 
 const fn pan(at: u32, pan: u8) -> Event {
@@ -164,7 +174,11 @@ impl Plan {
                 Kind::Setting {
                     name: Name::Pan, ..
                 } => {}
-                _ => laid.events.push(Event { at, ..*event }),
+                kind => laid.events.push(Event {
+                    at,
+                    id: event.id,
+                    kind: without_pan(kind),
+                }),
             }
             chase.apply(event);
         }

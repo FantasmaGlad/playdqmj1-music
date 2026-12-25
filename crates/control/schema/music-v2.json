@@ -1304,7 +1304,7 @@
     },
     {
       "name": "export.estimate",
-      "help": "Tell the length and the size of the file that export.start would write with these options, without writing it. When exact is false, the song ends when its last note is silent, and both are the most that it can take. For the console, seconds is one time through the song, which repeats as it is written. losses counts by cause the notes that no voice plays, in the first two turns when the song repeats. A note that is cut soon after it starts is not counted. Truncated: the check stops before the end of these turns.",
+      "help": "Tell the length and the size of the file that export.start would write with these options, without writing it. When exact is false, the song ends when its last note is silent, and both are the most that it can take. For the console, seconds is one time through the song, which repeats as it is written. losses counts by cause the notes that no voice plays, until its loops start together again when the song repeats. A note that is cut soon after it starts is not counted. Truncated: the check stops before that.",
       "params": {"$ref": "ExportOptions"},
       "result": {
         "type": "object",
@@ -1357,7 +1357,7 @@
     },
     {
       "name": "budget.get",
-      "help": "Compare the song with what the console can play: voices, notes that find no voice in the first two turns, size. A note that is cut soon after it starts is not counted. Truncated: the check stops before the end of these turns. Halted: a step holds more settings than the console reads, which stops the song.",
+      "help": "Compare the song with what the console can play: voices, notes that find no voice until its loops start together again, size. A note that is cut soon after it starts is not counted. Truncated: the check stops before that. Halted: a step holds more settings than the console reads, which stops the song.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {
         "type": "object",

@@ -71,9 +71,33 @@ impl Starts {
     }
 }
 
-fn two_turns(song: &Song) -> u32 {
-    let turn = |track: &Track| Some(track.head.steps - track.loop_start()?);
-    song.steps() + song.tracks.iter().filter_map(turn).max().unwrap_or(0)
+fn common_multiple(a: u64, b: u64) -> u64 {
+    let (mut divisor, mut rest) = (a, b);
+    while rest > 0 {
+        (divisor, rest) = (rest, divisor % rest);
+    }
+    (a / divisor).saturating_mul(b)
+}
+
+fn steps_past_the_end(track: &Track) -> u64 {
+    let ends = track.notes().map(|(event, note)| event.at + note.length);
+    ends.max()
+        .unwrap_or(0)
+        .saturating_sub(track.head.steps)
+        .into()
+}
+
+fn until_the_loops_repeat(song: &Song) -> u32 {
+    let tracks = song.tracks.iter();
+    let turns = tracks.filter_map(|track| Some(track.head.steps - track.loop_start()?));
+    let turns = turns.filter(|&turn| turn > 0).map(u64::from);
+    let Some(cycle) = turns.reduce(common_multiple) else {
+        return song.steps();
+    };
+    let held = song.tracks.iter().map(steps_past_the_end).max();
+    let cycles = 1 + held.unwrap_or(0).div_ceil(cycle);
+    let last = u64::from(song.steps()).saturating_add(cycle.saturating_mul(cycles));
+    u32::try_from(last).unwrap_or(u32::MAX)
 }
 
 fn last_checked(song: &Song, steps: u32) -> (u64, bool) {
@@ -101,7 +125,7 @@ fn is_halted(summary: Summary, bytecode: &[u8], last: u64) -> bool {
 
 pub fn budget(song: &Song, instruments: &Instruments) -> Result<Budget, CompileError> {
     let own = compile(song, 0, &mut OwnPrograms)?;
-    let steps = two_turns(song);
+    let steps = until_the_loops_repeat(song);
     let (last, is_shortened) = last_checked(song, steps);
     let (mut plan, laid) = Plan::new(song, instruments, steps, last);
     let bytecode = compile(&laid, 0, &mut plan)?;

@@ -218,6 +218,39 @@ fn a_note_that_only_the_second_turn_silences_is_lost() -> Result<(), String> {
 }
 
 #[test]
+fn a_note_that_only_a_later_turn_silences_is_lost() -> Result<(), String> {
+    let chorded = Part {
+        program: SQUARE,
+        settings: &[],
+        notes: &chord(0, 48),
+        repeats: Some(192),
+    };
+    let alone = Part {
+        program: SQUARE,
+        settings: &[(0, Name::Priority, 0)],
+        notes: &[(60, 48, 24)],
+        repeats: Some(240),
+    };
+    assert_eq!(lost(&song_of(MUSIC_VOICES, &[chorded, alone])?)?, [(1, 60)]);
+    Ok(())
+}
+
+#[test]
+fn loops_that_do_not_meet_again_in_time_are_checked_in_part() -> Result<(), String> {
+    for (steps, truncated) in [([96, 144], false), ([4_001, 4_003], true)] {
+        let parts = steps.map(|steps| Part {
+            program: SQUARE,
+            settings: &[],
+            notes: &[(0, 60, 9)],
+            repeats: Some(steps),
+        });
+        let song = song_of(MUSIC_VOICES, &parts)?;
+        assert_eq!(checked(&song)?.truncated, truncated, "{steps:?}");
+    }
+    Ok(())
+}
+
+#[test]
 fn an_instrument_that_lasts_past_the_loop_plays_the_notes_of_the_next_turn() -> Result<(), String> {
     let part = Part {
         program: SQUARE,
@@ -272,7 +305,7 @@ fn song_at_random(random: &mut u32) -> Result<Song, String> {
     let mut contents = Vec::new();
     for rank in 0..TRACKS {
         let release = 20 + drawn(random, 108).cast_signed();
-        let mut settings = vec![(0, Name::Release, release)];
+        let mut settings = vec![(0, Name::Release, release), (0, Name::ModulationDepth, 100)];
         let mut notes = Vec::new();
         for place in 0..PLACES {
             let at = place * TRACKS + rank;
@@ -283,6 +316,7 @@ fn song_at_random(random: &mut u32) -> Result<Song, String> {
             match drawn(random, 8) {
                 0 | 1 => settings.push((at, Name::Tie, value)),
                 2 => settings.push((at, Name::Priority, value * 40)),
+                3 => settings.push((at, Name::ModulationTarget, value + 1)),
                 _ => {}
             }
         }
@@ -300,19 +334,23 @@ fn song_at_random(random: &mut u32) -> Result<Song, String> {
 }
 
 #[test]
-fn the_notes_lost_in_two_turns_are_those_that_the_driver_counts() -> Result<(), String> {
+fn the_notes_lost_until_the_loop_repeats_are_those_that_the_driver_counts() -> Result<(), String> {
     let (mut random, mut counted) = (1, 0);
     for index in 0..200 {
         let song = song_at_random(&mut random)?;
-        let twice = unrolled(&song, 2);
-        let mut bench = bench_of(&twice)?;
-        bench.advance(twice.steps() * 2 + 2);
-        let of_two = checked(&twice)?.lost;
-        assert_eq!(of_two.len(), bench.lost_notes() as usize, "song {index}");
-        let named: BTreeSet<u32> = of_two.iter().map(|lost| lost.note % TURN).collect();
+        let whole = unrolled(&song, 3);
+        let mut bench = bench_of(&whole)?;
+        bench.advance(whole.steps() * 2 + 2);
+        let named_whole = checked(&whole)?.lost;
+        assert_eq!(
+            named_whole.len(),
+            bench.lost_notes() as usize,
+            "song {index}"
+        );
+        let named: BTreeSet<u32> = named_whole.iter().map(|lost| lost.note % TURN).collect();
         let found: BTreeSet<u32> = checked(&song)?.lost.iter().map(|its| its.note).collect();
         assert_eq!(found, named, "song {index}");
-        counted += of_two.len();
+        counted += named_whole.len();
     }
     assert!(counted > 1_000, "{counted}");
     Ok(())
