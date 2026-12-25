@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import music from "../../../crates/control/schema/music-v1.json" with { type: "json" };
+import music from "../../../crates/control/schema/music-v2.json" with { type: "json" };
 import { LANGUAGES } from "../../shared/languages.ts";
 import { HELP_KEYS } from "../locales/text.ts";
 import { MUSIC } from "../site.ts";

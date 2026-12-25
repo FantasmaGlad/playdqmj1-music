@@ -37,7 +37,7 @@ test("the published folder holds the site and nothing else", async () => {
   mkdirSync(output);
   writeFileSync(join(output, "old.html"), "");
   await writeSite(tested, output);
-  const pages = ["/.well-known/api-catalog", "/404.html", "/api/index.html", "/cli/index.html", "/fr/index.html", "/index.html", "/ja/index.html", "/openrpc.json", "/schema/music-v1.json"];
+  const pages = ["/.well-known/api-catalog", "/404.html", "/api/index.html", "/cli/index.html", "/fr/index.html", "/index.html", "/ja/index.html", "/openrpc.json", "/schema/music-v2.json"];
   const built = [...MUSIC.entries, ...MUSIC.documents.styles, ...Object.values(MUSIC.workers ?? {}), "module.wasm"];
   const assets = built.map((entry) => `/assets/${entry.replace(/^.*\//, "").replace(/\.ts$/, ".js").replace(".", "-HASH.")}`);
   const unchanged = filesIn(join(MUSIC.folder, "public"));

@@ -29,6 +29,7 @@ export type Bench = {
   readonly downloads: { name: string; blob: Blob }[];
   readonly kept: Blob[];
   readonly autosave: Autosave;
+  readonly finishExport: () => void;
 };
 
 export async function bench(tab = new FakeBrowser().tab(), engine: Engine = new Studio()): Promise<Bench> {
@@ -69,7 +70,10 @@ export async function bench(tab = new FakeBrowser().tab(), engine: Engine = new 
   for (const call of newSong(context)) session.request(call);
   model.savedRevision = model.song?.revision ?? null;
   autosave.begin();
-  return { session, model, api, context, calls, chosen, said, downloads, kept, autosave };
+  const finishExport = (): void => {
+    while (model.exported.state === "running") files.advanceExport();
+  };
+  return { session, model, api, context, calls, chosen, said, downloads, kept, autosave, finishExport };
 }
 
 export async function gameBench(song = 1): Promise<Bench> {

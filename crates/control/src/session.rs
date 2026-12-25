@@ -1,7 +1,6 @@
 use std::collections::VecDeque;
 
-use playdqmj1_audio::{AudioCommand, AudioQuality};
-use playdqmj1_music_export::WavExport;
+use playdqmj1_audio::AudioCommand;
 use playdqmj1_song::budget::{Budget, budget};
 use playdqmj1_song::live::{VoiceNames, prepare, preview};
 use playdqmj1_song::pace::seconds_of;
@@ -12,7 +11,7 @@ use serde_json::{Value, json};
 use crate::export::Export;
 use crate::fault::{Fault, Reason};
 use crate::game::{GameSounds, RomSource};
-use crate::methods;
+use crate::methods::{self, Quality};
 use crate::rpc;
 use crate::transport::{Held, Start, State, Transport};
 use crate::view::{RomStatus, TransportView};
@@ -79,28 +78,32 @@ impl Session {
             Ok(call) => call,
             Err(refusal) => return Some(refusal),
         };
-        let Some(method) = methods::find(&call.method) else {
-            return Some(rpc::unknown_method(&call.id?, &call.method));
-        };
-        let revision = self.editor.revision();
-        let result = (method.run)(self, call.params);
-        if self.editor.revision() != revision {
-            self.edited();
-        }
+        let result = self.call(&call.method, call.params);
         Some(rpc::answer(&call.id?, result))
     }
 
+    pub fn call(&mut self, method: &str, params: Value) -> Result<Value, Fault> {
+        let method = methods::find(method).ok_or_else(|| Fault::unknown_method(method))?;
+        let revision = self.editor.revision();
+        let result = (method.run)(self, params);
+        if self.editor.revision() != revision {
+            self.edited();
+        }
+        result
+    }
+
     pub fn attach_rom(&mut self, source: &impl RomSource) -> String {
-        let read = GameSounds::read(source);
-        let status = read.and_then(|rom| {
-            self.rom = Some(rom);
-            self.budget = None;
-            if let Some(loaded) = &mut self.loaded {
-                loaded.is_current = false;
-            }
-            methods::to_value(&RomStatus::of(self.rom.as_ref()))
-        });
+        let status = self.load_rom(source);
         rpc::answer(&Value::Null, status)
+    }
+
+    pub fn load_rom(&mut self, source: &impl RomSource) -> Result<Value, Fault> {
+        self.rom = Some(GameSounds::read(source)?);
+        self.budget = None;
+        if let Some(loaded) = &mut self.loaded {
+            loaded.is_current = false;
+        }
+        methods::to_value(&RomStatus::of(self.rom.as_ref()))
     }
 
     pub fn take_audio(&mut self) -> Option<Message> {
@@ -112,7 +115,7 @@ impl Session {
             let state = self.transport.state.id();
             let mut stopped = json!({"state": state, "message": fault.message});
             if let Some(reason) = fault.reason {
-                stopped["reason"] = reason.id().into();
+                stopped["reason"] = reason.into();
             }
             self.notify("transport.changed", &stopped);
         }
@@ -129,19 +132,11 @@ impl Session {
         }
     }
 
-    pub fn refused_export(&self) -> Option<&str> {
-        self.export.refusal()
-    }
-
-    pub fn take_export(&mut self) -> Option<Vec<u8>> {
-        self.export.take()
-    }
-
     pub fn take_event(&mut self) -> Option<String> {
         self.events.pop_front()
     }
 
-    fn notify(&mut self, method: &str, params: &Value) {
+    pub(crate) fn notify(&mut self, method: &str, params: &Value) {
         let event = rpc::notification(method, params);
         if self.events.back() != Some(&event) {
             self.events.push_back(event);
@@ -168,11 +163,6 @@ impl Session {
         self.notify("transport.changed", &json!({"state": state}));
     }
 
-    fn export_changed(&mut self) {
-        let state = self.export.view().state;
-        self.notify("export.changed", &json!({"state": state}));
-    }
-
     pub(crate) fn replace(&mut self, song: Song) -> Result<(), Fault> {
         self.load(song.bank)?;
         self.stop_all();
@@ -180,9 +170,7 @@ impl Session {
         self.editor = Editor::at(song, revision);
         self.names.retire();
         self.budget = None;
-        if !self.export.is_idle() {
-            self.cancel_export();
-        }
+        self.drop_export();
         self.transport_changed();
         Ok(())
     }
@@ -211,6 +199,12 @@ impl Session {
             });
         }
         Ok(())
+    }
+
+    pub(crate) fn song_and_instruments(&mut self) -> Result<(&Song, &Instruments), Fault> {
+        self.load(self.editor.song.bank)?;
+        let loaded = self.loaded.as_ref().ok_or_else(Fault::no_rom)?;
+        Ok((&self.editor.song, &loaded.instruments))
     }
 
     pub(crate) fn play_from(&mut self, start: Start) -> Result<(), Fault> {
@@ -322,7 +316,7 @@ impl Session {
             at,
             seconds,
             volume: self.transport.volume.percent(),
-            quality: quality_id(self.transport.quality),
+            quality: Quality::from(self.transport.quality).id(),
             voices,
             lost_notes: metrics.map_or(0, |metrics| metrics.lost_notes),
             stolen_voices: metrics.map_or(0, |metrics| metrics.stolen_voices),
@@ -337,51 +331,9 @@ impl Session {
         let found = if let Some((_, known)) = known {
             known
         } else {
-            self.load(self.editor.song.bank)?;
-            let Some(loaded) = &self.loaded else {
-                return Err(Fault::no_rom());
-            };
-            budget(&self.editor.song, &loaded.instruments)?
+            let (song, instruments) = self.song_and_instruments()?;
+            budget(song, instruments)?
         };
         Ok(&self.budget.insert((revision, found)).1)
-    }
-
-    pub(crate) fn start_export(
-        &mut self,
-        options: &playdqmj1_music_export::WavOptions,
-    ) -> Result<(), Fault> {
-        self.export.check_free()?;
-        self.load(self.editor.song.bank)?;
-        let Some(loaded) = &self.loaded else {
-            return Err(Fault::no_rom());
-        };
-        let song = &self.editor.song;
-        let mut names = VoiceNames::default();
-        let sequence = prepare(song, 0, &loaded.instruments, &mut names)?;
-        let sequence = sequence
-            .ok_or_else(|| Fault::new(Reason::Unsupported, "the song is too large to play"))?;
-        let export = WavExport::new(song, sequence, options)?;
-        self.export.start_wav(export);
-        self.export_changed();
-        Ok(())
-    }
-
-    pub(crate) fn advance_export(&mut self) {
-        if self.export.advance() {
-            self.export_changed();
-        }
-    }
-
-    pub(crate) fn cancel_export(&mut self) {
-        self.export = Export::default();
-        self.export_changed();
-    }
-}
-
-pub const fn quality_id(quality: AudioQuality) -> &'static str {
-    match quality {
-        AudioQuality::Classic => "classic",
-        AudioQuality::High => "high",
-        AudioQuality::Ultra => "ultra",
     }
 }

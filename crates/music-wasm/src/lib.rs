@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use playdqmj1_music_control::{RomSource, Session};
+use playdqmj1_music_control::{Piece, RomSource, Session, file_name};
 use playdqmj1_song::wire::Message;
 use wasm_bindgen::prelude::*;
 
@@ -54,6 +54,36 @@ impl From<Message> for AudioMessage {
 }
 
 #[wasm_bindgen]
+#[derive(Debug)]
+pub struct ExportPiece {
+    at: Option<f64>,
+    bytes: Vec<u8>,
+}
+
+#[wasm_bindgen]
+impl ExportPiece {
+    pub fn at(&self) -> Option<f64> {
+        self.at
+    }
+
+    pub fn take_bytes(&mut self) -> Vec<u8> {
+        core::mem::take(&mut self.bytes)
+    }
+}
+
+impl From<Piece> for ExportPiece {
+    fn from(piece: Piece) -> Self {
+        match piece {
+            Piece::Append(bytes) => Self { at: None, bytes },
+            Piece::Rewrite { at, bytes } => Self {
+                at: Some(at as f64),
+                bytes,
+            },
+        }
+    }
+}
+
+#[wasm_bindgen]
 #[derive(Debug, Default)]
 pub struct Studio {
     session: Session,
@@ -82,8 +112,16 @@ impl Studio {
         self.session.report_audio(words);
     }
 
-    pub fn take_export(&mut self) -> Option<Vec<u8>> {
-        self.session.take_export()
+    pub fn step_export(&mut self) -> bool {
+        self.session.step_export()
+    }
+
+    pub fn take_export_piece(&mut self) -> Option<ExportPiece> {
+        self.session.take_export_piece().map(ExportPiece::from)
+    }
+
+    pub fn file_name(&self, title: &str) -> String {
+        file_name(title)
     }
 
     pub fn take_event(&mut self) -> Option<String> {

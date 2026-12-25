@@ -1,6 +1,6 @@
 import { escape } from "../../shared/escape.ts";
 import type { Schema } from "./commands.ts";
-import { fieldsOf, variantsOf } from "./commands.ts";
+import { fieldsOf, followed, variantsOf } from "./commands.ts";
 
 export const code = (text: string): string => `<code>${escape(text)}</code>`;
 export const link = (name: string, label = name): string => `<a href="#${encodeURIComponent(name)}">${code(label)}</a>`;
@@ -40,6 +40,15 @@ export function kindOf(schema: Schema): string {
   return [named, ...others].join(", or ");
 }
 
+const isPlain = ({ type }: Schema): boolean => type !== undefined && type !== "object" && type !== "array";
+
+function describedOf(schema: Schema): string {
+  const { description, default: value, ...rest } = followed(schema);
+  if (!isPlain(rest)) return kindOf(schema);
+  const named = schema.$ref === undefined ? "" : `${link(schema.$ref)}: `;
+  return `${named}${kindOf(rest)}${value === undefined ? "" : `. Default: ${listed([value])}`}${description === undefined ? "" : `. ${escape(description)}`}`;
+}
+
 type Row = readonly [string, string, string];
 
 function rowsOf(schema: Schema, before = ""): Row[] {
@@ -47,21 +56,22 @@ function rowsOf(schema: Schema, before = ""): Row[] {
     const [first = {}] = schemas;
     const path = `${before}${name}`;
     const nested = first.items?.properties ? rowsOf(first.items, `${path}[].`) : first.properties ? rowsOf(first, `${path}.`) : [];
-    return [[code(path), schemas.map(kindOf).join(", or "), isRequired ? "yes" : "no"], ...nested];
+    return [[code(path), schemas.map(describedOf).join(", or "), isRequired ? "yes" : "no"], ...nested];
   });
 }
 
 function choices(schema: Schema): string {
   const shared = fieldsOf(schema).filter(({ isRequired, schemas }) => isRequired && schemas.length === 1);
   const names = new Set(shared.map(({ name }) => name));
-  const common = shared.map(({ name, schemas }): Row => [code(name), schemas.map(kindOf).join(""), "yes"]);
-  const variants = variantsOf(schema).map(({ properties = {}, description = "" }): [string, string] => {
+  const common = shared.map(({ name, schemas }): Row => [code(name), schemas.map(describedOf).join(""), "yes"]);
+  const variants = variantsOf(schema).map(({ properties = {}, description = "" }, index): [string, string] => {
+    const { $ref } = schema.oneOf?.[index] ?? {};
     const own = Object.entries(properties).filter(([name]) => !names.has(name));
-    return [own.map(([name, each]) => `${code(name)}: ${kindOf(each)}`).join("<br>"), escape(description)];
+    return [[...($ref === undefined ? [] : [link($ref)]), ...own.map(([name, each]) => `${code(name)}: ${describedOf(each)}`)].join("<br>"), escape(description)];
   });
   const isTold = variants.some(([, description]) => description !== "");
   const forms = isTold ? table(["With", "Effect"], variants) : `<ul>\n${variants.map(([fields]) => `<li>${fields}</li>`).join("\n")}\n</ul>`;
-  return `${common.length === 0 ? "" : `${table(["Field", "Value", "Required"], common)}\n`}<p>And one of these forms:</p>\n${forms}`;
+  return common.length === 0 ? `<p>One of these forms:</p>\n${forms}` : `${table(["Field", "Value", "Required"], common)}\n<p>And one of these forms:</p>\n${forms}`;
 }
 
 export function shapeOf(schema: Schema): string {
@@ -69,7 +79,7 @@ export function shapeOf(schema: Schema): string {
   if (schema.items?.properties) return `<p>An array of objects.</p>\n${table(["Field", "Value", "Always there"], rowsOf(schema.items))}`;
   const rows = rowsOf(schema);
   if (rows.length > 0) return table(["Field", "Value", "Always there"], rows);
-  return `<p>${schema.type === "object" ? "An empty object." : `${kindOf(schema)}.`.replace(/^[a-z]/, (letter) => letter.toUpperCase())}</p>`;
+  return `<p>${schema.type === "object" ? "An empty object." : `${describedOf(schema)}.`.replace(/^[a-z]/, (letter) => letter.toUpperCase())}</p>`;
 }
 
 export function parametersOf(schema: Schema): string {

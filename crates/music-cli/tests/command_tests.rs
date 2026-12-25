@@ -111,8 +111,10 @@ fn a_file_that_is_no_rom_and_a_refused_export_say_why() -> Result<(), String> {
     let file = folder.join(format!("playdqmj1-music-{}-none.wav", std::process::id()));
     let empty = run(&[Path::new("--export"), &file], start)?;
     assert!(!empty.status.success() && !file.exists());
+    let answer = String::from_utf8_lossy(&empty.stdout).into_owned();
+    assert!(answer.contains("the song has no step to play"), "{answer}");
     let cause = String::from_utf8_lossy(&empty.stderr).into_owned();
-    assert!(cause.contains("the song has no step to play"), "{cause}");
+    assert!(cause.contains("no export is under way"), "{cause}");
     Ok(())
 }
 
@@ -138,8 +140,8 @@ fn a_file_larger_than_any_rom_is_refused() -> Result<(), String> {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn an_export_without_enough_memory_says_why() -> Result<(), String> {
-    const LIMITED: &str = "ulimit -v 262144 && exec \"$0\" --export \"$1\"";
+fn half_an_hour_of_sound_is_written_within_64_mib() -> Result<(), String> {
+    const LIMITED: &str = "ulimit -v 65536 && exec \"$0\" --export \"$1\"";
     let file =
         std::env::temp_dir().join(format!("playdqmj1-music-{}-long.wav", std::process::id()));
     let mut limited = Command::new("sh");
@@ -152,11 +154,12 @@ fn an_export_without_enough_memory_says_why() -> Result<(), String> {
         r#"{"jsonrpc":"2.0","method":"export.start","params":{"format":"wav","sample_rate":48000,"loops":1,"fade_seconds":0}}"#,
     );
     let output = answered(limited.arg(&file), requests)?;
-    assert_eq!(output.status.code(), Some(1), "{output:?}");
-    assert!(!file.exists());
-    let cause = String::from_utf8_lossy(&output.stderr).into_owned();
-    let expected = "there is no memory for a file of this length";
-    assert!(cause.contains(expected), "{cause}");
+    assert!(output.status.success(), "{output:?}");
+    let len = std::fs::metadata(&file)
+        .map_err(|err| err.to_string())?
+        .len();
+    std::fs::remove_file(&file).map_err(|err| err.to_string())?;
+    assert!(len > 1_700 * 48_000 * 4, "{len}");
     Ok(())
 }
 

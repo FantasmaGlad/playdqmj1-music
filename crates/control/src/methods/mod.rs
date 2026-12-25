@@ -1,3 +1,4 @@
+pub(crate) mod export;
 mod manual;
 mod parameters;
 mod rom;
@@ -5,7 +6,7 @@ mod song;
 mod sound;
 mod track;
 
-pub(crate) use parameters::present;
+pub(crate) use parameters::{Quality, present};
 use playdqmj1_song::Song;
 use serde::Serialize;
 use serde_json::Value;
@@ -56,9 +57,10 @@ pub const METHODS: &[Method] = &[
     method("transport.seek", sound::seek),
     method("transport.preview", sound::preview),
     method("transport.set", sound::set),
-    method("export.start", sound::start_export),
-    method("export.status", sound::export_status),
-    method("export.cancel", sound::cancel_export),
+    method("export.start", export::start),
+    method("export.estimate", export::estimate),
+    method("export.status", export::status),
+    method("export.cancel", export::cancel),
     method("budget.get", sound::budget),
 ];
 

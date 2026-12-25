@@ -40,7 +40,7 @@ cargo test --workspace --exclude playdqmj1-music-wasm --locked \
 
 A page says the same thing in English, French and Japanese: a change of one carries the others. `fuzz/Cargo.lock` follows `Cargo.lock`. The sound engine and the formats come from [playdqmj1-client](https://github.com/FantasmaGlad/playdqmj1-client) and [playdqmj1-core](https://github.com/FantasmaGlad/playdqmj1-core), at the revisions that `Cargo.toml` pins.
 
-[/api/](https://music.dqmj1.wiki/api/), the OpenRPC document and the JSON Schema are written from `crates/control/schema/music-v1.json` and `web/music/src/page-manual.ts`, and [/cli/](https://music.dqmj1.wiki/cli/) from the files of `crates/music-cli/`. A change of a command changes the first two: tests run each refusal and each event that they give.
+[/api/](https://music.dqmj1.wiki/api/), the OpenRPC document and the JSON Schema are written from `crates/control/schema/music-v2.json` and `web/music/src/page-manual.ts`, and [/cli/](https://music.dqmj1.wiki/cli/) from the files of `crates/music-cli/`. A change of a command changes the first two: tests run each refusal and each event that they give.
 
 ## Build
 

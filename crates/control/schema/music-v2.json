@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "shapes": {
     "Bank": {
       "oneOf": [
@@ -225,10 +225,53 @@
         "state": {"type": "string", "enum": ["idle", "running", "done", "failed"]},
         "progress": {"type": "number", "minimum": 0, "maximum": 1},
         "bytes": {"type": "integer", "minimum": 0},
-        "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "empty_song", "invalid_file", "busy", "unsupported"]}
+        "format": {"type": "string"},
+        "name": {"type": "string", "description": "Name for the file, made from the title that the song had when the export started."},
+        "mime": {"type": "string"},
+        "options": {"$ref": "ExportOptions"},
+        "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "empty_song", "invalid_file", "busy", "unsupported"]}
       },
       "required": ["state", "progress", "bytes"],
       "additionalProperties": false
+    },
+    "ExportOptions": {"oneOf": [{"$ref": "WavOptions"}, {"$ref": "AiffOptions"}]},
+    "WavOptions": {
+      "type": "object",
+      "properties": {
+        "format": {"const": "wav"},
+        "sample_rate": {"$ref": "SampleRate"},
+        "channels": {"$ref": "Channels"},
+        "quality": {"$ref": "Quality"},
+        "loops": {"$ref": "Loops"},
+        "fade_seconds": {"$ref": "FadeSeconds"},
+        "per_track": {"$ref": "PerTrack"}
+      },
+      "required": ["format"],
+      "additionalProperties": false
+    },
+    "AiffOptions": {
+      "type": "object",
+      "properties": {
+        "format": {"const": "aiff"},
+        "sample_rate": {"$ref": "SampleRate"},
+        "channels": {"$ref": "Channels"},
+        "quality": {"$ref": "Quality"},
+        "loops": {"$ref": "Loops"},
+        "fade_seconds": {"$ref": "FadeSeconds"},
+        "per_track": {"$ref": "PerTrack"}
+      },
+      "required": ["format"],
+      "additionalProperties": false
+    },
+    "SampleRate": {"type": "integer", "enum": [32768, 44100, 48000], "default": 48000, "description": "Samples per second. The console makes 32768."},
+    "Channels": {"type": "integer", "enum": [1, 2], "default": 2, "description": "2 for the left and the right, 1 for the mean of both."},
+    "Quality": {"type": "string", "enum": ["classic", "high", "ultra"], "description": "Rendering: classic sounds as the console, high and ultra are cleaner. Left out, it is the one of the playback, ultra until transport.set changes it."},
+    "Loops": {"type": "integer", "minimum": 1, "maximum": 100, "default": 2, "description": "Times through the loop of a song that repeats."},
+    "FadeSeconds": {"type": "number", "minimum": 0, "maximum": 60, "default": 5, "description": "Seconds of the fade after the last loop."},
+    "PerTrack": {
+      "type": "boolean",
+      "default": false,
+      "description": "One file for each track that is heard, in a ZIP file, all as long as the song. A track alone keeps the notes that the song drops for lack of a voice."
     }
   },
   "events": [
@@ -244,7 +287,7 @@
         "type": "object",
         "properties": {
           "state": {"type": "string", "enum": ["stopped", "playing", "paused"]},
-          "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "empty_song", "invalid_file", "busy", "unsupported"]},
+          "reason": {"type": "string", "enum": ["no_rom", "unknown_song", "unknown_track", "unknown_event", "out_of_range", "too_large", "empty_song", "invalid_file", "busy", "unsupported"]},
           "message": {"type": "string"}
         },
         "required": ["state"],
@@ -253,7 +296,7 @@
     },
     {
       "name": "export.changed",
-      "help": "An export started, ended or was dropped.",
+      "help": "An export started, ended or was dropped. Opening another song drops the export, finished or not.",
       "params": {
         "type": "object",
         "properties": {"state": {"type": "string", "enum": ["idle", "running", "done", "failed"]}},
@@ -275,10 +318,33 @@
     {"reason": "unknown_track", "help": "The song has no track of this identifier."},
     {"reason": "unknown_event", "help": "The track has no note or setting of this identifier."},
     {"reason": "out_of_range", "help": "A value, a place, a length or a count is out of its range."},
-    {"reason": "empty_song", "help": "The song has no step to export."},
+    {"reason": "too_large", "help": "The file would hold 4 GiB or more."},
+    {"reason": "empty_song", "help": "The song has no step to export, or no track that is heard."},
     {"reason": "invalid_file", "help": "The ROM or the song file cannot be read."},
     {"reason": "busy", "help": "An export is already running."},
     {"reason": "unsupported", "help": "The song, the sequence or the format has no equivalent here, or finds no memory."}
+  ],
+  "exports": [
+    {
+      "format": "wav",
+      "family": "sound",
+      "name": "WAV",
+      "extension": "wav",
+      "mime": "audio/wav",
+      "help": "Sound without loss, 16 bits, that nearly every program reads.",
+      "options": {"$ref": "WavOptions"},
+      "presets": []
+    },
+    {
+      "format": "aiff",
+      "family": "sound",
+      "name": "AIFF",
+      "extension": "aiff",
+      "mime": "audio/aiff",
+      "help": "Sound without loss, 16 bits, for the programs of a Mac.",
+      "options": {"$ref": "AiffOptions"},
+      "presets": []
+    }
   ],
   "methods": [
     {
@@ -308,7 +374,7 @@
     },
     {
       "name": "contract",
-      "help": "Return the version of these methods, the events that are announced, the error codes and the reasons of a refusal.",
+      "help": "Return the version of these methods, the events that are announced, the error codes, the reasons of a refusal and the formats of an export.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {
         "type": "object",
@@ -340,9 +406,35 @@
               "required": ["reason", "help"],
               "additionalProperties": false
             }
+          },
+          "exports": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "format": {"type": "string"},
+                "family": {"type": "string", "enum": ["sound", "score", "console"]},
+                "name": {"type": "string"},
+                "extension": {"type": "string"},
+                "mime": {"type": "string"},
+                "help": {"type": "string"},
+                "options": {"type": "object"},
+                "presets": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"id": {"type": "string", "enum": ["best", "balanced", "light"]}, "options": {"type": "object"}},
+                    "required": ["id", "options"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["format", "family", "name", "extension", "mime", "help", "options", "presets"],
+              "additionalProperties": false
+            }
           }
         },
-        "required": ["version", "events", "errors", "reasons"],
+        "required": ["version", "events", "errors", "reasons", "exports"],
         "additionalProperties": false
       },
       "reasons": [],
@@ -383,7 +475,7 @@
     },
     {
       "name": "song.new",
-      "help": "Start an empty song on the generators of the console or on a bank of the ROM.",
+      "help": "Start an empty song on the generators of the console or on a bank of the ROM. The export of the song before is dropped.",
       "params": {
         "type": "object",
         "properties": {"title": {"type": "string", "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"}, "bank": {"$ref": "Bank"}},
@@ -392,25 +484,25 @@
       },
       "result": {"$ref": "Song"},
       "reasons": ["no_rom", "out_of_range", "invalid_file"],
-      "events": ["song.changed", "transport.changed"],
+      "events": ["export.changed", "song.changed", "transport.changed"],
       "example": {"title": "First song", "bank": {"source": "console"}}
     },
     {
       "name": "song.open_game",
-      "help": "Open a song of the ROM as a song that can be changed.",
+      "help": "Open a song of the ROM as a song that can be changed. The export of the song before is dropped.",
       "params": {"type": "object", "properties": {"id": {"type": "integer", "minimum": 0, "maximum": 65535}}, "required": ["id"], "additionalProperties": false},
       "result": {"$ref": "Song"},
       "reasons": ["no_rom", "unknown_song", "invalid_file", "unsupported"],
-      "events": ["song.changed", "transport.changed"],
+      "events": ["export.changed", "song.changed", "transport.changed"],
       "example": {"id": 1}
     },
     {
       "name": "song.open",
-      "help": "Open a song from the text that song.save returned, of 16 MiB at most.",
+      "help": "Open a song from the text that song.save returned, of 16 MiB at most. The export of the song before is dropped.",
       "params": {"type": "object", "properties": {"file": {"type": "string"}}, "required": ["file"], "additionalProperties": false},
       "result": {"$ref": "Song"},
       "reasons": ["no_rom", "out_of_range", "invalid_file"],
-      "events": ["song.changed", "transport.changed"],
+      "events": ["export.changed", "song.changed", "transport.changed"],
       "example": {
         "file": "{\"format\":\"playdqmj1-song\",\"version\":1,\"title\":\"Saved\",\"bank\":{\"source\":\"console\"},\"player\":{\"volume\":127,\"voice_priority\":64,\"voices\":65535},\"tracks\":[]}"
       }
@@ -1178,30 +1270,34 @@
     },
     {
       "name": "export.start",
-      "help": "Start to write the song to a sound file, of 1800 seconds at most. A song that repeats plays its loop the given number of times, and goes on until its tracks without a loop have ended, then fades. Another song ends when its last note is silent, 10 seconds after its last step at most, with a fade of 1 second. Each export.status goes on with it. A change of the song leaves it as it is, another song drops it.",
-      "params": {
-        "type": "object",
-        "properties": {
-          "format": {"type": "string", "enum": ["wav"]},
-          "sample_rate": {"type": "integer", "enum": [32768, 48000]},
-          "loops": {"type": "integer", "minimum": 1, "maximum": 100},
-          "fade_seconds": {"type": "number", "minimum": 0, "maximum": 60}
-        },
-        "required": ["format", "sample_rate", "loops", "fade_seconds"],
-        "additionalProperties": false
-      },
+      "help": "Start to write the song to a file, of 1800 seconds and less than 4 GiB. A song that repeats plays its loop the given number of times, and goes on until its tracks without a loop have ended, then fades. Another song ends when its last note is silent, 10 seconds after its last step at most, with a fade of 1 second. The page and the command line go on with it by themselves. A change of the song leaves it as it is, another song drops it.",
+      "params": {"$ref": "ExportOptions"},
       "result": {"$ref": "Export"},
-      "reasons": ["no_rom", "out_of_range", "empty_song", "invalid_file", "busy", "unsupported"],
+      "reasons": ["no_rom", "out_of_range", "too_large", "empty_song", "invalid_file", "busy", "unsupported"],
       "events": ["export.changed"],
       "example": {"format": "wav", "sample_rate": 48000, "loops": 2, "fade_seconds": 5}
     },
     {
+      "name": "export.estimate",
+      "help": "Tell the length and the size of the file that export.start would write with these options, without writing it. When exact is false, the song ends when its last note is silent, and both are the most that it can take.",
+      "params": {"$ref": "ExportOptions"},
+      "result": {
+        "type": "object",
+        "properties": {"seconds": {"type": "number", "minimum": 0, "maximum": 1800}, "bytes": {"type": "integer", "minimum": 0}, "exact": {"type": "boolean"}},
+        "required": ["seconds", "bytes", "exact"],
+        "additionalProperties": false
+      },
+      "reasons": ["out_of_range", "too_large", "empty_song", "unsupported"],
+      "events": [],
+      "example": {"format": "aiff", "channels": 1}
+    },
+    {
       "name": "export.status",
-      "help": "Go on with the export and tell how far it is.",
+      "help": "Tell how far the export is, the name of its file and the options that it uses. It changes nothing.",
       "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
       "result": {"$ref": "Export"},
       "reasons": [],
-      "events": ["export.changed"],
+      "events": [],
       "example": {}
     },
     {

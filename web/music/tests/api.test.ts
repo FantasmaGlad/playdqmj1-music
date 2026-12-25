@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { RequestError } from "../src/engine/contract.ts";
 import type { MethodHelp } from "../src/engine/contract.ts";
 import { pageMethods } from "../src/page-methods.ts";
-import { fileName } from "../src/files.ts";
 import { pianoKey } from "../src/shortcuts.ts";
 import { TEXTS } from "../locales/index.ts";
 import { fill } from "../locales/text.ts";
@@ -117,9 +116,10 @@ test("a project saved as a file opens again", async () => {
 });
 
 test("the bytes of an export are given once done, as often as asked", async () => {
-  const { api, model } = await gameBench();
-  await api.request({ method: "export.start", params: { format: "wav", sample_rate: 48_000, loops: 1, fade_seconds: 0 } });
-  for (let turn = 0; model.exported.state === "running" && turn < 10; turn += 1) await api.request({ method: "export.status" });
+  const { api, model, finishExport } = await gameBench();
+  await api.request({ method: "export.start", params: { format: "wav" } });
+  assert.equal(await api.takeExport(), null);
+  finishExport();
   assert.equal(model.exported.state, "done");
   for (const _ of [1, 2]) assert.equal((await api.takeExport())?.size, model.exported.bytes);
 });
@@ -175,10 +175,6 @@ test("texts for a person", () => {
   assert.equal(timeText(83.45), "1:23.4");
   assert.equal(pianoKey("KeyA", 4), 60);
   assert.equal(pianoKey("Quote", 9), null);
-  assert.equal(fileName("..."), "song");
-  assert.equal(fileName("a".repeat(100)).length, 64);
-  assert.equal(fileName(`${"a".repeat(63)}\u{1f3b5}`), "a".repeat(63));
-  assert.equal(fileName(`${"a".repeat(62)}\u{1f3b5}`), `${"a".repeat(62)}\u{1f3b5}`);
 });
 
 function shape(value: unknown): unknown {

@@ -8,12 +8,14 @@ use crate::desk::{Desk, attached};
 use crate::manual::list;
 
 const FIRST_TRACK: i64 = -1;
+const LONG: u32 = 96 * 1_700;
 
 #[derive(Debug, Clone, Copy)]
 enum Before {
     Nothing,
     Track,
     Exporting,
+    Long,
     European,
     Playing,
     American,
@@ -50,6 +52,13 @@ fn set_up(desk: &mut Desk, before: Before) -> Result<(), String> {
             let note = json!({"at": 0, "key": 60, "velocity": 90, "length": 9});
             desk.song_with(&json!([note]))?;
         }
+        Before::Long => {
+            desk.call("track.add", &json!({"name": "", "program": 0}))?;
+            desk.call("song.loop", &json!({"start": null, "steps": LONG}))?;
+            for _ in 1..16 {
+                desk.call("track.add", &json!({"name": "", "program": 0}))?;
+            }
+        }
         _ => rom(desk, b'P', &sounds()),
     }
     match before {
@@ -71,6 +80,10 @@ fn set_up(desk: &mut Desk, before: Before) -> Result<(), String> {
 
 fn wav(format: &str, loops: i64) -> Value {
     json!({"format": format, "sample_rate": 32_768, "loops": loops, "fade_seconds": 0})
+}
+
+fn per_track() -> Value {
+    json!({"format": "wav", "per_track": true})
 }
 
 fn saved(id: i64) -> Value {
@@ -173,6 +186,11 @@ fn of_sounds() -> Vec<Case> {
         (Before::Track, "transport.set", json!({"volume": 101})),
         (Before::Track, "export.start", wav("wav", 0)),
         (Before::Track, "export.start", wav("midi", 1)),
+        (Before::Long, "export.start", per_track()),
+        (Before::Track, "export.estimate", wav("wav", 0)),
+        (Before::Track, "export.estimate", wav("midi", 1)),
+        (Before::Nothing, "export.estimate", wav("wav", 1)),
+        (Before::Long, "export.estimate", per_track()),
         (Before::Exporting, "export.start", wav("wav", 1)),
         (Before::Nothing, "export.start", wav("wav", 1)),
         (Before::Missing, "budget.get", json!({})),
@@ -226,10 +244,14 @@ fn before(desk: &mut Desk, method: &str) -> Result<Value, String> {
     let setup = match method {
         "rom.songs" | "song.open_game" => Before::European,
         "transport.pause" | "transport.stop" | "transport.seek" => Before::Playing,
-        "export.status" | "export.cancel" => Before::Exporting,
+        "song.new" | "song.open" | "export.status" | "export.cancel" => Before::Exporting,
         _ => Before::Track,
     };
     set_up(desk, setup)?;
+    if method == "song.open_game" {
+        desk.call("song.open_game", &json!({"id": 0}))?;
+        desk.call("export.start", &wav("wav", 1))?;
+    }
     if matches!(method, "song.undo" | "song.redo") {
         desk.call("song.rename", &json!({"title": "b"}))?;
     }
@@ -247,17 +269,11 @@ fn before(desk: &mut Desk, method: &str) -> Result<Value, String> {
 }
 
 fn caused(desk: &mut Desk, method: &str, params: &Value) -> Result<Vec<String>, String> {
-    const MOST_TURNS: usize = 1_000;
-    for _ in 0..MOST_TURNS {
-        desk.call(method, params)?;
-        let mut events = desk.events();
-        events.sort_unstable();
-        events.dedup();
-        if method != "export.status" || !events.is_empty() {
-            return Ok(events);
-        }
-    }
-    Err(format!("{method} causes nothing"))
+    desk.call(method, params)?;
+    let mut events = desk.events();
+    events.sort_unstable();
+    events.dedup();
+    Ok(events)
 }
 
 #[test]

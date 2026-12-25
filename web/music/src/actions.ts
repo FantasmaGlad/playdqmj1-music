@@ -25,6 +25,7 @@ export type Action = {
   readonly label?: (model: Model) => "play" | "pause" | "choose_rom" | "change_rom";
 };
 
+const CONSOLE_RATE = 32_768;
 export const QUALITIES: readonly Quality[] = ["classic", "high", "ultra"];
 const ZOOM = 1.25;
 const FIT_MARGIN = 0.96;
@@ -188,10 +189,13 @@ async function answerReplace(context: Context, calls: readonly Call[]): Promise<
   }
 }
 
-const exportSong = ({ api, model: { view } }: Context): Promise<unknown> =>
+const exportSong = ({ api, model: { view, transport } }: Context): Promise<unknown> =>
   api.request({
     method: "export.start",
-    params: { format: "wav", sample_rate: view.export_rate, loops: view.export_loops, fade_seconds: view.export_fade },
+    params: {
+      format: "wav", sample_rate: view.export_rate, channels: 2, quality: view.export_rate === CONSOLE_RATE ? "classic" : (transport?.quality ?? "ultra"),
+      loops: view.export_loops, fade_seconds: view.export_fade, per_track: false,
+    },
   });
 
 const onKept = (method: string) => ({ api, model }: Context): Promise<unknown> => {

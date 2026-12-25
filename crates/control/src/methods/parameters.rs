@@ -1,3 +1,4 @@
+use playdqmj1_audio::AudioQuality;
 use playdqmj1_song::song::MAX_STEPS;
 use serde::de::{DeserializeOwned, Error};
 use serde::{Deserialize, Deserializer};
@@ -102,3 +103,41 @@ pub fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Nothing {}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Quality {
+    Classic,
+    High,
+    Ultra,
+}
+
+impl Quality {
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Classic => "classic",
+            Self::High => "high",
+            Self::Ultra => "ultra",
+        }
+    }
+}
+
+impl From<Quality> for AudioQuality {
+    fn from(quality: Quality) -> Self {
+        match quality {
+            Quality::Classic => Self::Classic,
+            Quality::High => Self::High,
+            Quality::Ultra => Self::Ultra,
+        }
+    }
+}
+
+impl From<AudioQuality> for Quality {
+    fn from(quality: AudioQuality) -> Self {
+        match quality {
+            AudioQuality::Classic => Self::Classic,
+            AudioQuality::High => Self::High,
+            AudioQuality::Ultra => Self::Ultra,
+        }
+    }
+}

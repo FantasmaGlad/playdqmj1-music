@@ -80,7 +80,7 @@ export const en: Text = {
   engine_failed: "The page could not start: {cause}",
   errors: {
     no_rom: "Open the ROM first.", unknown_song: "This song does not exist.", unknown_track: "This track does not exist.", unknown_event: "This note or value does not exist.",
-    out_of_range: "This value is out of range.", empty_song: "The song is empty: add a note before you export it.", invalid_file: "This file cannot be read.", busy: "Another task is running.", unsupported: "The console cannot do this.", in_use: "This song is open in another tab.", other: "This did not work: {cause}",
+    out_of_range: "This value is out of range.", too_large: "The file would hold 4 GiB or more.", empty_song: "The song has no length.", invalid_file: "This file cannot be read.", busy: "Another task is running.", unsupported: "The console cannot do this.", in_use: "This song is open in another tab.", other: "This did not work: {cause}",
   },
   cursor: { empty: "{key}, bar {bar}, beat {beat}", note: "{key}, bar {bar}, beat {beat}: note", selected: "Notes selected: {count}" },
   coming: "Not supported: MIDI files and keyboards, touch screens, the file format of the console, FLAC, Opus and MP3.",

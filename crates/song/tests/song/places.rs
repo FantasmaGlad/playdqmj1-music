@@ -190,6 +190,7 @@ fn a_position_does_not_need_the_tempo_changes_that_were_played() -> Result<(), S
             "{ticks}"
         );
     }
-    assert!(short.steps_after(0) <= short.steps_after(5_000));
+    let [first, forgotten, last] = [0, 1, 5_000].map(|ticks| short.steps_after(ticks));
+    assert!(first <= forgotten && forgotten <= last);
     Ok(())
 }

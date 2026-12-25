@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use playdqmj1_music_control::Session;
+use playdqmj1_music_control::{Piece, Session};
 use playdqmj1_music_worklet::WorkletPlayer;
 use playdqmj1_song::wire::StudioReport;
 use serde_json::{Value, json};
@@ -53,6 +53,16 @@ pub fn check_event(event: &Value) {
         params.is_some_and(|params| fits(params, &event["params"])),
         "{event}"
     );
+}
+
+pub fn put(file: &mut Vec<u8>, piece: Piece) {
+    match piece {
+        Piece::Append(bytes) => file.extend(bytes),
+        Piece::Rewrite { at, bytes } => {
+            let at = at as usize;
+            file[at..at + bytes.len()].copy_from_slice(&bytes);
+        }
+    }
 }
 
 pub struct Desk {
@@ -114,6 +124,19 @@ impl Desk {
                 Some(event["method"].as_str()?.to_owned())
             })
             .collect()
+    }
+
+    pub fn finish_export(&mut self) -> Vec<u8> {
+        let mut file = Vec::new();
+        loop {
+            let is_running = self.session.step_export();
+            while let Some(piece) = self.session.take_export_piece() {
+                put(&mut file, piece);
+            }
+            if !is_running {
+                return file;
+            }
+        }
     }
 
     pub fn report(&mut self) -> Option<StudioReport> {

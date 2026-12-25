@@ -1,8 +1,9 @@
-use std::io::{BufRead, Read, Write};
+use std::fs::File;
+use std::io::{BufRead, Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use playdqmj1_music_control::{MAX_REQUEST, Session};
+use playdqmj1_music_control::{MAX_REQUEST, Piece, Session};
 use serde_json::Value;
 
 const USAGE: &str = include_str!("usage.txt");
@@ -44,7 +45,7 @@ fn refusal(answer: &str) -> Option<String> {
 
 fn attach(session: &mut Session, path: &PathBuf) -> Result<(), String> {
     let mut bytes = Vec::new();
-    std::fs::File::open(path)
+    File::open(path)
         .and_then(|file| file.take(LARGEST_ROM + 1).read_to_end(&mut bytes))
         .map_err(|err| format!("{}: {err}", path.display()))?;
     if bytes.len() as u64 > LARGEST_ROM {
@@ -90,23 +91,31 @@ fn answer_all(session: &mut Session) -> Result<(), String> {
     Ok(())
 }
 
+fn put(file: &mut File, piece: Piece) -> std::io::Result<()> {
+    match piece {
+        Piece::Append(bytes) => file.write_all(&bytes),
+        Piece::Rewrite { at, bytes } => {
+            file.seek(SeekFrom::Start(at))?;
+            file.write_all(&bytes)?;
+            file.seek(SeekFrom::End(0)).map(drop)
+        }
+    }
+}
+
 fn export(session: &mut Session, path: &PathBuf) -> Result<(), String> {
     const STATUS: &str = r#"{"jsonrpc":"2.0","id":0,"method":"export.status"}"#;
+    if !session.request(STATUS).contains(r#""state":"running""#) {
+        return Err(String::from("no export is under way"));
+    }
+    let refused = |err| format!("{}: {err}", path.display());
+    let mut file = File::create(path).map_err(refused)?;
     loop {
-        let answer = session.request(STATUS);
-        if let Some(message) = refusal(&answer) {
-            return Err(message);
+        let is_running = session.step_export();
+        while let Some(piece) = session.take_export_piece() {
+            put(&mut file, piece).map_err(refused)?;
         }
-        if let Some(bytes) = session.take_export() {
-            return std::fs::write(path, bytes).map_err(|err| format!("{}: {err}", path.display()));
-        }
-        let state = serde_json::from_str::<Value>(&answer).ok();
-        let state = state
-            .as_ref()
-            .and_then(|a| a.get("result")?.get("state")?.as_str());
-        if state != Some("running") {
-            let refused = session.refused_export().unwrap_or("no export is under way");
-            return Err(refused.to_owned());
+        if !is_running {
+            return Ok(());
         }
     }
 }

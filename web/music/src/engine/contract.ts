@@ -51,11 +51,11 @@ export type Budget = {
   truncated: boolean;
   halted: boolean;
 };
-export type ExportStatus = { state: "idle" | "running" | "done" | "failed"; progress: number; bytes: number; reason?: string };
+export type ExportStatus = { state: "idle" | "running" | "done" | "failed"; progress: number; bytes: number; name?: string; mime?: string; options?: Readonly<Record<string, unknown>>; reason?: string };
 export type MethodHelp = { name: string; help: string; params: unknown; result: unknown; example: unknown; reasons: readonly string[]; events: readonly string[] };
 
 export type Call = { method: string; params?: Record<string, unknown> };
-export type Reason = "no_rom" | "unknown_song" | "unknown_track" | "unknown_event" | "out_of_range" | "empty_song" | "invalid_file" | "busy" | "unsupported";
+export type Reason = "no_rom" | "unknown_song" | "unknown_track" | "unknown_event" | "out_of_range" | "too_large" | "empty_song" | "invalid_file" | "busy" | "unsupported";
 
 export const STEPS_PER_BEAT = 48;
 export const KEYS = 128;
