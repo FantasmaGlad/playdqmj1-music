@@ -63,6 +63,10 @@ impl Bench {
         self
     }
 
+    pub const fn lost_notes(&self) -> u32 {
+        self.driver.tally().lost_notes
+    }
+
     pub fn voices(&self) -> Vec<Heard> {
         let channels = self.driver.registers().channels().iter();
         let busy = channels.filter(|channel| channel.is_busy());
