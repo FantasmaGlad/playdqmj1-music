@@ -259,14 +259,16 @@ test("a song that needs the ROM waits for it", async (context) => {
   game.autosave.leaving();
   await settle();
   tab.close();
-  for (const busy of [false, true]) {
+  for (const [title, takes] of [["SHORT_TUNE", false], ["New song", true], ["Meanwhile", false]] as const) {
     const other = browser.tab();
-    const made = await visit(browser, other);
+    let isInHand = false;
+    const made = await visit(browser, { ...other, isInHand: () => isInHand });
     assert.deepEqual(kept(made), ["SHORT_TUNE no_rom"]);
-    if (busy) await rename(made, "Meanwhile");
+    if (title === "Meanwhile") await rename(made, title);
+    isInHand = takes;
     await made.api.loadRom(ROM.buffer);
     await made.autosave.romOpened();
-    assert.equal(made.model.song?.title, busy ? "Meanwhile" : "SHORT_TUNE");
+    assert.equal(made.model.song?.title, title);
     other.close();
   }
 });
@@ -479,6 +481,16 @@ test("a storage that answers late gives the song back, or offers it, and its war
     await settle();
     assert.deepEqual([made.model.keeping.failure, made.model.song?.title, kept(made)], busy ? [null, "Meanwhile", ["Mine ready"]] : [null, "Mine", []]);
   }
+});
+
+test("a song that a person takes in hand while the store answers is not replaced", async () => {
+  const browser = new FakeBrowser();
+  await closed(browser, "Mine");
+  const tab = browser.tab();
+  let isInHand = false;
+  const made = await bench({ ...tab, isInHand: () => isInHand, store: { ...tab.store, read: async (id) => { isInHand = true; return tab.store.read(id); } } });
+  await made.autosave.resume();
+  assert.deepEqual([made.model.song?.title, kept(made)], ["New song", ["Mine ready"]]);
 });
 
 test("a list that comes late after a song is replaced takes its warning away", async (context) => {

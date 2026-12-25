@@ -107,7 +107,7 @@ test("an export is named after the song that it holds, and leaves with it", asyn
   expect(await exported()).toEqual({ name: "", bytes: 0 });
   expect([await exportedBytes(studio), await exportState(studio)]).toEqual([null, "idle"]);
   await studio.request("view.set", { dialog: "export" });
-  await expect(studio.page.locator("#export-save")).toHaveAttribute("aria-disabled", "true");
+  await expect(studio.page.locator("#export")).toHaveAttribute("aria-disabled", "true");
   await expect(studio.page.locator("#export-state")).toHaveText("");
   await studio.request("track.add", { name: "Long", program: 0 });
   await makeLong(studio);
@@ -121,6 +121,7 @@ test("an export is announced when it starts and when it ends, not at each percen
   await addNote(studio);
   await makeLong(studio);
   await studio.request("view.set", { dialog: "export" });
+  await expect(studio.page.locator("#export-estimate")).toHaveText(/8:\d\d/);
   await studio.page.evaluate(() => {
     const announced: string[] = [];
     Object.assign(window, { announced });
@@ -133,11 +134,11 @@ test("an export is announced when it starts and when it ends, not at each percen
       }
     }).observe(dialog, { childList: true, subtree: true });
   });
-  await studio.page.locator("#export-start").click();
+  await studio.page.locator("#export").click();
   await expect(studio.page.locator("#export-percent")).toHaveText(/^[1-9]\d?%$/);
-  await expect(studio.page.locator("#export-state")).toHaveText(/^The file is ready/, { timeout: 20_000 });
+  await expect(studio.page.locator("#export-state")).toHaveText(/^New song\.wav is ready: /, { timeout: 20_000 });
   await expect(studio.page.locator("#export-percent")).toHaveText("");
-  expect(await studio.page.evaluate("window.announced")).toEqual(["Making the file", expect.stringMatching(/^The file is ready/)]);
+  expect(await studio.page.evaluate("window.announced")).toEqual(["Making the file", expect.stringMatching(/^New song\.wav is ready: /)]);
 });
 
 test("an export goes on at its pace where the browser holds the timers back, as in a hidden tab", async ({ studio }) => {
@@ -149,6 +150,6 @@ test("an export goes on at its pace where the browser holds the timers back, as 
   await addNote(studio);
   await makeLong(studio);
   await studio.request("view.set", { dialog: "export" });
-  await studio.page.locator("#export-start").click();
-  await expect(studio.page.locator("#export-state")).toHaveText(/^The file is ready/, { timeout: 15_000 });
+  await studio.page.locator("#export").click();
+  await expect(studio.page.locator("#export-state")).toHaveText(/^New song\.wav is ready: /, { timeout: 15_000 });
 });

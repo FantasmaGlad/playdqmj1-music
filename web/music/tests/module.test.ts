@@ -147,7 +147,11 @@ test("the engine takes every request that the buttons, the fields and the keys s
       made.model.replacement = [{ method: "song.new", params: { title: "Next", bank: { source: "console" } } }];
       if (name === "end_here") await made.api.request({ method: "view.set", params: { cursor_at: made.model.song?.steps ?? 0 } });
       const target = { open_song: 0, quality: 2, beats: 3 }[name as string] ?? track;
-      await answered(made, name, () => action.run(made.context, target));
+      await answered(made, name, () => {
+        const work = action.run(made.context, target);
+        made.finishExport();
+        return work;
+      });
     }
     const values: Partial<Record<FieldName, string>> = { title: "Air", tempo: "140", volume: "50", track_name: "Bass", instrument: "1", velocity: "90" };
     for (const [name, value] of Object.entries(values) as [FieldName, string][]) {
@@ -194,6 +198,22 @@ test("a sound file is put together from its pieces, and named by the engine as a
     await api.request({ method: "song.undo" });
   }
   assert.deepEqual(downloads.map(({ name }) => name), ["音 A b.dqmj1-song.json", "音 A b.wav", "音 A b.zip"]);
+});
+
+test("each piece of a file leaves the memory of the module once it is taken", async () => {
+  const engine = await realEngine();
+  const pieces: { at(): unknown }[] = [];
+  const take = engine.take_export_piece.bind(engine);
+  engine.take_export_piece = () => {
+    const piece = take();
+    if (piece) pieces.push(piece);
+    return piece;
+  };
+  const { api, finishExport } = await bench(undefined, engine);
+  await api.request({ method: "export.start", params: { format: "wav" } });
+  finishExport();
+  assert.ok(pieces.length > 10);
+  for (const piece of pieces) assert.throws(() => piece.at(), /null pointer/);
 });
 
 type Processor = { process(inputs: [], outputs: Float32Array[][]): boolean; readonly port: { onmessage(event: { data: object }): void } };

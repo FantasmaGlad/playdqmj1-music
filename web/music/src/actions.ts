@@ -1,6 +1,7 @@
 import type { Api } from "./api.ts";
-import type { Call, NewNote, Note, Quality, Track } from "./engine/contract.ts";
-import { KEYS, MAX_VELOCITY } from "./engine/contract.ts";
+import type { Call, ExportStatus, NewNote, Note, Quality, Track } from "./engine/contract.ts";
+import { KEYS, MAX_VELOCITY, RequestError } from "./engine/contract.ts";
+import { exportFailure } from "./failure.ts";
 import type { Text } from "../locales/text.ts";
 import { fill } from "../locales/text.ts";
 import type { Model } from "./view/model.ts";
@@ -10,7 +11,7 @@ import type { Menu, Tool, View } from "./view/view.ts";
 import { clampField } from "./view/view.ts";
 
 export type Context = {
-  readonly api: Pick<Api, "request">;
+  readonly api: Pick<Api, "request" | "on">;
   readonly model: Model;
   readonly text: Text;
   readonly say: (text: string) => void;
@@ -18,20 +19,20 @@ export type Context = {
 };
 export type Action = {
   readonly run: (context: Context, target: number) => Promise<unknown>;
+  readonly needsOwnGesture?: boolean;
   readonly enabled?: (model: Model, target: number) => boolean;
   readonly checked?: (model: Model, target: number) => boolean;
   readonly expanded?: (model: Model, target: number) => boolean;
   readonly pressed?: (model: Model, target: number) => boolean;
-  readonly label?: (model: Model) => "play" | "pause" | "choose_rom" | "change_rom";
+  readonly label?: (model: Model) => "play" | "pause" | "choose_rom" | "change_rom" | "export" | "export_cancel";
 };
 
-const CONSOLE_RATE = 32_768;
 export const QUALITIES: readonly Quality[] = ["classic", "high", "ultra"];
 const ZOOM = 1.25;
 const FIT_MARGIN = 0.96;
 
 const call = (method: string, params?: Record<string, unknown>) => ({ api }: Context) => api.request({ method, ...(params && { params }) });
-export const setView = ({ api }: Pick<Context, "api">, params: Partial<View>): Promise<unknown> => api.request({ method: "view.set", params });
+export const setView = ({ api }: { readonly api: Pick<Api, "request"> }, params: Partial<View>): Promise<unknown> => api.request({ method: "view.set", params });
 export function moveCursor(context: Context, change: Partial<View>): Promise<unknown> {
   const { view } = context.model;
   const { cursor_at = view.cursor_at, cursor_key = view.cursor_key } = change;
@@ -189,14 +190,23 @@ async function answerReplace(context: Context, calls: readonly Call[]): Promise<
   }
 }
 
-const exportSong = ({ api, model: { view, transport } }: Context): Promise<unknown> =>
-  api.request({
-    method: "export.start",
-    params: {
-      format: "wav", sample_rate: view.export_rate, channels: 2, quality: view.export_rate === CONSOLE_RATE ? "classic" : (transport?.quality ?? "ultra"),
-      loops: view.export_loops, fade_seconds: view.export_fade, per_track: false,
-    },
+const exporting = ({ exported }: Model): boolean => exported.state === "running";
+
+async function exportSong({ api, model, say, text }: Context): Promise<void> {
+  const { promise: ended, resolve } = Promise.withResolvers<string>();
+  const remove = api.on("export.changed", (params) => {
+    const { state } = params as ExportStatus;
+    if (state !== "running") resolve(state);
   });
+  try {
+    await api.request({ method: "export.start", params: model.exportParams });
+    const state = await ended;
+    if (state === "done") await api.request({ method: "file.save", params: { kind: "export" } });
+    if (state === "failed" && model.view.dialog !== "export") say(exportFailure(text, model.exported.reason));
+  } finally {
+    remove();
+  }
+}
 
 const onKept = (method: string) => ({ api, model }: Context): Promise<unknown> => {
   const [first] = model.keeping.songs;
@@ -318,9 +328,12 @@ export const ACTIONS = {
   follow: { run: (context) => setView(context, { follow: !context.model.view.follow }), checked: ({ view }) => view.follow },
   beats: { run: (context, beats) => setView(context, { beats }), checked: ({ view }, beats) => view.beats === beats },
   show_export: { run: call("view.set", { dialog: "export" }) },
-  export_start: { run: exportSong, enabled: ({ exported }) => exported.state !== "running" },
-  export_cancel: { run: call("export.cancel"), enabled: ({ exported }) => exported.state === "running" },
-  export_save: { run: call("file.save", { kind: "export" }), enabled: ({ exported }) => exported.state === "done" },
+  export: {
+    run: (context) => (exporting(context.model) ? call("export.cancel") : exportSong)(context),
+    needsOwnGesture: true,
+    enabled: (model) => exporting(model) || !(model.estimate instanceof RequestError),
+    label: (model) => (exporting(model) ? "export_cancel" : "export"),
+  },
   show_help: { run: call("view.set", { dialog: "help" }) },
   close: { run: call("view.set", { dialog: "none" }) },
   replace: { run: (context) => answerReplace(context, context.model.replacement) },

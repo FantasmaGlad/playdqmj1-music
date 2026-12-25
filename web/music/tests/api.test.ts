@@ -34,7 +34,7 @@ test("a refused request says why", async () => {
 test("the view refuses an unknown field and a value out of range", async () => {
   const { api, model } = await bench();
   const before = model.view;
-  for (const params of [{ zoom: 1 }, { toString: 1 }, { tool: "pen" }, { left: -1 }, { left: MAX_STEP + 1 }, { velocity: 128 }, { export_loops: 21 }, { export_fade: 30.5 }, { left: Number.NaN }, { octave: 1.5 }, { selection: ["1"] }, { songs_search: "x".repeat(65) }]) {
+  for (const params of [{ zoom: 1 }, { toString: 1 }, { tool: "pen" }, { left: -1 }, { left: MAX_STEP + 1 }, { velocity: 128 }, { export_format: "mp3" }, { export_options: null }, { export_options: { loops: 101 } }, { export_options: { bitrate: 320 } }, { export_options: [] }, { left: Number.NaN }, { octave: 1.5 }, { selection: ["1"] }, { songs_search: "x".repeat(65) }]) {
     await assert.rejects(api.request({ method: "view.set", params }), RequestError);
   }
   assert.equal(model.view, before);

@@ -1,17 +1,21 @@
-import type { Bank, Budget, ExportStatus, Note, Setting, Song, Track, Transport } from "../../src/engine/contract.ts";
-import { faultOfParams, faultOfResult } from "./contract.ts";
+import type { Bank, Budget, ExportEstimate, ExportStatus, Note, Setting, Song, Track, Transport } from "../../src/engine/contract.ts";
+import { formatsOf } from "../../docs/commands.ts";
+import type { ExportFormat, Options } from "../../src/exports.ts";
+import { resolved } from "../../src/exports.ts";
+import { CONTRACT, faultOfParams, faultOfResult } from "./contract.ts";
 import type { FakeSong, FakeTrack } from "./songs.ts";
 import { GAME_SONGS, gameSong } from "./songs.ts";
 
 type Params = {
   title: string; bank: Bank; id: number; file: string; name: string; program: number;
-  track: number; notes: Note[]; ids: number[]; at: number; from?: number; start: number | null; steps?: number; key: number; velocity: number;
+  track: number; notes: Note[]; ids: number[]; at: number; from?: number; start: number | null; steps?: number; key: number; velocity: number; format: string;
 };
 type Method = (params: Params) => unknown;
 
 const STEPS_PER_SECOND = 96;
 const DEFAULT_STEPS = 768;
 const EXPORT_SLICES = 4;
+export const FAILING = "Fails";
 
 class Refusal extends Error {
   readonly reason: string;
@@ -35,7 +39,7 @@ class AudioMessage {
 }
 
 class ExportPiece {
-  private readonly bytes = new TextEncoder().encode("RIFF....WAVE");
+  private readonly bytes = new TextEncoder().encode("SOUND FILE");
 
   at(): undefined {}
 
@@ -61,8 +65,12 @@ export class Studio {
   private exporting: ExportStatus = { state: "idle", progress: 0, bytes: 0 };
   private transport: Pick<Transport, "state" | "at" | "volume" | "quality"> = { state: "stopped", at: 0, volume: 100, quality: "high" };
   private readonly methods: Readonly<Record<string, Method>>;
+  private readonly contract: typeof CONTRACT;
+  private readonly formats: readonly ExportFormat[];
 
-  constructor() {
+  constructor(contract = CONTRACT) {
+    this.contract = contract;
+    this.formats = formatsOf(contract);
     this.methods = { ...this.songMethods(), ...this.trackMethods(), ...this.noteMethods(), ...this.soundMethods(), ...this.otherMethods() };
   }
 
@@ -73,14 +81,14 @@ export class Studio {
     this.calls.push(method);
     const run = this.methods[method];
     if (!run) return JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32601, message: `no method ${method}` } });
-    const fault = faultOfParams(method, params);
+    const fault = faultOfParams(method, params, this.contract);
     if (fault) {
       const error = fault.kind === "range" ? { code: -32000, message: fault.message, data: { reason: "out_of_range" } } : { code: -32602, message: fault.message };
       return JSON.stringify({ jsonrpc: "2.0", id, error });
     }
     try {
       const result = run(params);
-      const wrong = faultOfResult(method, result);
+      const wrong = faultOfResult(method, result, this.contract);
       if (wrong) throw new Error(`the false engine answers ${method} out of its contract: ${wrong.message}`);
       return JSON.stringify({ jsonrpc: "2.0", id, result });
     } catch (error) {
@@ -110,6 +118,11 @@ export class Studio {
 
   step_export(): boolean {
     if (this.exporting.state !== "running") return false;
+    if (this.song.title === FAILING) {
+      this.exporting = { ...this.exporting, state: "failed", reason: "too_large" };
+      this.notify("export.changed", { state: "failed" });
+      return false;
+    }
     const progress = this.exporting.progress + 1 / EXPORT_SLICES;
     this.exporting = { ...this.exporting, progress };
     if (progress < 1) return true;
@@ -137,8 +150,8 @@ export class Studio {
     this.events.push(JSON.stringify({ jsonrpc: "2.0", method, params }));
   }
 
-  private exports(state: "idle" | "running", name?: string): ExportStatus {
-    this.exporting = { state, progress: 0, bytes: 0, ...(name !== undefined && { name, mime: "audio/wav" }) };
+  private exports(state: "idle" | "running", file: Partial<ExportStatus> = {}): ExportStatus {
+    this.exporting = { state, progress: 0, bytes: 0, ...file };
     this.notify("export.changed", { state });
     return this.exporting;
   }
@@ -367,7 +380,18 @@ export class Studio {
         { program: 1, kind: "square", low_key: 0, high_key: 127 },
         { program: 2, kind: "drums", low_key: 36, high_key: 60 },
       ],
-      "export.start": () => this.exports("running", `${this.file_name(this.song.title)}.wav`),
+      contract: () => ({ version: 2, events: [], errors: [], reasons: [], exports: this.formats }),
+      "export.start": ({ format: name, ...given }) => {
+        if (this.exporting.state === "running") throw new Refusal("busy");
+        const format = this.formats.find((each) => each.format === name);
+        if (!format || this.steps() === 0) throw new Refusal("empty_song");
+        const options = { format: name, ...resolved(format, given as unknown as Options, this.transport.quality) };
+        return this.exports("running", { name: `${this.file_name(this.song.title)}.${name}`, mime: name === "wav" ? "audio/wav" : `application/x-${name}`, options });
+      },
+      "export.estimate": (): ExportEstimate => {
+        if (this.steps() === 0) throw new Refusal("empty_song");
+        return { seconds: 25, bytes: 4_800_000, exact: this.song.tracks.some(({ loop_start }) => loop_start !== null) };
+      },
       "export.status": () => this.exporting,
       "export.cancel": () => this.exports("idle"),
       "budget.get": (): Budget => {

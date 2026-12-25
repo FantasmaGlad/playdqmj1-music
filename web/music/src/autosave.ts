@@ -30,6 +30,7 @@ export type AutosaveParts = {
   readonly now: () => number;
   readonly open: (project: StoredProject) => void;
   readonly askToLast: () => Promise<void>;
+  readonly isInHand: () => boolean;
 };
 
 type Label = Omit<StoredProject, "file">;
@@ -120,7 +121,7 @@ export class Autosave {
   async romOpened(): Promise<void> {
     const waiting = this.model.keeping.songs.find(({ state }) => state === "no_rom");
     for (const [id, state] of [...this.refused]) if (state === "no_rom") this.refused.delete(id);
-    if (waiting && !this.touched()) await this.open(waiting.id);
+    if (waiting && !this.isTaken()) await this.open(waiting.id);
     else if (waiting) await this.refresh();
   }
 
@@ -199,6 +200,10 @@ export class Autosave {
     return this.model.song !== null && this.model.song.revision !== this.untouched;
   }
 
+  private isTaken(): boolean {
+    return this.touched() || this.parts.isInHand();
+  }
+
   private current(): StoredProject {
     const { song, unsaved, opening } = this.model;
     const { file } = this.session.request<{ file: string }>({ method: "song.save" });
@@ -247,7 +252,7 @@ export class Autosave {
 
   private async takeBack(entries: Entry[]): Promise<void> {
     for (const { id } of entries.sort(byInterest(this.last))) {
-      if (this.touched() || (await this.resumed(id, id === this.last ? OWN_LOCK_WAIT_MS : 0))) break;
+      if (this.isTaken() || (await this.resumed(id, id === this.last ? OWN_LOCK_WAIT_MS : 0))) break;
     }
     for (const { id, label } of entries) if (label?.unsaved === false && !this.refused.has(id)) await this.tidy(id);
   }
@@ -257,7 +262,7 @@ export class Autosave {
     try {
       const project = projectOf(await this.read(id));
       if (!project) throw this.unreadable(id);
-      if (this.touched()) return false;
+      if (this.isTaken()) return false;
       this.show(id, project);
       return true;
     } catch (error) {

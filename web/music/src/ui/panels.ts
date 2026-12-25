@@ -46,14 +46,12 @@ export class SongPanels {
   private readonly text: Text;
   private readonly number: Intl.NumberFormat;
   private readonly output: (id: string) => HTMLElement;
-  private readonly progress: HTMLProgressElement;
 
-  constructor(root: HTMLElement, model: Model, text: Text, language: string) {
+  constructor(root: HTMLElement, model: Model, text: Text) {
     this.model = model;
     this.text = text;
-    this.number = new Intl.NumberFormat(language);
+    this.number = new Intl.NumberFormat(text.language);
     this.output = (id) => find(root, id, HTMLElement);
-    this.progress = find(root, "export-progress", HTMLProgressElement);
   }
 
   refreshBudget(): void {
@@ -71,20 +69,6 @@ export class SongPanels {
     this.output("budget-lost").classList.toggle("alert", losesMore);
     setText(this.output("budget-size"), fill(text.size, { bytes: this.number.format(budget.bytecode_bytes) }));
     setText(this.output("budget-truncated"), budget.truncated ? text.truncated : "");
-  }
-
-  refreshExport(): void {
-    const { state, progress, bytes, reason = "" } = this.model.exported;
-    const { export: text } = this.text;
-    this.progress.value = state === "done" ? 1 : progress;
-    const messages = {
-      idle: "",
-      running: text.running,
-      done: fill(text.done, { bytes: this.number.format(bytes) }),
-      failed: fill(text.failed, { cause: Object.hasOwn(this.text.errors, reason) ? this.text.errors[reason as keyof Text["errors"]] : reason }),
-    };
-    setText(this.output("export-state"), messages[state]);
-    setText(this.output("export-percent"), state === "running" ? fill(text.percent, { percent: Math.floor(progress * 100) }) : "");
   }
 
   refreshRom(reading: boolean): void {

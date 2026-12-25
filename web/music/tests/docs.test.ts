@@ -7,6 +7,7 @@ import { apiPage, EXAMPLE, MEMBERS } from "../docs/api-page.ts";
 import { cliPage } from "../docs/cli-page.ts";
 import type { Schema } from "../docs/commands.ts";
 import { ALL_REASONS, COMMANDS, ENGINE_COMMANDS, ERRORS, EVENTS, EXPORTS, followed, SHAPES } from "../docs/commands.ts";
+import { PATHS } from "../docs/standards.ts";
 import { MUSIC } from "../site.ts";
 import type { ExportStatus } from "../src/engine/contract.ts";
 import { bench } from "./bench.ts";
@@ -95,6 +96,13 @@ test("the documented members are those of the page, and no other", async () => {
   assert.deepEqual(Object.keys(MEMBERS).sort(), Object.keys(api).sort());
   for (const [name, [signature]] of Object.entries(MEMBERS)) assert.ok(signature.startsWith(name) && plainText(API).includes(signature), name);
   assert.ok(plainText(API).includes(EXAMPLE.trimEnd()));
+});
+
+test("the page of the command announces each kind of file that it writes", () => {
+  const { description = "" } = MUSIC.documents.pages.find(({ path }) => path === PATHS.cli) ?? {};
+  const lead = /<h1>[^]*?<p>([^]*?)<\/p>/.exec(CLI)?.[1] ?? "";
+  for (const text of [description, plainText(lead)]) for (const kind of [...EXPORTS.map(({ name }) => name), "ZIP"]) assert.match(text, new RegExp(`\\b${kind}\\b`));
+  assert.ok(description.length >= 50 && description.length <= 160, String(description.length));
 });
 
 test("the page of the command shows the usage and the example that its own tests run", () => {

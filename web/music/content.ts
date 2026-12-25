@@ -1,10 +1,14 @@
+import manual from "../../crates/control/schema/music-v2.json" with { type: "json" };
 import { escape } from "../shared/escape.ts";
+import { formatsOf } from "./docs/commands.ts";
 import { icon } from "./icons.ts";
 import type { NamedAction, Text } from "./locales/text.ts";
 import { fill, keysText } from "./locales/text.ts";
+import { exportControls } from "./export-controls.ts";
 import { QUALITIES } from "./src/actions.ts";
 import { KEYS, STEPS_PER_BEAT, VOICES } from "./src/engine/contract.ts";
 import { SETTING_NAMES } from "./src/engine/settings.ts";
+import type { ExportFormat } from "./src/exports.ts";
 import type { FieldName } from "./src/fields.ts";
 import { keysOf } from "./src/shortcuts.ts";
 import type { Menu } from "./src/view/view.ts";
@@ -219,16 +223,14 @@ function helpTable(caption: string, rows: readonly (readonly [string, string])[]
   return `<table>\n<caption>${escape(caption)}</caption>\n<tbody>\n${body}\n</tbody>\n</table>`;
 }
 
-function exporting(text: Text): string {
-  return `${labelled(text, "export_rate", select(text, "export_rate", Object.entries(text.options.rate), "boxed"))}
-${labelled(text, "export_loops", input(text, "export_loops", 'type="number" min="1" max="20" step="1"', "boxed"))}
-${labelled(text, "export_fade", input(text, "export_fade", 'type="number" min="0" max="30" step="0.5"', "boxed"))}
-<p>${escape(text.export.rights)}</p>
-<progress id="export-progress" max="1" value="0" aria-label="${escape(text.fields.progress)}"></progress>
-<p><output id="export-state"></output> <output id="export-percent" aria-live="off"></output></p>`;
-}
+const exportFoot = (text: Text): string => `<div class="foot">
+<p id="export-estimate" aria-live="polite"></p>
+<p><output id="export-state"></output> <output id="export-percent" aria-live="off"></output></p>
+<progress id="export-progress" max="1" value="0" aria-label="${escape(text.fields.progress)}" hidden></progress>
+</div>
+${button(text, "export", { icon: icon("export"), look: "tool main", extra: ' aria-describedby="export-estimate"' })}${closing(text, "export")}`;
 
-function dialogs(text: Text, shortcuts: readonly (readonly [string, string])[]): string {
+function dialogs(text: Text, shortcuts: readonly (readonly [string, string])[], formats: readonly ExportFormat[]): string {
   const gestures = text.help.gestures.map(({ keys, text: meaning }) => [escape(keys), meaning] as const);
   const help = `<p>${escape(text.help.kept)}</p>
 ${helpTable(text.help.keyboard, shortcuts)}
@@ -238,10 +240,9 @@ ${helpTable(text.help.mouse, gestures)}
 <p><a href="/icons/LICENSE.txt">${escape(text.icons)}</a></p>
 <p><a href="/licenses/">${escape(text.licenses)}</a></p>`;
   const banks = labelled(text, "new_bank", select(text, "new_bank", [["", text.create.console]], "boxed"));
-  const saving = `${main(text, "export_start", "export")}${button(text, "export_cancel")}${button(text, "export_save", { icon: icon("floppy-disk") })}`;
   return [
     dialog("new", text.create.title, `${banks}\n<p>${escape(text.create.text)}</p>`, `${main(text, "create_song")}${closing(text, "new")}`),
-    dialog("export", text.export.title, exporting(text), `${saving}${closing(text, "export")}`),
+    dialog("export", text.export.title, `${exportControls(text, formats)}\n<p>${escape(text.export.rights)}</p>`, exportFoot(text)),
     dialog("replace", text.replace.title, '<p id="replace-text"></p>', `${main(text, "keep")}${button(text, "replace")}`),
     dialog("delete", text.remove.title, '<p id="delete-text"></p>', `${button(text, "keep", { id: "keep-song", look: "tool main" })}${button(text, "confirm_delete")}`),
     dialog("help", text.help.title, help, closing(text, "help")),
@@ -266,7 +267,7 @@ ${row("menu_track", icon("dots-three-vertical"), "tool bare opener", opening("tr
 </li></template>`;
 }
 
-export function musicContent(text: Text, shortcuts: readonly (readonly [string, string])[]): string {
+export function musicContent(text: Text, shortcuts: readonly (readonly [string, string])[], formats = formatsOf(manual)): string {
   return `<div id="studio" class="studio">
 <h1 class="unseen">${NAME}</h1>
 <div class="bar">
@@ -286,7 +287,7 @@ ${editor(text)}
 <output id="cursor"></output><output id="rom">${escape(text.rom.none)}</output>
 </section>
 <div id="tip" class="tip" role="tooltip" popover="manual"><span></span><kbd></kbd></div>
-${dialogs(text, shortcuts)}
+${dialogs(text, shortcuts, formats)}
 ${templates(text)}
 <input id="rom-input" type="file" accept=".nds" hidden>
 <input id="project-input" type="file" accept=".json,application/json" hidden>

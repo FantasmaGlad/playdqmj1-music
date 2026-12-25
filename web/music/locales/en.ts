@@ -1,6 +1,9 @@
 import type { Text } from "./text.ts";
 
+const QUALITY = { classic: "Console", high: "High", ultra: "Ultra" };
+
 export const en: Text = {
+  language: "en",
   script: "This page needs JavaScript and WebAssembly.",
   comma: ", ",
   regions: {
@@ -18,7 +21,7 @@ export const en: Text = {
     loop_here: "Loop from the cursor", loop_off: "Do not loop", end_here: "End at the cursor", set_setting: "Set", remove_setting: "Clear",
     quality: "Sound quality", louder: "Louder", quieter: "Quieter", write: "Write the notes played", octave_up: "Higher octave",
     octave_down: "Lower octave", follow: "Follow the playback", beats: "Beats per bar", show_export: "Export the sound",
-    export_start: "Make the WAV file", export_cancel: "Cancel the export", export_save: "Save the WAV file", show_help: "Help", close: "Close",
+    export: "Export", export_cancel: "Cancel the export", show_help: "Help", close: "Close",
     replace: "Open without saving", keep: "Go back", close_notice: "Close the message", open_kept: "Open it",
     save_kept: "Save it to a file", delete_kept: "Delete it", confirm_delete: "Delete for good", close_kept: "Later", menu_project: "Project", menu_sound: "Sound",
     menu_keyboard: "Piano on the keyboard", menu_more: "More actions", menu_track: "Track actions",
@@ -28,14 +31,13 @@ export const en: Text = {
     songs_kind: "Show", songs_search: "Search", track_name: "Track name", instrument: "Instrument",
     grid: "Grid", velocity: "Strength",
     setting: "Setting", setting_value: "Value", left: "Scroll in time", top: "Scroll in pitch",
-    new_bank: "Instruments", export_rate: "Sample rate", export_loops: "Times through the loop", export_fade: "Fade out, in seconds", progress: "Export progress",
+    new_bank: "Instruments", progress: "Export progress",
   },
   options: {
-    quality: { classic: "Console", high: "High", ultra: "Ultra" },
+    quality: QUALITY,
     kind: { music: "Music", effect: "Effects", all: "All" },
     grid: { "192": "4 beats", "96": "2 beats", "48": "1 beat", "24": "1/2", "16": "1/3", "12": "1/4", "8": "1/6", "6": "1/8", "4": "1/12", "3": "1/16", "1": "Free" },
     instrument: { wave: "sampled sound", square: "square wave", noise: "noise", drums: "drums", split: "several sounds" },
-    rate: { "32768": "32,768 Hz, like the console", "48000": "48,000 Hz" },
   },
   notes: ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"],
   voices: "{count} of {limit} voices",
@@ -63,13 +65,23 @@ export const en: Text = {
     lost_file: "The console leaves {lost} {lost|note|notes} silent, as when the song was opened.",
     size: "Size: {bytes} bytes", truncated: "The song is too long to be checked to its end.", halted: "The console stops this song: too many settings share one step.", fits: "The console plays every note." },
   export: {
-    title: "Export to WAV", rights: "A song made with the instruments of the game holds sounds of the game. How you use the file is your responsibility.",
-    running: "Making the file", percent: "{percent}%", done: "The file is ready: {bytes} bytes.", failed: "The export failed: {cause}",
+    title: "Export", rights: "A song made with the instruments of the game holds sounds of the game. How you use the file is your responsibility.",
+    running: "Making the file", percent: "{percent}%", done: "{name} is ready: {size}.", failed: "The export failed: {cause}",
+    estimate: "Estimated size: {size}. Length: {time}.", most: "Size: {size} at most. Length: {time} at most.",
+    refused: "{format} does not take {values}.", changed: "{format} does not take {value}. {name}: {chosen}.",
+    family: "Kind", format: "Format", preset: "Quality",
+    families: { sound: "Sound", score: "Score", console: "Nintendo DS" },
+    presets: { best: "Best", balanced: "Balanced", light: "Light" },
+    options: {
+      sample_rate: { name: "Sample rate", unit: "{value} Hz" }, channels: { name: "Channels", values: { "1": "Mono", "2": "Stereo" } }, quality: { name: "Rendering", values: QUALITY },
+      loops: { name: "Times through the loop" }, fade_seconds: { name: "Fade out, in seconds" }, per_track: { name: "One file per track, in a ZIP file" },
+    },
   },
   replace: { title: "Leave this song?", text: "The changes to “{title}” are not saved in a file. Opening another song loses them." },
   create: { title: "New song", text: "The instruments of the game need the ROM.", console: "Generators of the console", bank: "Those of {names}" },
   remove: { title: "Delete this song?", text: "“{title}” is kept in this browser only. Once deleted, it cannot come back." },
   limits: "{name}: from {low} to {high}, in steps of {step}.",
+  range: "{name}: from {low} to {high}.",
   kept: {
     ready: "“{title}” is kept in this browser, with changes that are not saved in a file.",
     no_rom: "“{title}” uses the instruments of the ROM. Open the ROM to get it back.",

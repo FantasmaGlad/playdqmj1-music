@@ -7,6 +7,7 @@ import { MUSIC } from "../site.ts";
 import type { ActionName } from "../src/actions.ts";
 import { ACTIONS, walkNotes } from "../src/actions.ts";
 import { SETTING_NAMES, SHOWN_RANGES } from "../src/engine/settings.ts";
+import { exportField } from "../src/export-fields.ts";
 import type { FieldName } from "../src/fields.ts";
 import { FIELDS } from "../src/fields.ts";
 import type { Press } from "../src/shortcuts.ts";
@@ -68,9 +69,7 @@ const BUTTONS: Readonly<Record<ActionName, Commands>> = {
   follow: ["view.set"],
   beats: ["view.set"],
   show_export: ["view.set"],
-  export_start: ["export.start"],
-  export_cancel: ["export.cancel"],
-  export_save: ["file.save"],
+  export: ["export.start file.save"],
   show_help: ["view.set"],
   close: ["view.set"],
   replace: ["view.set song.open_game", "edited"],
@@ -103,9 +102,6 @@ const INPUTS: Readonly<Record<FieldName, readonly [value: string | boolean, name
   left: ["96", "view.set"],
   top: ["100", "view.set"],
   new_bank: ["1", "view.set"],
-  export_rate: ["48000", "view.set"],
-  export_loops: ["3", "view.set"],
-  export_fade: ["2.5", "view.set"],
 };
 
 const TARGETS: Partial<Record<ActionName, number>> = { open_song: 2, quality: 1, beats: 3 };
@@ -139,14 +135,16 @@ test("every button of the page has its command, and every command its button", a
   }
   for (const [name, [expected, needs]] of Object.entries(BUTTONS) as [ActionName, Commands][]) {
     const made = await prepared(needs);
-    await ACTIONS[name].run(made.context, TARGETS[name] ?? firstTrack(made));
+    const work = ACTIONS[name].run(made.context, TARGETS[name] ?? firstTrack(made));
+    made.finishExport();
+    await work;
     assert.equal(names(made), expected, name);
   }
 });
 
 test("every field of the page has its command, and every command its field", async () => {
   for (const language of LANGUAGES) {
-    const found = attributes(MUSIC.content(language), "input|select", "data-field").filter((name) => name !== "");
+    const found = attributes(MUSIC.content(language), "input|select", "data-field").filter((name) => name !== "" && !exportField(name));
     assert.deepEqual([...new Set(found)].sort(), Object.keys(FIELDS).sort(), language.code);
   }
   for (const [name, [value, expected]] of Object.entries(INPUTS) as [FieldName, readonly [string | boolean, string]][]) {

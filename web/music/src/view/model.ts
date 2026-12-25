@@ -1,6 +1,8 @@
-import type { Budget, Call, ExportStatus, GameSong, Instrument, Note, RomStatus, Song, Track, Transport } from "../engine/contract.ts";
+import type { Budget, Call, ExportEstimate, ExportStatus, GameSong, Instrument, Note, RomStatus, Song, Track, Transport } from "../engine/contract.ts";
 import { RequestError } from "../engine/contract.ts";
 import type { Session } from "../engine/session.ts";
+import type { ExportFormat, Options } from "../exports.ts";
+import { resolved } from "../exports.ts";
 import { describe } from "../rom/protocol.ts";
 import type { Frame } from "./frame.ts";
 import type { View } from "./view.ts";
@@ -23,11 +25,13 @@ const NO_ROM: RomStatus = { loaded: false, region: null, game_code: null, songs:
 const NO_EXPORT: ExportStatus = { state: "idle", progress: 0, bytes: 0 };
 
 export class Model {
-  view: View = FIRST_VIEW;
+  readonly formats: readonly ExportFormat[];
+  view: View;
   draft: Draft = NO_DRAFT;
   rom: RomStatus = NO_ROM;
   songs: readonly GameSong[] = [];
   exported: ExportStatus = NO_EXPORT;
+  estimate: ExportEstimate | RequestError | null = null;
   budget: Budget | null = null;
   opening: Opening = NEW_SONG;
   clipboard: readonly Note[] = [];
@@ -44,12 +48,15 @@ export class Model {
   private currentTransport: Transport | null = null;
   private transportJson = "";
   private readingExport = false;
+  private estimated = "";
   private readonly notes = new Map<number, readonly Note[]>();
   private readonly instruments = new Map<string, readonly Instrument[]>();
 
   constructor(session: Session, frame: Frame) {
     this.session = session;
     this.frame = frame;
+    this.formats = session.request<{ exports: ExportFormat[] }>({ method: "contract" }).exports;
+    this.view = { ...FIRST_VIEW, export_format: this.formats[0]?.format ?? "" };
     session.on("song.changed", () => this.songChanged());
     session.on("transport.changed", () => this.refreshTransport());
     session.on("export.changed", () => this.refreshExport());
@@ -70,6 +77,20 @@ export class Model {
 
   get transport(): Transport | null {
     return this.currentTransport;
+  }
+
+  get exportFormat(): ExportFormat {
+    const format = this.formats.find(({ format: name }) => name === this.view.export_format) ?? this.formats[0];
+    if (!format) throw new Error("the engine has no format of export");
+    return format;
+  }
+
+  get exportOptions(): Options {
+    return resolved(this.exportFormat, this.view.export_options, this.transport?.quality ?? "ultra");
+  }
+
+  get exportParams(): Record<string, unknown> {
+    return { format: this.exportFormat.format, ...this.exportOptions };
   }
 
   get unsaved(): boolean {
@@ -163,6 +184,19 @@ export class Model {
     this.frame.mark("export");
   }
 
+  refreshEstimate(): void {
+    const params = this.exportParams;
+    const asked = JSON.stringify(params);
+    if (asked === this.estimated) return;
+    this.estimated = asked;
+    try {
+      this.estimate = this.session.request<ExportEstimate>({ method: "export.estimate", params });
+    } catch (error) {
+      if (!(error instanceof RequestError)) throw error;
+      this.estimate = error;
+    }
+  }
+
   refreshBudget(): void {
     this.budget = this.song ? this.session.request<Budget>({ method: "budget.get" }) : null;
     this.frame.mark("budget");
@@ -170,6 +204,7 @@ export class Model {
 
   private songChanged(): void {
     this.songStale = true;
+    this.estimated = "";
     this.notes.clear();
     this.frame.mark("song");
   }

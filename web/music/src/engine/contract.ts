@@ -52,6 +52,7 @@ export type Budget = {
   halted: boolean;
 };
 export type ExportStatus = { state: "idle" | "running" | "done" | "failed"; progress: number; bytes: number; name?: string; mime?: string; options?: Readonly<Record<string, unknown>>; reason?: string };
+export type ExportEstimate = { seconds: number; bytes: number; exact: boolean };
 export type MethodHelp = { name: string; help: string; params: unknown; result: unknown; example: unknown; reasons: readonly string[]; events: readonly string[] };
 
 export type Call = { method: string; params?: Record<string, unknown> };

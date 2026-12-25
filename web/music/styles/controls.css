@@ -128,12 +128,25 @@ dialog h2:focus, #songs-title:focus { outline: 0; }
 .answers { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .labelled { display: grid; grid-template-columns: minmax(0, 14rem) minmax(8rem, 1fr); align-items: center; }
 .labelled > :last-child { min-width: 0; }
+.settings { display: grid; gap: 0.875rem; }
+.values { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.value { display: inline-flex; align-items: center; justify-self: start; gap: 0.4375rem; min-height: 2.125rem; padding: 0.25rem 0.625rem; border: 1px solid var(--edge); border-radius: 0.5rem; cursor: pointer; }
+.value:hover { background: var(--over); }
+.value:has(:checked) { border-color: var(--choice); }
+.value:has(:disabled) { border-style: dashed; background: none; opacity: 0.6; cursor: default; }
+.value input { flex: none; margin: 0; accent-color: var(--choice); }
+.reason { flex-basis: 100%; color: var(--choice); }
+.foot { flex: 1 0 100%; }
 table { width: 100%; border-collapse: collapse; text-align: start; }
 caption { padding-block: 0.5rem 0.25rem; font-weight: 600; text-align: start; }
 th, td { padding: 0.25rem 0.5rem 0.25rem 0; border-top: 1px solid var(--rule); text-align: start; vertical-align: top; }
 th { width: 42%; font-weight: 400; }
 th kbd { margin-inline-end: 0.5rem; color: var(--choice); font-size: inherit; }
+@media (max-width: 30rem) {
+  .labelled { grid-template-columns: minmax(0, 1fr); gap: 0.375rem; }
+}
 @media (pointer: coarse) {
+  .value { min-height: 2.75rem; }
   .tool, .tool.bare, .menu [data-action], .quiet, .boxed { min-width: 2.75rem; min-height: 2.75rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
