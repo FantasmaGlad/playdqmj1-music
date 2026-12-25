@@ -264,6 +264,30 @@ for (const [name, refuse, cause] of REFUSALS) {
   });
 }
 
+test("a storage that wakes late gives the song back, and takes its warning away", async ({ studio, tab }) => {
+  await work(studio, "MINE");
+  await studio.page.close();
+  const next = await tab();
+  await next.page.addInitScript(() => {
+    const { transaction } = IDBDatabase.prototype;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    Object.assign(window, { wake: resolve });
+    const { addEventListener } = IDBTransaction.prototype;
+    IDBDatabase.prototype.transaction = function (...given) {
+      const made = transaction.apply(this, given);
+      made.addEventListener = (type: string, listener: never) => addEventListener.call(made, type, (event) => void promise.then(() => (listener as (event: Event) => void)(event)));
+      return made;
+    };
+  });
+  await next.start();
+  await expect(next.kept).toContainText("the browser storage does not answer", { timeout: 10_000 });
+  await next.ready();
+  expect(await next.title()).toBe("New song");
+  await next.page.evaluate(() => (window as unknown as { wake: () => void }).wake());
+  await expect.poll(() => next.title()).toBe("MINE");
+  await expect(next.kept).toBeHidden();
+});
+
 test("a message closes, and does not hide the song that is offered", async ({ studio, tab }) => {
   await work(studio, "FIRST");
   const second = await tab();

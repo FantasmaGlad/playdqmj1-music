@@ -461,3 +461,53 @@ test("a song saved in a file may be left without a question", async (context) =>
   await made.api.request({ method: "file.save", params: { kind: "project" } });
   assert.equal(made.autosave.leaving(), true);
 });
+
+test("a storage that answers late gives the song back, or offers it, and its warning goes away", async (context) => {
+  quiet(context);
+  for (const busy of [false, true]) {
+    const browser = new FakeBrowser();
+    await closed(browser, "Mine");
+    const made = await bench(browser.tab());
+    const { promise, resolve } = Promise.withResolvers<void>();
+    browser.refusal = new SlowStorage(promise);
+    await made.autosave.resume();
+    assert.deepEqual([made.model.keeping.failure, kept(made)], ["the browser storage does not answer", []]);
+    if (busy) await rename(made, "Meanwhile");
+    browser.refusal = null;
+    resolve();
+    await settle();
+    assert.deepEqual([made.model.keeping.failure, made.model.song?.title, kept(made)], busy ? [null, "Meanwhile", ["Mine ready"]] : [null, "Mine", []]);
+  }
+});
+
+test("a list that comes late after a song is replaced takes its warning away", async (context) => {
+  quiet(context);
+  const browser = new FakeBrowser();
+  const tab = browser.tab();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  let isSlow = false;
+  const made = await bench({ ...tab, store: { ...tab.store, all: async () => { if (isSlow) throw new SlowStorage(promise); return tab.store.all(); } } });
+  await rename(made, "Mine");
+  isSlow = true;
+  await create(made, "Next");
+  await settle();
+  assert.equal(made.model.keeping.failure, "the browser storage does not answer");
+  isSlow = false;
+  resolve();
+  await settle();
+  assert.deepEqual([made.model.keeping.failure, kept(made)], [null, ["Mine ready"]]);
+});
+
+test("a storage that ends by refusing keeps its warning", async (context) => {
+  quiet(context);
+  const browser = new FakeBrowser();
+  await closed(browser, "Mine");
+  const made = await bench(browser.tab());
+  const { promise, reject } = Promise.withResolvers<void>();
+  browser.refusal = new SlowStorage(promise);
+  await made.autosave.resume();
+  browser.refusal = new Error("refused");
+  reject(new Error("refused"));
+  await settle();
+  assert.deepEqual([made.model.keeping.failure, made.model.song?.title], ["refused", "New song"]);
+});
