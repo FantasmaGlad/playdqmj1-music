@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { ACTIONS } from "../src/actions.ts";
 import type { StoredProject } from "../src/autosave.ts";
 import { RequestError } from "../src/engine/contract.ts";
+import { ProjectLocks } from "../src/project-locks.ts";
 import { askToLast, SlowStorage } from "../src/project-store.ts";
 import type { Bench } from "./bench.ts";
 import { bench, ROM } from "./bench.ts";
@@ -510,4 +511,23 @@ test("a storage that ends by refusing keeps its warning", async (context) => {
   reject(new Error("refused"));
   await settle();
   assert.deepEqual([made.model.keeping.failure, made.model.song?.title], ["refused", "New song"]);
+});
+
+test("each song that another one replaces is listed, even when its lock is granted late", async (context) => {
+  const { locks: shared } = navigator;
+  const ask = shared.request.bind(shared) as (...given: unknown[]) => Promise<unknown>;
+  context.mock.method(shared, "request", async (...given: unknown[]) => {
+    await settle();
+    return ask(...given);
+  });
+  const made = await bench({ ...new FakeBrowser().tab(), locks: new ProjectLocks() });
+  const titles = Array.from({ length: 12 }, (_, index) => `Replaced ${index}`);
+  for (const title of titles) {
+    await create(made, title);
+    await rename(made, title);
+  }
+  await create(made, "Shown");
+  for (let turn = 0; turn < 10; turn += 1) await settle();
+  await made.api.request({ method: "project.list" });
+  assert.deepEqual(made.model.keeping.songs.map(({ title }) => title).sort(), titles.toSorted());
 });
