@@ -22,7 +22,7 @@ const EN: Language = {
   footer: {
     label: "Site map",
     rights:
-      "Unofficial fan project, not affiliated with SQUARE ENIX. All rights to Dragon Quest Monsters: Joker and its music belong to ARMOR PROJECT, BIRD STUDIO, SQUARE ENIX and SUGIYAMA KOBO.",
+      "Unofficial fan project, not affiliated with SQUARE ENIX. All rights to Dragon Quest Monsters Joker and its music belong to ARMOR PROJECT, BIRD STUDIO, SQUARE ENIX and SUGIYAMA KOBO.",
     game: { title: "Game", play: "Open the viewer", leaderboards: "Leaderboards", replays: "Replays", status: "Server status" },
     project: {
       title: "Project", about: "About the project", source: "Source code", copy: "Backup copy on Codeberg", decompilation: "Decompilation", packages: "Packages", contribute: "Contribute", report: "Report a vulnerability",
@@ -39,7 +39,7 @@ const FR: Language = {
   footer: {
     label: "Plan du site",
     rights:
-      "Projet de fans non officiel, sans lien avec SQUARE ENIX. Tous les droits sur Dragon Quest Monsters: Joker et sa musique appartiennent à ARMOR PROJECT, BIRD STUDIO, SQUARE ENIX et SUGIYAMA KOBO.",
+      "Projet de fans non officiel, sans lien avec SQUARE ENIX. Tous les droits sur Dragon Quest Monsters Joker et sa musique appartiennent à ARMOR PROJECT, BIRD STUDIO, SQUARE ENIX et SUGIYAMA KOBO.",
     game: { title: "Jeu", play: "Ouvrir la visionneuse", leaderboards: "Classements", replays: "Rediffusions", status: "État du serveur" },
     project: {
       title: "Projet", about: "À propos du projet", source: "Code source", copy: "Copie de secours sur Codeberg", decompilation: "Décompilation", packages: "Paquets", contribute: "Contribuer", report: "Signaler une faille",

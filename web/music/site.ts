@@ -46,17 +46,17 @@ export const MUSIC: Site = {
   },
   texts: {
     en: {
-      title: `${NAME} | Dragon Quest Monsters: Joker workshop`,
-      share: ["Write music with the instruments of", "Dragon Quest Monsters: Joker"],
+      title: `${NAME} | Dragon Quest Monsters Joker workshop`,
+      share: ["Write music with the instruments of", "Dragon Quest Monsters Joker"],
       description:
-        "Write music with the instruments of Dragon Quest Monsters: Joker, from your own ROM, and export it as sound or for the Nintendo DS. Unofficial fan project.",
+        "Write music with the instruments of Dragon Quest Monsters Joker, from your own ROM, and export it as sound or for the Nintendo DS. Unofficial fan project.",
       tools: { title: "Music", home: "Music workshop" },
     },
     fr: {
-      title: `${NAME} | Atelier Dragon Quest Monsters: Joker`,
-      share: ["Composez avec les instruments de", "Dragon Quest Monsters: Joker"],
+      title: `${NAME} | Atelier Dragon Quest Monsters Joker`,
+      share: ["Composez avec les instruments de", "Dragon Quest Monsters Joker"],
       description:
-        "Composez avec les instruments de Dragon Quest Monsters: Joker, depuis votre ROM, et exportez en son ou pour la Nintendo DS. Projet de fans non officiel.",
+        "Composez avec les instruments de Dragon Quest Monsters Joker, depuis votre ROM, et exportez en son ou pour la Nintendo DS. Projet de fans non officiel.",
       tools: { title: "Musique", home: "Atelier de musique" },
     },
     ja: {
