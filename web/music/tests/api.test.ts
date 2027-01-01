@@ -10,7 +10,7 @@ import { fill } from "../locales/text.ts";
 import type { View } from "../src/view/view.ts";
 import { MAX_STEP } from "../src/view/view.ts";
 import { keyName, positionText, timeText } from "../src/view/time.ts";
-import { stopCause } from "../src/workshop.ts";
+import { stopCause } from "../src/notice.ts";
 import { bench, gameBench, ROM } from "./bench.ts";
 
 const refused = (reason: string | null) => (error: unknown): boolean => error instanceof RequestError && error.reason === reason;

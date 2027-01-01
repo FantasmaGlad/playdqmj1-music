@@ -1,7 +1,7 @@
 use playdqmj1_song::chase::Chase;
 use playdqmj1_song::repeat::place_of;
-use playdqmj1_song::resume::{Listener, keys_at, resumed};
-use playdqmj1_song::song::{Event, Kind, MAX_STEPS, Note};
+use playdqmj1_song::resume::{Listener, resumed};
+use playdqmj1_song::song::{Event, Kind, MAX_STEPS, Note, Track};
 use playdqmj1_song::{Name, Pace, Song, Value};
 
 use crate::bench::{Bench, Heard};
@@ -75,6 +75,12 @@ const PIECES: &[(&str, &[u8])] = &[
         ],
     ),
 ];
+
+fn keys_at(track: &Track, step: u64) -> Vec<(u16, u8)> {
+    let mut listener = Listener::default();
+    listener.listen(track, step + 1);
+    listener.keys(track, step)
+}
 
 fn close(whole: &[Heard], found: &[Heard]) -> bool {
     let near = |(a, b): (&Heard, &Heard)| {

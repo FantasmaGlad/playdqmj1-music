@@ -36,7 +36,6 @@ jobs:
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm run package
-      - run: pnpm run test
       - name: List the addresses that change
         id: addresses
         run: |

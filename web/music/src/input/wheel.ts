@@ -1,6 +1,7 @@
 import type { Context } from "../actions.ts";
-import { setView, stretched, zoomed } from "../actions.ts";
+import { setView } from "../actions.ts";
 import { clampField } from "../view/view.ts";
+import { stretched, zoomed } from "../view/zoom.ts";
 
 const LINE_PIXELS = 16;
 const ZOOM_PER_PIXEL = 0.0025;

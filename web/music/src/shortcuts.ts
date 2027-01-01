@@ -1,6 +1,7 @@
 import type { ActionName, Context } from "./actions.ts";
-import { ACTIONS, addNotes, changeVelocity, moveCursor, movePoint, resized, setView, updateNotes, walkNotes } from "./actions.ts";
+import { ACTIONS, addNotes, changeVelocity, moveCursor, movePoint, setView, updateNotes, walkNotes } from "./actions.ts";
 import type { HelpKey } from "../locales/text.ts";
+import { resized } from "./view/note-changes.ts";
 import { clampField } from "./view/view.ts";
 
 export type Press = Pick<KeyboardEvent, "code" | "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">;

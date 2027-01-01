@@ -19,6 +19,7 @@ pub struct Host {
     pub session: Session,
     rom: Option<PathBuf>,
     song: Option<PathBuf>,
+    stored: Option<PathBuf>,
 }
 
 const METHODS: [(&str, Run); 4] = [
@@ -62,6 +63,7 @@ pub fn load_song(host: &mut Host, path: &Path) -> Result<Value, Fault> {
     let opened = host.session.call("song.open", json!({"file": text}));
     let song = opened.map_err(|fault| told(path, fault))?;
     host.song = Some(path.to_owned());
+    host.stored = None;
     Ok(song)
 }
 
@@ -77,6 +79,7 @@ fn store_song(host: &mut Host, path: &Path, force: bool) -> Result<Value, Fault>
     let mut output = Output::create(path, force, &inputs)?;
     output.put(Piece::Append(text.into_bytes()))?;
     output.keep()?;
+    host.stored = Some(path.to_owned());
     Ok(json!({"path": path.to_string_lossy(), "bytes": bytes}))
 }
 
@@ -112,8 +115,8 @@ pub fn save_export(host: &mut Host, path: &Path, force: bool) -> Result<Value, F
     if status["state"] != "running" {
         return Err(Fault::of_the_host("no_export", "no export is under way"));
     }
-    let inputs = [host.rom.as_deref(), host.song.as_deref()];
-    let inputs: Vec<&Path> = inputs.into_iter().flatten().collect();
+    let inputs = [&host.rom, &host.song, &host.stored];
+    let inputs: Vec<&Path> = inputs.into_iter().flatten().map(PathBuf::as_path).collect();
     let output = Output::create(path, force, &inputs)?;
     if let Err(fault) = finish(session, output) {
         session.call("export.cancel", json!({}))?;

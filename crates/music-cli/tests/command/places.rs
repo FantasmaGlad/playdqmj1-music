@@ -187,6 +187,30 @@ fn a_session_never_replaces_the_rom_nor_the_song_by_a_sound() -> Result<(), Faul
 }
 
 #[test]
+fn a_session_never_replaces_the_song_that_it_stored_by_a_sound() -> Result<(), Fault> {
+    let desk = Desk::with_a_song("stored-session")?;
+    let to = |path: &str| json!({"path": path, "force": true});
+    let answers = desk.call(&[
+        ("song.load", json!({"path": "notes.json"})),
+        ("song.store", to("copy.json")),
+        ("export.start", json!({"format": "wav"})),
+        ("export.save", to("copy.json")),
+        ("export.save", to("notes.json")),
+        ("song.store", to("copy.json")),
+        ("export.save", to("notes.wav")),
+    ])?;
+    let reasons = answers.iter().map(|a| &a["error"]["data"]["reason"]);
+    let reasons: Vec<Option<&str>> = reasons.map(Value::as_str).collect();
+    let used = Some("in_use");
+    assert_eq!(reasons, [None, None, None, used, used, None, None]);
+    for song in ["copy.json", "notes.json"] {
+        assert!(desk.read(song)?.starts_with(b"{"), "{song}");
+    }
+    assert!(desk.read("notes.wav")?.starts_with(b"RIFF"));
+    Ok(())
+}
+
+#[test]
 fn a_song_is_stored_over_a_file_only_when_asked() -> Result<(), Fault> {
     let desk = Desk::new("stored")?;
     desk.put("kept.json", b"mine")?;
