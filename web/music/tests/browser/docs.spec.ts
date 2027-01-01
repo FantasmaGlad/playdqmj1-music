@@ -135,7 +135,7 @@ test("the foot of each page leads to the documents, and a document leads back", 
       await expect(studio.page.locator("html")).toHaveAttribute("lang", "en");
     }
   }
-  await studio.page.locator("footer").getByRole("link", { name: "Music workshop" }).click();
+  await studio.page.locator("footer").getByRole("link", { name: "Music editor" }).click();
   await studio.ready();
 });
 

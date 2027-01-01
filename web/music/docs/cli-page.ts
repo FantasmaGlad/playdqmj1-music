@@ -28,7 +28,7 @@ ${parametersOf(params)}
 export function cliPage(): string {
   return `<article class="document">
 <h1>playdqmj1-music</h1>
-<p>The engine of the <a href="/">music workshop</a>, as a command for a terminal or a script. It writes songs to ${WRITTEN_FILES} files, needs no browser and plays no sound.</p>
+<p>The engine of the <a href="/">music editor</a>, as a command for a terminal or a script. It writes songs to ${WRITTEN_FILES} files, needs no browser and plays no sound.</p>
 <h2 id="build">Build</h2>
 <p>There is no download: the command is built from the <a href="${SOURCE}">source code</a>, with <a href="https://rustup.rs">rustup</a>.</p>
 ${lines(BUILD)}
@@ -37,7 +37,7 @@ ${lines(read("src/usage.txt"))}
 <h2 id="options">Formats and options of an export</h2>
 ${lines(read("example/options.txt"))}
 <h2 id="example">Examples</h2>
-<p>A song that the workshop saved, then songs of a ROM of your own:</p>
+<p>A song saved in the editor, then songs of a ROM of your own:</p>
 ${lines(read("example/commands.txt"))}
 <h2 id="requests">Requests</h2>
 <p>Without an argument, it takes the ${ENGINE_COMMANDS.length} <a href="${PATHS.api}#engine">commands of the engine</a> and ${OWN.methods.length} of its own, for the files. A request is one line of JSON-RPC 2.0. The <a href="${PATHS.schema}">JSON Schema</a> describes every request of the engine.</p>

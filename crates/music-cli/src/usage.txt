@@ -6,7 +6,7 @@ usage: playdqmj1-music export <song.json> <file> [options]
        playdqmj1-music --help | --version
        playdqmj1-music
 
-The first form writes a song that the workshop saved to a file, whose extension
+The first form writes a song that the editor saved to a file, whose extension
 names its format: a sound, or an archive for the Nintendo DS. The second one
 does it for a song of the game, by its number in rom.songs. The third one
 writes every song of the game to a folder, under the names of the game: a song

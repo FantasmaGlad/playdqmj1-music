@@ -75,7 +75,7 @@ function replacingLame(crates: readonly Crate[]): string {
   return `<h2 id="lame">LAME, the MP3 encoder</h2>
 <p>MP3 files are made by <a href="https://lame.sourceforge.io/">LAME</a> 4.1, under the GNU Lesser General Public License, whose text is with it in the list. LAME is not changed, and its decoder is left out. It is a WebAssembly module of its own, that the page loads at the first export to MP3 and not before.</p>
 <p>Complete source of LAME and of its Rust interface: ${sources.join(", ")}.</p>
-<p>To use another LAME, take the <a href="https://github.com/FantasmaGlad/playdqmj1-music">source of the workshop</a> and extract this one beside it. Change it, then name its folder at the end of <code>Cargo.toml</code>, under <code>[patch.crates-io]</code>: <code>${LAME} = { path = "../its-folder" }</code>. Run <code>cargo update -p ${LAME}</code>, <code>scripts/build-wasm.sh</code>, then <code>pnpm run dev</code>.</p>`;
+<p>To use another LAME, take the <a href="https://github.com/FantasmaGlad/playdqmj1-music">source of the editor</a> and extract this one beside it. Change it, then name its folder at the end of <code>Cargo.toml</code>, under <code>[patch.crates-io]</code>: <code>${LAME} = { path = "../its-folder" }</code>. Run <code>cargo update -p ${LAME}</code>, <code>scripts/build-wasm.sh</code>, then <code>pnpm run dev</code>.</p>`;
 }
 
 const FOLDER_OF = ({ name, version }: Crate): string => `${name}-${version}`;
