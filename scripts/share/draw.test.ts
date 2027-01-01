@@ -5,7 +5,7 @@ import { Coverage } from "./coverage.ts";
 import type { Point } from "./font.ts";
 import { readPng, samePixels, writePng } from "./png.ts";
 
-const CARD: Card = { title: "PlayDQMJ1", lines: ["Dragon Quest Monsters: Joker"], address: "dqmj1.wiki" };
+const CARD: Card = { title: "PlayDQMJ1", lines: ["Dragon Quest Monsters Joker"], address: "dqmj1.wiki" };
 const FIRST_LETTER = 500;
 const SMALL = { width: 3, height: 2, channels: 3, data: Uint8Array.from({ length: 18 }, (_, rank) => rank * 14) } as const;
 
@@ -49,7 +49,7 @@ test("a shape covers its own area, whatever its slope and its direction", () => 
 });
 
 test("a text too long and a letter that the font lacks are refused by name", () => {
-  assert.throws(() => drawCard({ ...CARD, lines: ["Dragon Quest Monsters: Joker ".repeat(3)] }), /too long for a share image/);
+  assert.throws(() => drawCard({ ...CARD, lines: ["Dragon Quest Monsters Joker ".repeat(3)] }), /too long for a share image/);
   assert.throws(() => drawCard({ ...CARD, title: "Пример" }), /no glyph for "П"/);
 });
 
