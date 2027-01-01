@@ -1,14 +1,17 @@
 import type { Api } from "./api.ts";
 import type { Call, ExportStatus, NewNote, Note, Quality, Track } from "./engine/contract.ts";
-import { KEYS, MAX_VELOCITY, RequestError } from "./engine/contract.ts";
+import { MAX_VELOCITY, RequestError } from "./engine/contract.ts";
 import { exportFailure } from "./failure.ts";
 import type { Text } from "../locales/text.ts";
 import { fill } from "../locales/text.ts";
 import type { Model } from "./view/model.ts";
 import { centeredTop, revealed } from "./view/geometry.ts";
+import type { NoteChange } from "./view/note-changes.ts";
+import { moved } from "./view/note-changes.ts";
 import { snapDown } from "./view/time.ts";
 import type { Menu, Tool, View } from "./view/view.ts";
 import { clampField } from "./view/view.ts";
+import { stretched, zoomed } from "./view/zoom.ts";
 
 export type Context = {
   readonly api: Pick<Api, "request" | "on">;
@@ -80,26 +83,12 @@ async function removeNotes({ api, model }: Context): Promise<unknown> {
   return setView({ api }, { selection: [] });
 }
 
-type NoteChange = Pick<Note, "id"> & Partial<NewNote>;
-
 export async function updateNotes({ api, model }: Context, change: (notes: readonly Note[]) => NoteChange[]): Promise<unknown> {
   const { track } = model;
   const notes = model.selectedNotes();
   if (!track || notes.length === 0) return nothing();
   return api.request({ method: "note.update", params: { track: track.id, notes: change(notes) } });
 }
-
-export function moved(notes: readonly Note[], steps: number, keys: number): NoteChange[] {
-  const first = Math.min(...notes.map(({ at }) => at));
-  const low = Math.min(...notes.map(({ key }) => key));
-  const high = Math.max(...notes.map(({ key }) => key));
-  const right = Math.max(steps, -first);
-  const up = Math.min(Math.max(keys, -low), KEYS - 1 - high);
-  return notes.map(({ id, at, key }) => ({ id, at: at + right, key: key + up }));
-}
-
-export const resized = (notes: readonly Note[], steps: number): NoteChange[] =>
-  notes.map(({ id, length }) => ({ id, length: Math.max(1, length + steps) }));
 
 export async function addNotes({ api, model }: Context, notes: readonly NewNote[]): Promise<unknown> {
   const { track } = model;
@@ -143,16 +132,6 @@ export async function walkNotes(context: Context, forward: boolean, extend: bool
   const note = notes[next];
   if (!note) return nothing();
   return moveCursor(context, { selection: extend ? [...view.selection, note.id] : [note.id], cursor_at: note.at, cursor_key: note.key });
-}
-
-export function zoomed(view: View, factor: number, x: number): Partial<View> {
-  const step_width = clampField("step_width", view.step_width * factor);
-  return { step_width, left: clampField("left", view.left + x / view.step_width - x / step_width) };
-}
-
-export function stretched(view: View, factor: number, y: number): Partial<View> {
-  const key_height = clampField("key_height", view.key_height * factor);
-  return { key_height, top: clampField("top", view.top - y / view.key_height + y / key_height) };
 }
 
 const zoom = (factor: number) => (context: Context) => setView(context, zoomed(context.model.view, factor, context.gridSize().width / 2));

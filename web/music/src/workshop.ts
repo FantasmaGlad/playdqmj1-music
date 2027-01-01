@@ -14,12 +14,13 @@ import { RequestError } from "./engine/contract.ts";
 import { WorkerEncoder } from "./engine/encoder.ts";
 import type { Engine } from "./engine/session.ts";
 import { Session } from "./engine/session.ts";
-import { ExportTurns } from "./export-turns.ts";
+import { ExportAdvance } from "./export-advance.ts";
 import { keptChoice } from "./exports.ts";
 import { errorText } from "./failure.ts";
 import { browserFiles, Files } from "./files.ts";
 import { listenHands } from "./hands.ts";
 import { remember, remembered } from "./memory.ts";
+import { Notice, stopCause } from "./notice.ts";
 import { pageMethods } from "./page-methods.ts";
 import { ProjectLocks, tabMemory } from "./project-locks.ts";
 import { askToLast, ProjectStore } from "./project-store.ts";
@@ -42,52 +43,12 @@ import { Dialogs, KeptPanel, PlayerPanel, SongPanels } from "./ui/panels.ts";
 import { Frame } from "./view/frame.ts";
 import { centeredTop } from "./view/geometry.ts";
 import { Model } from "./view/model.ts";
-import type { Dialog } from "./view/view.ts";
-import { DIALOGS } from "./view/view.ts";
 
 const BUDGET_DELAY_MS = 300;
-const EXPORT_TURN_MS = 8;
 const EXPORT_CHOICE = "playdqmj1-music.export";
 const MAX_PROJECT_BYTES = 16 << 20;
 
 type WorkshopAssets = { readonly audio: AudioAssets; readonly romWorkerUrl: string; readonly encoderWorkerUrl: string };
-
-export class Notice {
-  private readonly places: ReadonlyMap<Dialog, HTMLElement>;
-  private readonly close: HTMLElement;
-  private place: Dialog = "none";
-  private text = "";
-  private isPassing = false;
-
-  constructor(root: HTMLElement) {
-    this.places = new Map(DIALOGS.map((name) => [name, find(root, name === "none" ? "notice-text" : `${name}-notice`, HTMLElement)]));
-    this.close = find(root, "close-notice", HTMLElement);
-  }
-
-  say(text: string, dialog: Dialog = "none", isPassing = false): void {
-    for (const [name, place] of this.places) setText(place, name === dialog ? text : "");
-    this.close.hidden = text === "" || dialog !== "none";
-    this.text = text;
-    this.place = text === "" ? "none" : dialog;
-    this.isPassing = isPassing && dialog !== "none";
-  }
-
-  get passes(): boolean {
-    return this.isPassing;
-  }
-
-  follow(dialog: Dialog): boolean {
-    if (this.place === "none" || this.place === dialog) return true;
-    if (!this.isPassing) this.say(this.text, dialog);
-    return !this.isPassing;
-  }
-}
-
-export function stopCause({ errors }: Text, params: unknown): string | null {
-  const { reason, message } = (params ?? {}) as { reason?: unknown; message?: unknown };
-  if (typeof reason === "string" && Object.hasOwn(errors, reason)) return errors[reason as keyof Text["errors"]];
-  return [message, reason].find((cause) => typeof cause === "string") ?? null;
-}
 
 export class Workshop {
   private readonly text: Text;
@@ -96,6 +57,7 @@ export class Workshop {
   private readonly session: Session;
   private readonly model: Model;
   private readonly files: Files;
+  private readonly exportAdvance: ExportAdvance;
   private readonly roms: RomLoader;
   private readonly autosave: Autosave;
   private readonly stage: Stage;
@@ -103,9 +65,7 @@ export class Workshop {
   readonly api: Api;
   private readonly controls: Controls;
   private readonly drags: Drags;
-  private readonly turns = new ExportTurns(() => this.advanceExport());
   private readingRom = false;
-  private exporting = false;
   private budgetTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(root: HTMLElement, engine: Engine, assets: WorkshopAssets, language: string, opened: Promise<void>) {
@@ -118,7 +78,8 @@ export class Workshop {
     this.session = new Session(engine, (message) => audio.send(message));
     this.model = new Model(this.session, this.frame);
     const inputs = { rom: find(root, "rom-input", HTMLInputElement), project: find(root, "project-input", HTMLInputElement) };
-    this.files = new Files(this.session, this.model, browserFiles(document, inputs), { encoder: new WorkerEncoder(assets.encoderWorkerUrl), answered: () => this.advanceExport() });
+    this.files = new Files(this.session, this.model, browserFiles(document, inputs), { encoder: new WorkerEncoder(assets.encoderWorkerUrl), answered: () => this.exportAdvance.advance() });
+    this.exportAdvance = new ExportAdvance(this.model, this.files);
     this.roms = new RomLoader(this.session, new RomClient(assets.romWorkerUrl), this.romEvents());
     this.autosave = new Autosave(this.session, this.model, {
       store: new ProjectStore(() => indexedDB),
@@ -310,22 +271,8 @@ export class Workshop {
     this.budgetTimer = setTimeout(() => this.model.refreshBudget(), BUDGET_DELAY_MS);
   }
 
-  private advanceExport(): void {
-    this.exporting = true;
-    const end = performance.now() + EXPORT_TURN_MS;
-    do this.files.advanceExport();
-    while (this.model.exported.state === "running" && !this.files.waits && performance.now() < end);
-    this.model.refreshExport();
-    this.exporting = this.model.exported.state === "running" && !this.files.waits;
-    if (this.exporting) this.turns.next();
-  }
-
   private follow(): void {
-    this.session.on("export.changed", () => {
-      if (this.exporting || this.model.exported.state !== "running") return;
-      this.exporting = true;
-      this.turns.next();
-    });
+    this.session.on("export.changed", () => this.exportAdvance.begin());
     this.session.on("transport.changed", (params) => {
       const cause = stopCause(this.text, params);
       if (cause !== null) this.say(fill(this.text.song_stopped, { cause }));
