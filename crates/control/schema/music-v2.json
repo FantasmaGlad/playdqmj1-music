@@ -378,7 +378,7 @@
     {"reason": "no_room", "help": "The sequence of the song, its bank and its waves take more than the 759296 bytes that the game has for a music, which would then be silent. The game rounds each file up to 32 bytes."},    {"reason": "empty_song", "help": "The song has no step to export."},
     {"reason": "silent", "help": "A file per track is asked, and every track is muted."},
     {"reason": "invalid_file", "help": "The ROM or the song file cannot be read."},
-    {"reason": "other_version", "help": "The song file was written by another version of the workshop."},
+    {"reason": "other_version", "help": "The song file was written by another version of the editor."},
     {"reason": "busy", "help": "An export is already running."},
     {"reason": "no_encoder", "help": "The encoder of the format cannot be loaded, or it refused the sound. Only an export that is under way fails for it."},
     {"reason": "unsupported", "help": "The song, the sequence or the format has no equivalent here, or finds no memory."}

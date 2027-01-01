@@ -17,14 +17,14 @@ const DOCUMENTS: readonly Document[] = [
   {
     path: PATHS.api,
     title: `API | ${NAME}`,
-    description: "Commands of the PlayDQMJ1 music workshop for a script of the page: parameters, limits, results, refusals, events and examples.",
+    description: "Commands of the PlayDQMJ1 music editor for a script of the page: parameters, limits, results, refusals, events and examples.",
     labels: { en: "API", fr: "API", ja: "API" },
     content: apiPage,
   },
   {
     path: PATHS.cli,
     title: `Command line | ${NAME}`,
-    description: `playdqmj1-music runs the commands of the music workshop in a terminal and writes songs to ${WRITTEN_FILES} files, without a browser.`,
+    description: `playdqmj1-music runs the commands of the music editor in a terminal and writes songs to ${WRITTEN_FILES} files, without a browser.`,
     labels: { en: "Command line", fr: "Ligne de commande", ja: "コマンドライン" },
     content: cliPage,
   },
@@ -46,21 +46,21 @@ export const MUSIC: Site = {
   },
   texts: {
     en: {
-      title: `${NAME} | Dragon Quest Monsters Joker workshop`,
+      title: "Dragon Quest Monsters Joker music editor | PlayDQMJ1",
       share: ["Write music with the instruments of", "Dragon Quest Monsters Joker"],
       description:
         "Write music with the instruments of Dragon Quest Monsters Joker, from your own ROM, and export it as sound or for the Nintendo DS. Unofficial fan project.",
-      tools: { title: "Music", home: "Music workshop" },
+      tools: { title: "Music", home: "Music editor" },
     },
     fr: {
-      title: `${NAME} | Atelier Dragon Quest Monsters Joker`,
+      title: "Dragon Quest Monsters Joker, éditeur de musique | PlayDQMJ1",
       share: ["Composez avec les instruments de", "Dragon Quest Monsters Joker"],
       description:
         "Composez avec les instruments de Dragon Quest Monsters Joker, depuis votre ROM, et exportez en son ou pour la Nintendo DS. Projet de fans non officiel.",
-      tools: { title: "Musique", home: "Atelier de musique" },
+      tools: { title: "Musique", home: "Éditeur de musique" },
     },
     ja: {
-      title: `${NAME} | ドラゴンクエストモンスターズ ジョーカーの作曲ツール`,
+      title: "ドラゴンクエストモンスターズ ジョーカーの作曲ツール | PlayDQMJ1",
       share: ["ドラゴンクエストモンスターズ ジョーカー", "ゲームの楽器で作曲"],
       description:
         "『ドラゴンクエストモンスターズ ジョーカー』の楽器を使い、ご自身の ROM から作曲し、音声やニンテンドー DS 用のファイルに書き出せます。ROM がブラウザの外へ送られることはありません。ファンによる非公式のプロジェクトです。",

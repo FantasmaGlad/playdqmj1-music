@@ -17,6 +17,7 @@ export const sitemap = (site: Site): string =>
   ].join("\n");
 
 export function siteName({ name, host }: Site): string {
-  const facts = { "@context": "https://schema.org", "@type": "WebSite", name, alternateName: host, url: `https://${host}/` };
+  const author = { "@type": "Person", name: "FantasmaGlad", url: "https://github.com/FantasmaGlad" };
+  const facts = { "@context": "https://schema.org", "@type": "WebSite", name, alternateName: host, url: `https://${host}/`, author };
   return `<script type="application/ld+json">${JSON.stringify(facts).replaceAll("<", "\\u003c")}</script>`;
 }

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Dragon Quest Monsters Joker (Nintendo DS), music workshop in the browser, from your own ROM.
+  Dragon Quest Monsters Joker (DQMJ1, Nintendo DS), music editor in the browser, from your own ROM.
 </p>
 
 <p align="center">

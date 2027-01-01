@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Dragon Quest Monsters Joker (Nintendo DS), atelier de musique dans le navigateur, depuis votre propre ROM.
+  Dragon Quest Monsters Joker (DQMJ1, Nintendo DS), éditeur de musique dans le navigateur, à partir de votre propre ROM.
 </p>
 
 <p align="center">

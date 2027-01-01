@@ -64,8 +64,8 @@ const reference = (commands: readonly Command[]): string =>
   groupsOf(commands).map(([title, each]) => `<h3>${title}</h3>\n${each.map(commandSection).join("\n")}`).join("\n");
 
 function introduction(): string {
-  return `<h1>API of the music workshop</h1>
-<p>Every button of the <a href="/">music workshop</a> runs a command, and a script of the page can run the same ones. They work in the browser of the visitor: no server answers them, and neither the ROM nor the song leaves the page.</p>
+  return `<h1>API of the music editor</h1>
+<p>Every button of the <a href="/">music editor</a> runs a command, and a script of the page can run the same ones. They work in the browser of the visitor: no server answers them, and neither the ROM nor the song leaves the page.</p>
 <ul>
 <li><a href="${PATHS.openrpc}">OpenRPC document</a> of the commands</li>
 <li><a href="${PATHS.schema}">JSON Schema</a> of a request, of each result and of each event</li>

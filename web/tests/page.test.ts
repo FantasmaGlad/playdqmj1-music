@@ -49,6 +49,7 @@ test("a page gives the name of its site to the search engines", () => {
     const [, json] = /<script type="application\/ld\+json">([^<]+)<\/script>/.exec(html) ?? [];
     assert.deepEqual(JSON.parse(json ?? ""), {
       "@context": "https://schema.org", "@type": "WebSite", name: site.name, alternateName: site.host, url: `https://${site.host}/`,
+      author: { "@type": "Person", name: "FantasmaGlad", url: "https://github.com/FantasmaGlad" },
     });
     assert.ok(siteName({ ...site, name: "</script>" }).includes("\\u003c/script>"));
   }
