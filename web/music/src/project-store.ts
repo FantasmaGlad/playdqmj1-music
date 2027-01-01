@@ -1,5 +1,5 @@
-import type { StoredProject } from "./autosave.ts";
 import { describe } from "./rom/protocol.ts";
+import type { StoredProject } from "./stored-project.ts";
 
 const DATABASE = "playdqmj1-music";
 const VERSION = 2;
