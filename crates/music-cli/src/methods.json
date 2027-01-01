@@ -2,7 +2,7 @@
   "reasons": [
     {"reason": "no_file", "help": "The file cannot be read or written."},
     {"reason": "exists", "help": "Something is already there, and force does not replace it: only a file is replaced, never a folder or a link."},
-    {"reason": "in_use", "help": "Another export is writing the same file, or the file is the ROM or the song that was read."},
+    {"reason": "in_use", "help": "Another export is writing the same file, or the file is the ROM, the song that was read or the one that was stored last."},
     {"reason": "no_export", "help": "No export is under way: export.start begins one."}
   ],
   "methods": [

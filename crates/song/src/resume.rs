@@ -229,12 +229,6 @@ fn turns_heard(body: &[Event], len: u64) -> u64 {
     (longest / len + 1).min(most as u64)
 }
 
-pub fn keys_at(track: &Track, step: u64) -> Vec<(u16, u8)> {
-    let mut listener = Listener::default();
-    listener.listen(track, step + 1);
-    listener.keys(track, step)
-}
-
 pub fn resumed(song: &Song, step: u64) -> Vec<(u32, Sounding)> {
     let heard = song.tracks.iter().filter(|track| song.is_heard(track));
     let mut found: Vec<(u32, Sounding)> = heard

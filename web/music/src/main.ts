@@ -4,9 +4,10 @@ import workletWasmUrl from "playdqmj1-music-worklet-binary";
 import { textOf } from "../locales/index.ts";
 import { fill } from "../locales/text.ts";
 import { ANNOUNCEMENT } from "./api.ts";
+import { Notice } from "./notice.ts";
 import { describe } from "./rom/protocol.ts";
 import { find } from "./ui/dom.ts";
-import { Notice, Workshop } from "./workshop.ts";
+import { Workshop } from "./workshop.ts";
 
 const ASSETS = { audio: { scriptUrl: AUDIO_WORKLET_URL, moduleUrl: workletWasmUrl }, romWorkerUrl: ROM_WORKER_URL, encoderWorkerUrl: ENCODER_WORKER_URL };
 

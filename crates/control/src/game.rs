@@ -36,7 +36,7 @@ pub trait RomSource {
 
 impl RomSource for Vec<u8> {
     fn len(&self) -> usize {
-        self.as_slice().len()
+        Vec::len(self)
     }
 
     fn bytes(&self, range: Range<usize>) -> Vec<u8> {

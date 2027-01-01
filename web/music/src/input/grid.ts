@@ -1,10 +1,11 @@
 import type { Context } from "../actions.ts";
-import { addNotes, moved, resized, setView } from "../actions.ts";
+import { addNotes, setView } from "../actions.ts";
 import type { NewNote, Note } from "../engine/contract.ts";
 import type { Hit } from "../view/geometry.ts";
 import { atOf, hitNote, keyOf } from "../view/geometry.ts";
 import type { Draft } from "../view/model.ts";
 import { NO_DRAFT } from "../view/model.ts";
+import { moved, resized } from "../view/note-changes.ts";
 import { snapDown, snapNear } from "../view/time.ts";
 import type { Gesture, Point } from "./drag.ts";
 import type { Preview } from "./preview.ts";

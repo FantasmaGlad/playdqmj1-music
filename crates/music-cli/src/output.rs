@@ -254,6 +254,21 @@ mod tests {
     }
 
     #[test]
+    fn a_part_left_linked_to_the_finished_file_is_removed_and_never_emptied() -> Tested {
+        let folder = folder("linked")?;
+        let done = folder.join("a.wav");
+        fs::write(&done, b"whole")?;
+        fs::hard_link(&done, part_of(&done)?)?;
+        let mut output = Output::create(&done, true, &[])?;
+        output.put(Piece::Append(b"half".to_vec()))?;
+        assert_eq!(fs::read(&done)?, b"whole");
+        drop(output);
+        assert_eq!(fs::read(&done)?, b"whole");
+        assert_eq!(fs::read_dir(&folder)?.count(), 1);
+        Ok(fs::remove_dir_all(folder)?)
+    }
+
+    #[test]
     fn a_file_that_cannot_take_its_name_is_told() -> Tested {
         let folder = folder("lost")?;
         for force in [false, true] {
