@@ -155,8 +155,8 @@ dependencies = [
 
 [[package]]
 name = "playdqmj1-audio"
-version = "0.1.3"
-source = "git+https://github.com/FantasmaGlad/playdqmj1-client?rev=d7f6140115b7346a6070b1cb689a259b9096b721#d7f6140115b7346a6070b1cb689a259b9096b721"
+version = "0.1.4"
+source = "git+https://github.com/FantasmaGlad/playdqmj1-client?rev=2317637f020ab0e358f8b22a0d40c7193e1043f3#2317637f020ab0e358f8b22a0d40c7193e1043f3"
 dependencies = [
  "playdqmj1-core",
 ]
