@@ -3,19 +3,15 @@ import type { Session } from "./engine/session.ts";
 import type { StoredEntry } from "./project-store.ts";
 import { SlowStorage } from "./project-store.ts";
 import { describe } from "./rom/protocol.ts";
+import type { Entry, StoredProject } from "./stored-project.ts";
+import { byInterest, labelOf, projectOf } from "./stored-project.ts";
 import type { KeptSong, Model, Opening } from "./view/model.ts";
+
+export type { StoredProject } from "./stored-project.ts";
 
 const QUIET_MS = 1_000;
 const OWN_LOCK_WAIT_MS = 2_000;
 export const OPENINGS: Readonly<Record<string, Opening["from"]>> = { "song.new": "new", "song.open": "file", "song.open_game": "game" };
-
-export type StoredProject = {
-  readonly title: string;
-  readonly file: string;
-  readonly unsaved: boolean;
-  readonly opening: Opening;
-  readonly changed: number;
-};
 
 export type AutosaveParts = {
   readonly store: {
@@ -33,24 +29,7 @@ export type AutosaveParts = {
   readonly isInHand: () => boolean;
 };
 
-type Label = Omit<StoredProject, "file">;
-type Entry = { readonly id: string; readonly label: Label | null };
-
-function labelOf(value: unknown): Label | null {
-  if (typeof value !== "object" || value === null) return null;
-  const { title, unsaved, opening, changed } = value as Partial<Label>;
-  const known = typeof title === "string" && typeof unsaved === "boolean" && Number.isFinite(changed);
-  return known && Number.isSafeInteger(opening?.lost) && ["new", "game", "file"].includes(opening?.from ?? "") ? (value as Label) : null;
-}
-
-const projectOf = (value: unknown): StoredProject | null =>
-  labelOf(value) && typeof (value as Partial<StoredProject>).file === "string" ? (value as StoredProject) : null;
-
 const absent = (): RequestError => new RequestError(-32000, "no song is kept under this name", "unknown_song");
-const byInterest = (last: string | null) => (a: Entry, b: Entry): number =>
-  Number(b.id === last) - Number(a.id === last) ||
-  Number(b.label?.unsaved ?? false) - Number(a.label?.unsaved ?? false) ||
-  (b.label?.changed ?? 0) - (a.label?.changed ?? 0);
 
 export class Autosave {
   private readonly session: Session;
